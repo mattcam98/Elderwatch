@@ -56,6 +56,7 @@ enum Effect {
   case shieldBreak(Point)
   case mercy(Point)
   case arrival(Foe)
+  case supplies(Int)
   case fall(Int, Point, Foe)  // unit, where, kind
   case breach(Point)
   case cast
@@ -71,7 +72,17 @@ struct Battle: Codable {
   var units = [Unit]()
   var pending = [Foe]()
   var hazards = [Hazard]()
-  var spawnIn = 0.0, cooldown = 0.0, rest = 4.0
+  static let restTime = 7.0
+  var spawnIn = 0.0, cooldown = 0.0, rest = Battle.restTime
+  // The payout triggers when the first pack leaves the queue. Persisting the queue also
+  // persists the boundary, so saving during the break cannot duplicate a payout.
+  var betweenPacks: Bool { phase == .fighting && pending.count == mission.secondPack(wave) }
+  var supplies: Int { wave <= 2 ? 40 : 25 }
+  func clearGold(_ profile: Profile) -> Int {
+    let steward = profile.rank >= 2 && profile.training == 1
+    return (wave <= 2 ? 75 : 55) + (steward ? 8 : 0)
+      + 30 * forts.filter { $0.kind == .sun && $0.has(1, 3) }.count
+  }
   var serial = 0
   /// Gate health restored by Halo of Mercy this watch.
   var mercy = 0
@@ -93,7 +104,7 @@ struct Battle: Codable {
   var silenced: Bool { mission.hard && mission.land == .vault }
   var finished: Bool { phase == .won || phase == .lost }
   var next: Int { min(mission.waves, wave + (phase == .ready ? 1 : 0)) }
-  var incoming: Foe { mission.isBoss(next) ? .boss : mission.lineup(next)[0] }
+  var incoming: Foe { mission.isBoss(next) ? .boss : mission.pattern(next)[0] }
   var preview: String {
     incoming == .boss
       ? (next == mission.waves ? mission.lord : mission.land.boss) + " • " + mission.land.power
@@ -455,7 +466,7 @@ struct Battle: Codable {
     if spawnIn <= 0, !pending.isEmpty {
       let kind = pending.removeFirst()
       serial += 1
-      let hp = kind.hp * mission.hpScale * (1 + Double(wave - 1) * 0.10)
+      let hp = mission.spawnHealth(kind, wave: wave)
       // Packs of three alternate between lanes.
       let lane = ((serial - 1) / 3) % layout.paths.count
       var u = Unit(id: serial, kind: kind, maxHP: hp, hp: hp, lane: lane)
@@ -463,7 +474,13 @@ struct Battle: Codable {
       u.tick = 1.5
       units.append(u)
       events.append(.arrival(kind))
-      spawnIn += max(0.55, 1.08 - Double(wave) * 0.066)
+      if pending.count == mission.secondPack(wave) {
+        gold += supplies
+        events.append(.supplies(supplies))
+        spawnIn += 4
+      } else {
+        spawnIn += max(0.7, 1.24 - Double(wave) * 0.05)
+      }
     }
     let heraldAt = mission.land == .abbey ? units.first { $0.kind == .boss }.map(position) : nil
     let cinders = mission.delve && mission.land == .abbey
@@ -726,10 +743,9 @@ struct Battle: Codable {
     reap(&events, profile)
     if pending.isEmpty && units.isEmpty {
       phase = wave == mission.waves ? .won : .ready
-      rest = 4
+      rest = Self.restTime
       hazards.removeAll()
-      gold += profile.rank >= 2 && profile.training == 1 ? 58 : 50
-      gold += 30 * forts.filter { $0.kind == .sun && $0.has(1, 3) }.count
+      if phase == .ready { gold += clearGold(profile) }
       cooldown = max(0, cooldown - 6)
     }
     return events

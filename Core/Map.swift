@@ -147,9 +147,9 @@ extension Land {
   var layout: Layout { Self.layouts[index] }
   var terrain: String {
     [
-      "Two roads meet above the river, split around the grove and rejoin at the gate. The grove island covers both branches. High ground by the ford adds reach.",
-      "One road enters, splits around the ruined abbey and crosses in the courtyard before leaving by two gates. Ember fissures cannot be built on.",
-      "Two lanes cross twice in a figure of eight around the underground lake. Frost towers can stand on water.",
+      "Two roads meet, split around the grove and rejoin at the gate. Towers on the grove cover both.",
+      "One road splits around the abbey and crosses in the courtyard. You can’t build on fissures.",
+      "Two lanes loop around a lake and cross twice. Frost can build on water.",
     ][index]
   }
   static let layouts: [Layout] = [

@@ -27,6 +27,8 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
   fileprivate let audio = Soundscape()
   private var notice: Task<Void, Never>?
   private(set) var ticks = 0
+  private var paid = 0, paidUntil = 0
+  var income: Int? { ticks < paidUntil ? paid : nil }
   private var lastSound = -10
   fileprivate var lastReact = -30
   private var lastCrit = -1.0
@@ -55,6 +57,16 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
           run.battle.build(t, at: p, profile: run.profile)
         }
         run.battle.start()
+      }
+      if ProcessInfo.processInfo.arguments.contains("-parade") {
+        file = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        for (x, kind) in Tower.allCases.enumerated() {
+          for (y, pair) in Fort.rankPairs.prefix(8).enumerated() where y != 4 {
+            var f = Fort(kind: kind, at: Point(Double(108 + x * 216), Double(180 + (y > 4 ? y - 1 : y) * 195)))
+            f.ranks = pair
+            run.battle.forts.append(f)
+          }
+        }
       }
       if ProcessInfo.processInfo.arguments.contains("-showcase") {
         // A reproducible encounter for reviewing silhouettes and status effects on a phone.
@@ -260,6 +272,7 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
       show(.abandon)
       return
     }
+    paidUntil = 0
     run.depart(id, vigil: vigil, heroic: heroic)
     selected = nil
     armed = nil
@@ -300,9 +313,9 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
       return "Too close to another tower"
     }
     switch b.layout.ground(p) {
-    case .water: return "Only Frost can stand on water"
-    case .blocked: return "Can’t build on the road or obstacles"
-    default: return "Need \(t.cost) gold for \(t.name)"
+    case .water: return "Only Frost can build on water"
+    case .blocked: return "Choose open ground"
+    default: return "Need \(t.cost - b.gold) more gold for \(t.name)"
     }
   }
   func select(at p: Point) {
@@ -347,20 +360,28 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
   }
   /// The first tap on an upgrade explains it; a second tap buys it.
   func upgrade(_ i: Int, _ path: Int) {
-    guard let next = run.battle.forts[i].next(path) else { return }
     if armed?.0 != i || armed?.1 != path {
+      if !isAnnouncement { note = "" }
       armed = (i, path)
       feedback()
       refresh()
       return
     }
+    // Mastered abilities and the path limit can be inspected without buying anything.
+    guard let next = run.battle.forts[i].next(path) else {
+      armed = nil
+      refresh()
+      return
+    }
     guard run.battle.upgrade(i, path) else {
-      tell("Need \(next.cost) gold for \(next.name)")
+      tell("Need \(next.cost - run.battle.gold) more gold for \(next.name)")
       return
     }
     armed = nil
+    if !isAnnouncement { note = "" }
     feedback("confirmation_001", haptic: true)
     changed()
+    field.upgraded(i, path: path)
   }
   func sell(_ i: Int) {
     run.battle.sell(i, run.profile)
@@ -376,6 +397,7 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
       return
     }
     run.battle.start()
+    field.supportPulse(.storm)
     selected = nil
     armed = nil
     pick = nil
@@ -396,6 +418,10 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
     field.sync()
     feedback("glass_001", haptic: true)
     changed()
+  }
+  func showIncome(_ amount: Int) {
+    paid = amount
+    paidUntil = ticks + Int(3 / Battle.step)
   }
   func step() {
     let before = run.battle.phase
@@ -421,7 +447,11 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
         page = .report
         feedback(run.battle.phase == .won ? "reward" : "error_002", haptic: true)
       } else if run.battle.phase == .ready {
+        field.supportPulse(.sun)
+        showIncome(run.battle.clearGold(profile))
         feedback("confirmation_001")
+      } else if run.battle.phase == .fighting {
+        field.supportPulse(.storm)
       }
       changed()
     } else if ticks % 6 == 0 {
@@ -452,7 +482,7 @@ extension Game {
         Task { await audio.play("react") }
       }
       if run.profile.discover("reaction." + r.rawValue) {
-        announce("Discovered • \(r.name) • +5 renown", for: 3.5)
+        announce("\(r.name) • +5 renown", for: 3.5)
         feedback("epic", haptic: true)
       }
     }

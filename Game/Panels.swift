@@ -68,13 +68,11 @@ struct Panels: View {
             case .camp:
               Art("loot").frame(height: 120).frame(maxWidth: .infinity)
               Text(game.campText).font(.action)
-              detail(
-                "Your guild worked while you were away. The next watch starts when you’re ready.")
-              main("Collect & return") { game.show(nil) }
+              main("Return to the road") { game.show(nil) }
             case .abandon:
               detail(
-                "Your towers and gold for this run will be lost. Guild progress stays with you.")
-              main("Leave and deploy") {
+                "Leaving resets your towers and gold. You keep your guild progress.")
+              main("Leave this run") {
                 game.travel(
                   game.destination.id, vigil: game.destination.vigil, heroic: game.destination.hard,
                   confirm: false)
@@ -117,7 +115,7 @@ struct Panels: View {
       if p.clears.contains(2) {
         section("Endless vigil")
         detail(
-          "Survive as many waves as you can. Every third wave brings a boss. Best waves held on each road"
+          "A boss arrives every 3 waves. Best wave on each road"
         )
         ForEach(Land.allCases, id: \.self) { land in
           secondary(land.name + " • " + String(p.records[land] ?? 0)) {
@@ -134,7 +132,7 @@ struct Panels: View {
         if i == 9 {
           section("Delves")
           detail(
-            "Seven waves, two bosses and a hostile rule. Every clear yields an epic relic until the delve’s two are found. Opens after that road’s Night watch."
+            "7 waves, 2 bosses. Clear Night watch here to enter. Win twice to collect both epic relics."
           )
         } else if i % 3 == 0 {
           section(mission.name)
@@ -200,8 +198,8 @@ struct Panels: View {
       LevelTrack(profile: p)
       detail(
         canChange
-          ? "Change your hero and talents freely between waves."
-          : "Finish the wave to change your hero or talents.")
+          ? "Choose a hero and talents between waves."
+          : "Hero and talent changes unlock between waves.")
       HStack {
         ForEach(Hero.allCases, id: \.self) { hero in
           Button {
@@ -233,7 +231,7 @@ struct Panels: View {
       ForEach(0..<2, id: \.self) { i in
         choice(
           i == 0 ? "Watchfire" : "Steward",
-          i == 0 ? "Skills recharge 2s sooner." : "Earn 8 more gold after each wave.",
+          i == 0 ? "Skills recharge 2s sooner." : "+8 gold between waves.",
           p.rank >= 2 && p.training == i
         ) {
           guard canChange, p.rank >= 2 else { return }
@@ -290,7 +288,7 @@ struct Panels: View {
     Group {
       section("\(p.ore) ore  •  \(p.crafts) forged")
       detail(
-        "Your guild works up to 8 hours away. Choose one profession. Winning battles and completing quests also earn ore."
+        "Choose a trade. Your guild works for up to 8 hours while you’re away."
       )
       ForEach(Trade.allCases, id: \.self) { trade in
         choice(trade.rawValue, trade.benefit, p.trade == trade) {
@@ -303,8 +301,8 @@ struct Panels: View {
         !canChange
           ? "Finish the wave to forge or swap relics."
           : p.slots == 2
-            ? "Wear two relics. Equipping moves your newest relic to the first slot. Epic relics come only from delves."
-            : "Equip one relic. Forging equips it immediately. Victories can drop unowned relics, guaranteed by the third win. Clear a delve to wear two.")
+            ? "Wear two relics. A new pick moves the first relic to slot II. Find epic relics in delves."
+            : "Forge to equip. Find a relic within 3 road wins. Wear two at level 7 or after your first delve.")
       ForEach(Relic.allCases, id: \.self) { r in
         let owned = p.owned.contains(r)
         let worn = p.wears(r)
@@ -337,7 +335,7 @@ struct Panels: View {
   var quests: some View {
     Group {
       section("Contracts • \(p.claimed.count) / \(Quest.allCases.count)")
-      detail("\(p.kills) enemies defeated on completed runs. Each contract pays 10 ore and 10 renown.")
+      detail("\(p.kills) kills • Each contract pays 10 ore and 10 renown.")
       if let level = claimedLevel, level == p.level {
         HStack {
           Mark("level", 29)
@@ -373,7 +371,7 @@ struct Panels: View {
         }.disabled(done || !q.met(p))
       }
       section("Codex • \(p.book.seen.count) discoveries")
-      detail("First sightings of foes and reactions are recorded here, each worth 5 renown.")
+      detail("New foes and reactions earn 5 renown each.")
       ForEach(Reaction.allCases, id: \.self) { r in
         let found = p.book.seen.contains("reaction." + r.rawValue)
         HStack(alignment: .top) {
@@ -381,7 +379,7 @@ struct Panels: View {
             .foregroundStyle(found ? Color.gold : Color.mist).frame(width: 24)
           VStack(alignment: .leading, spacing: 2) {
             Text(found ? r.name : "Unknown reaction").font(.watchName)
-            detail(found ? r.recipe : "Two elements have yet to meet on the same foe.")
+            detail(found ? r.recipe : "Try two elements on one foe.")
           }
         }.accessibilityElement(children: .combine)
       }
@@ -403,6 +401,15 @@ struct Panels: View {
     }
   }
 
+  private var lossTip: String {
+    if b.mission.isBoss(b.wave) { return "Save a skill for the boss. One breach takes the gate." }
+    if b.wave >= 5 && !b.forts.contains(where: { $0.kind == .sun || ($0.kind == .archer && $0.has(0, 2)) }) {
+      return "Dawn and Hawkeye Archers can spot Shades."
+    }
+    if b.wave >= 3 { return "Try Bodkin against golems. Its arrows pierce armour." }
+    return "Build near a crossing to cover both lanes."
+  }
+
   var report: some View {
     let won = b.phase == .won
     return Group {
@@ -410,13 +417,13 @@ struct Panels: View {
         Art(won ? "loot" : "boss").frame(width: 68, height: 70)
         VStack(alignment: .leading, spacing: 4) {
           section(b.mission.place + (b.mission.hard ? " • Heroic" : "") + (won && b.lives == 12 ? " • Flawless" : ""))
-          Text("\(b.kills) defeated  •  \(b.lives) gate health").font(.hud)
+          Text("\(b.kills) defeated  •  \(b.lives) hearts left").font(.hud)
         }
       }
       detail(
         won
           ? b.mission.ending
-          : "Build where lanes meet or cross, so one tower covers both. Pair elements for reactions, and bring sight for veiled shades. Save a skill for the boss."
+          : lossTip
       )
       if let haul = game.run.haul {
         HaulView(game: game, haul: haul).id(game.run.reward)
@@ -428,7 +435,7 @@ struct Panels: View {
         main("Next • \(next.land.name)") { game.travel(next.id) }
       } else if won && b.mission.id == 8 && !b.mission.hard {
         section("All nine roads secured")
-        detail("Three delves have opened beneath the roads. Find them in the Atlas.")
+        detail("Find the three delves in the Atlas.")
       }
       secondary(won ? "Replay" : "Try again") {
         game.travel(b.mission.id, vigil: b.mission.vigil, heroic: b.mission.hard)
@@ -448,8 +455,8 @@ struct Panels: View {
       section("Sockets • \(p.book.sockets.count) of \(p.sockets)")
       detail(
         p.sockets == 0
-          ? "Reach level 2 to open your first rune socket. Runes drop from victories, more often when flawless."
-          : "Socket one rune per tower type. It changes every tower of that type. Swap freely between waves."
+          ? "Win roads to find runes. Your first socket opens at level 2."
+          : "One rune affects every tower of its type."
             + (p.sockets < 5 ? " Next socket at level \(Level.sockets[p.sockets])." : ""))
       ForEach(Tower.allCases, id: \.self) { t in
         HStack(spacing: 10) {
@@ -469,8 +476,8 @@ struct Panels: View {
       }
       section("Collection • \(p.book.runes.count) / \(Rune.allCases.count)")
       detail(
-        "Rare runes refine a tower. Epics change how it fights. Legendaries add an ability. Every rune is unique: once all are found, finds become rune dust worth ore."
-          + (p.book.dust > 0 ? " Dust gathered: \(p.book.dust) ore." : ""))
+        "First clears guarantee a rune. Once you have them all, new finds give ore."
+          + (p.book.dust > 0 ? " Dust collected • \(p.book.dust) ore." : ""))
       if !canChange { detail("Finish the wave to swap runes.") }
       else if p.sockets > 0 && p.book.sockets.count == p.sockets {
         detail("Tap a socketed rune below to free its slot.")
@@ -526,11 +533,11 @@ struct Panels: View {
       setting("Automatic waves", \.auto)
       setting("Battery saver", \.economy)
       detail(
-        "Battery saver limits battle rendering to 30 fps and reduces effects. Progress saves on this device."
+        "Battery saver reduces effects and caps battles at 30 fps."
       )
       section("Privacy")
       detail(
-        "Elderwatch stores progress and settings locally. The game sends no data to the developer or third parties. Deleting the app removes its local save. Device backups are controlled by your iOS settings."
+        "Progress and settings stay on this device. Elderwatch sends no data to us or third parties. Deleting the app removes its save. iOS manages backups."
       )
       HStack(spacing: 10) {
         Mark("crest", 50)
@@ -555,50 +562,59 @@ struct Panels: View {
         })
     ).tint(.teal).frame(minHeight: 42)
   }
+  private func guide<Content: View>(_ title: String, @ViewBuilder content: @escaping () -> Content) -> some View {
+    DisclosureGroup {
+      VStack(alignment: .leading, spacing: 10) { content() }
+        .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 10)
+    } label: {
+      Text(title).font(.watchName).foregroundStyle(Color.paper).frame(minHeight: 44)
+    }.tint(Color.gold)
+  }
+
   var help: some View {
     Group {
       section("Hold the gate")
-      detail(
-        "Choose a tower, then tap or drag on open ground. Towers need space, can’t stand on roads or obstacles, and gain 15% reach on high ground. Only Frost can stand on water. Tap a tower to see its reach, change its aim, upgrade or sell. Selling returns all gold before wave 1 and 75% later."
-      )
-      detail(
-        "Tap the hero during combat to cast. Auto starts the next wave after 4 seconds. It won’t build or cast for you. Menus pause combat. Away time pays guild materials in the Forge."
-      )
-      detail(
-        "At zero hearts the gate falls. A boss reaching the gate ends the run. Win to unlock the next road. Battle gold resets on each road."
-      )
-      ForEach(Tower.allCases, id: \.self) { t in
-        HStack {
-          Art(t.rawValue).frame(width: 46, height: 54)
-          VStack(alignment: .leading, spacing: 3) {
-            Text(t.name).font(.watchName)
-            Text("\(t.hitChance)% hit • \(t.critChance)% crit").font(.hud).foregroundStyle(Color.gold)
-            detail(t.hint + "\n" + t.pathNames[0] + " → " + t.upgrades[0][2].name + "  •  "
-              + t.pathNames[1] + " → " + t.upgrades[1][2].name)
+      detail("Choose a tower, then tap open ground. Start a wave and tap your hero to cast. Lose all 12 hearts or let a boss through and the gate falls.")
+      detail("Each wave comes in two packs. Spend the gold that arrives between them. Tap a tower, then tap an upgrade once to preview it and again to buy.")
+      guide("Waves and gold") {
+        detail("The first 2 waves pay 40 gold at halfway and 75 before the next wave. Later waves pay 25 and 55. Kills earn extra gold.")
+        detail("Auto starts the next wave after 7s. You still build and cast. Menus pause the battle.")
+        detail("Sell for full price before wave 1 or 75% later. Each road starts with fresh gold.")
+      }
+      guide("Towers and upgrades") {
+        detail("High ground adds 15% range. Only Frost can stand on water. Tap a tower to see its range and change its aim.")
+        detail("You can take rank 1 on both paths. Rank 2 commits you to one path. Rank 3 unlocks its final ability.")
+        ForEach(Tower.allCases, id: \.self) { t in
+          HStack {
+            Art(t.rawValue).frame(width: 46, height: 54)
+            VStack(alignment: .leading, spacing: 3) {
+              Text(t.name).font(.watchName)
+              detail(t.hint)
+              ForEach(0..<2, id: \.self) { path in
+                Text(t.pathNames[path] + " → " + t.upgrades[path][2].name)
+                  .font(.hud).foregroundStyle(path == 0 ? Color.gold : Color.seaGlass)
+              }
+            }
           }
         }
       }
-      section("Hits and critical strikes")
-      detail("White numbers show health and shield damage. Larger yellow numbers mark critical strikes for \(AttackResult.criticalPercent)% damage. Burns and hazards add up into small totals.")
-      detail("Each direct target rolls separately. A miss deals no damage and applies no status. Each upgrade adds 1 percentage point to crit chance on hits. Deadshot guarantees a 6× critical every fourth volley.")
-      detail("Hero skills, reactions and separate ability hits always land and never roll a critical. Turn damage numbers off in Pause.")
-      section("Upgrades")
-      detail(
-        "Every tower has two paths of three ranks. Only one path can go past rank 1, so choose a role. Tap an upgrade once to read it and again to buy. Rank 3 unlocks a signature ability."
-      )
-      section("Levels, runes and reactions")
-      detail(
-        "Renown raises your level, and every level unlocks something. Runes drop from victories and change every tower of their type once socketed. Elements react on the same foe: Ember + Frost, Storm + Frost, Storm + Ember and Dawn + Archer. Cleared roads open Heroic versions at level 4."
-      )
-      section("Foes and counters")
-      detail(
-        "Veiled shades can only be targeted by Dawn, Hawkeye archers and towers near a Revelation beacon. Frost pulses, Ember blasts, lightning hops and hero skills still hit them. Golems shrug off arrows and break into two golemlings."
-      )
-      ForEach(Foe.allCases, id: \.self) { f in
-        HStack {
-          Art(f.art).frame(width: 46, height: 54)
-          detail(f.hint + " • −\(f.leak) HP")
+      guide("Hits and critical strikes") {
+        detail("White numbers show damage. Yellow numbers mark critical hits for \(AttackResult.criticalPercent)% damage. Burns and hazards show totals.")
+        detail("Each target rolls for a hit, then a critical. Misses apply no effects. Each upgrade adds 1 percentage point to crit chance.")
+        detail("Hero skills, reactions and separate ability hits always land and can’t crit. Hide numbers in Pause.")
+      }
+      guide("Foes and counters") {
+        detail("Shades hide from most towers. Dawn, Hawkeye and towers near Revelation can spot them. Area attacks can still hit them.")
+        ForEach(Foe.allCases, id: \.self) { foe in
+          HStack {
+            Art(foe.art).frame(width: 40, height: 46)
+            detail(foe.hint + " • −\(foe.leak) HP")
+          }
         }
+      }
+      guide("Runes and reactions") {
+        detail("Socket a rune to affect every tower of its type. Change runes between waves.")
+        detail("Hit one foe with two elements to set off a reaction: burning Ember + Frost, Storm + Frost, Storm + Ember or Dawn + Archer. Quests lists the ones you’ve found.")
       }
     }
   }

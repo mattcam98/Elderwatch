@@ -29,21 +29,21 @@ enum Rune: String, Codable, CaseIterable {
   }
   var perk: String {
     [
-      "Arrows ricochet to a second foe for 35% damage.",
-      "Every 6th arrow sears its target, revealing it and exposing it to arrows.",
-      "Archers share one gale lance every 8s. It deals 50 in a line and pushes back non-bosses.",
-      "Every Ember blast ignites, and burns deal 4 more per second.",
-      "Each lob splits. A second comet strikes another foe for 60%.",
-      "Foes that die burning erupt in phoenix fire, igniting those nearby.",
-      "Frost reach +15%.",
-      "Every 3rd pulse roots non-bosses for 0.7s.",
-      "Every 9s, a blizzard engulfs the thickest crowd, chilling and grinding them for 4s.",
-      "Lightning hops once more and 15% farther.",
-      "Strikes leave a crackling field for 2s that shocks and burns 20 per second.",
-      "Every 5th strike calls the sky. Triple damage, then the bolt leaps to every shocked foe.",
-      "Dawn reach +10% and sear lasts 5s.",
-      "Dawn kills restore 1 gate health, up to 3 per watch.",
-      "Every 11s, a beam of dawn sweeps through the strongest foe, 110 to every foe in line.",
+      "Arrows bounce to a second foe for 35% damage.",
+      "Every 6th volley sears the main target for 3s. Arrows pierce its armour.",
+      "All Archers share a lance every 8s. It deals 50 in a line and pushes back all but bosses.",
+      "Ember blasts burn for 12 damage per second.",
+      "A second blast hits a separate group for 60% damage.",
+      "Burning foes explode on death and ignite nearby foes.",
+      "Frost range +15%.",
+      "Every 3rd pulse roots foes for 0.7s. Bosses resist.",
+      "Every 9s, a blizzard chills and damages a group for 4s.",
+      "Lightning jumps once more and 15% farther.",
+      "Bolts leave a field for 2s. It shocks and deals 20 damage per second.",
+      "Every 5th bolt deals triple damage to its target and jumps to nearby shocked foes.",
+      "Dawn range +10%. Sear lasts 5s.",
+      "Dawn kills restore 1 heart, up to 3 per run.",
+      "Every 11s, a beam strikes the strongest foe and deals 110 to everyone in its path.",
     ][index]
   }
   var symbol: String {
@@ -72,9 +72,9 @@ enum Level {
     case 5: return ["Mastery talents", "+5 starting gold"]
     case 6: return ["Rune socket II"]
     case 7: return ["Second relic slot"]
-    case 8: return ["+5 starting gold", "Legendary runes fall twice as often"]
+    case 8: return ["+5 starting gold", "Double legendary chance"]
     case 9: return ["Rune socket III"]
-    case 10: return ["Every Heroic win yields a find • Epic or better while available"]
+    case 10: return ["Heroic wins guarantee a find, epic or better if available"]
     case 11: return ["+5 starting gold"]
     case 12: return ["Rune socket IV"]
     case 13: return ["Rune dust doubles"]
@@ -91,10 +91,10 @@ enum Reaction: String, Codable, CaseIterable {
   var index: Int { Self.allCases.firstIndex(of: self)! }
   var recipe: String {
     [
-      "Ember + Frost • Burning and chill collide in a burst of steam.",
-      "Storm + Frost • Lightning through ice leaves the crowd brittle.",
-      "Storm + Ember • Lightning through flame explodes and blows foes back.",
-      "Dawn + Archer • Arrows find seared foes for 30% more, through armour and shields.",
+      "Ember + Frost • Chill a burning foe or ignite a chilled one for a burst of steam.",
+      "Storm + Frost • Hit chilled foes with lightning to make nearby foes brittle for 3s.",
+      "Storm + Ember • Lightning and fire deal 30 damage and knock back nearby ground troops.",
+      "Dawn + Archer • Arrows deal +30% to seared foes, pierce armour and hit shields at full strength.",
     ][index]
   }
 }
@@ -111,7 +111,7 @@ struct Ledger: Codable {
   static let epicLimit = 4
   static let legendLimit = 9
   var nextFind: String {
-    if runes.count == Rune.allCases.count { return "Collection complete • New finds yield ore." }
+    if runes.count == Rune.allCases.count { return "Collection complete • Finds now grant ore" }
     let missing = Rune.allCases.filter { !runes.contains($0) }
     guard missing.contains(where: { $0.rarity == .legendary }) else {
       return "All legendary runes found • \(missing.count) runes left."

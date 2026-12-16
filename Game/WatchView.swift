@@ -62,14 +62,20 @@ struct WatchView: View {
   }
   private var info: String {
     if !game.note.isEmpty && !game.isAnnouncement { return game.note }
-    if let t = game.pick { return t.hint + "  •  Tap or drag on open ground" }
-    if let (i, path) = game.armed, b.forts.indices.contains(i), let u = b.forts[i].next(path) {
-      return u.name + " • " + u.perk
+    if let t = game.pick { return t.hint + " Tap to build." }
+    if let (i, path) = game.armed, b.forts.indices.contains(i) {
+      let f = b.forts[i]
+      if let next = f.next(path) { return next.perk }
+      return f.has(path, 3) ? f.kind.upgrades[path][2].perk : "Only one path can go past rank 1"
     }
     if showingDiscovery { return game.note }
+    if b.betweenPacks {
+      let next = b.pending.first == .boss ? "Boss" : "Next pack"
+      return "\(next) in \(max(1, Int(ceil(b.spawnIn))))s • Tap a tower to upgrade"
+    }
     if b.forts.isEmpty { return "Choose a tower, then tap open ground" }
     if b.phase == .ready && b.wave == 0 && b.gold >= 45 {
-      return "Build, upgrade or start the wave"
+      return "Tap a tower to upgrade it"
     }
     return b.preview
   }
@@ -136,9 +142,13 @@ struct WatchView: View {
             Text(b.mission.place).font(.watchHeading).shadow(color: .black, radius: 1, y: 1)
             Mark("down", 12)
           }
-          Text(b.mission.hard ? "HEROIC  •  \(b.next) / \(b.mission.waves)" : b.mission.vigil ? "VIGIL  •  \(b.next)" : "WAVE  \(b.next) / \(b.mission.waves)")
-            .font(.tag).tracking(1.2)
-            .foregroundStyle(Color.gold)
+          HStack(spacing: 6) {
+            Text(b.mission.hard ? "HEROIC  •  \(b.next) / \(b.mission.waves)" : b.mission.vigil ? "VIGIL  •  \(b.next)" : "WAVE  \(b.next) / \(b.mission.waves)")
+              .tracking(1.1)
+            if let gold = game.income {
+              Text("+\(gold) gold").foregroundStyle(Color.seaGlass)
+            }
+          }.font(.tag).foregroundStyle(Color.gold)
         }.frame(maxWidth: .infinity, alignment: .leading).frame(minHeight: 44)
       }
       HStack(spacing: 4) {
@@ -292,11 +302,13 @@ struct WatchView: View {
   func pathButton(_ i: Int, _ f: Fort, _ path: Int) -> some View {
     let next = f.next(path)
     let armed = game.armed?.0 == i && game.armed?.1 == path
+    let mastered = f.has(path, 3)
     let colour = path == 0 ? Color.gold : Color.seaGlass
     return Button {
       game.upgrade(i, path)
     } label: {
-      VStack(spacing: 3) {
+      VStack(spacing: 1) {
+        Text(f.kind.pathNames[path]).font(.tag).foregroundStyle(colour)
         HStack(spacing: 3) {
           ForEach(0..<3, id: \.self) { r in
             Rectangle().fill(r < f.ranks[path] ? colour : Color.ink)
@@ -304,8 +316,8 @@ struct WatchView: View {
               .rotationEffect(.degrees(45)).padding(1)
           }
         }
-        Text(next?.name ?? (f.ranks[path] == 3 ? f.kind.upgrades[path][2].name : "Locked"))
-          .foregroundStyle(next == nil ? Color.mist : Color.paper)
+        Text(next?.name ?? f.kind.upgrades[path][max(0, f.ranks[path] - 1)].name)
+          .foregroundStyle(next == nil && !mastered ? Color.mist : Color.paper)
         if let next {
           HStack(spacing: 2) {
             Mark("coin", 14)
@@ -313,8 +325,8 @@ struct WatchView: View {
               .foregroundStyle(b.gold >= next.cost ? Color.gold : .emberRed)
           }.frame(height: 16)
         } else {
-          Text(f.ranks[path] == 3 ? "Mastered" : f.kind.pathNames[path])
-            .foregroundStyle(Color.mist).frame(height: 16)
+          Text(mastered ? "Mastered" : "Locked")
+            .foregroundStyle(mastered ? colour : Color.mist).frame(height: 16)
         }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity).plaque(armed)
@@ -323,8 +335,9 @@ struct WatchView: View {
     .accessibilityLabel(
       next.map {
         "\(f.kind.pathNames[path]) rank \(f.ranks[path] + 1), \($0.name), \($0.cost) gold. \($0.perk)"
-      } ?? "\(f.kind.pathNames[path]) complete")
-    .allowsHitTesting(next != nil)
+      } ?? "\(f.kind.pathNames[path]), rank \(f.ranks[path]), \(f.ranks[path] == 3 ? "mastered" : "locked")")
+    .accessibilityHint(next != nil ? (armed ? "Buy upgrade" : "Preview upgrade") : mastered ? "Show ability" : "Explain path limit")
+    .buttonStyle(PanelButton())
   }
 
   var actions: some View {
@@ -344,9 +357,17 @@ struct WatchView: View {
           game.show(.options)
         } label: {
           HStack {
-            Art(b.incoming.art).frame(width: 31, height: 32)
+            Art(b.pending.first?.art ?? b.units.first?.kind.art ?? b.incoming.art).frame(width: 31, height: 32)
             Text("\(b.pending.count+b.units.count) left").font(.action.monospacedDigit())
           }.frame(maxWidth: .infinity, minHeight: 46).plaque()
+            .accessibilityLabel("\(b.pending.count + b.units.count) foes left. Pause")
+            .overlay(alignment: .bottom) {
+              // Count arrivals instead of kills. Splitting golems never move the bar backwards.
+              let total = b.mission.totalArrivals(b.wave)
+              ProgressView(value: Double(max(0, total - b.pending.count)), total: Double(total))
+                .tint(Color.gold).padding(.horizontal, 10).padding(.bottom, 4)
+                .accessibilityHidden(true)
+            }
         }
       } else {
         Button {

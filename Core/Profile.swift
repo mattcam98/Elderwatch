@@ -20,16 +20,16 @@ enum Quest: String, CaseIterable, Codable {
   case legend = "The stuff of legend"
   var goal: String {
     switch self {
-    case .toll: return "Defeat 30 enemies"
+    case .toll: return "Defeat 30 foes"
     case .trial: return "Win with 3 tower types"
-    case .pilgrim: return "Clear the Choir"
+    case .pilgrim: return "Clear the Deep Choir"
     case .craft: return "Forge a relic"
     case .delve: return "Clear any delve"
-    case .hoard: return "Own nine relics"
-    case .elements: return "Discover all four reactions"
+    case .hoard: return "Own 9 relics"
+    case .elements: return "Discover all 4 reactions"
     case .socket: return "Socket a rune"
     case .heroic: return "Clear a Heroic road"
-    case .flawless: return "Win five roads flawlessly"
+    case .flawless: return "Clear 5 roads at full health"
     case .vigil: return "Hold 15 waves in a vigil"
     case .legend: return "Find a legendary rune"
     }
@@ -214,7 +214,7 @@ struct Campaign: Codable {
       if waves >= 10, let drop = findRune(roll, pick: pick) { haul.drops.append(drop) }
     } else if battle.mission.hard {
       let first = win && profile.book.heroics.insert(id).inserted
-      reward = win ? "Heroic victory" : "The heroic road holds"
+      reward = win ? "Heroic victory" : "Heroic defeat"
       profile.renown += win ? (first ? 30 : 12) : min(8, battle.kills / 4)
       profile.ore += win ? (first ? 15 : 8) : min(5, battle.kills / 6)
       if win && flawless { profile.perfect.insert(id) }
@@ -251,7 +251,7 @@ struct Campaign: Codable {
       }
     }
     let dust = profile.book.dust - dustBefore
-    if dust > 0 { haul.notes.append("Rune dust • \(dust) ore included") }
+    if dust > 0 { haul.notes.append("Includes \(dust) ore from rune dust") }
     haul.after = profile.renown
     haul.ore = profile.ore - ore
     let from = Level.of(haul.before), to = Level.of(haul.after)

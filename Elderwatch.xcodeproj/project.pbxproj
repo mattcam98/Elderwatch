@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		0141147BF064E2172A251161 /* crit.wav in Resources */ = {isa = PBXBuildFile; fileRef = 0BEF8675206140E2818EC39F /* crit.wav */; };
+		03AE1D43CDE41E9D6604164C /* ranks-storm.png in Resources */ = {isa = PBXBuildFile; fileRef = 72D6AD76C71229027766C4BC /* ranks-storm.png */; };
 		06AC1A02DA16D28F1B1F55A6 /* mark-relic-fork.png in Resources */ = {isa = PBXBuildFile; fileRef = 38CD58CB9DE5926B6A8732AE /* mark-relic-fork.png */; };
 		082EE5CB14F320C7C83D9DA7 /* Rewards.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5FB24BD1A78141B7C39B60B /* Rewards.swift */; };
 		0C027411099A28DF42A977B9 /* mark-unlock.png in Resources */ = {isa = PBXBuildFile; fileRef = BBDFB25864A5B7026C8D551C /* mark-unlock.png */; };
@@ -22,9 +23,11 @@
 		1ED8159EDC0EEC3580CCE8DE /* World.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C1705D3B46E6E25EECC461 /* World.swift */; };
 		20379D8396385614066C40A8 /* mark-shield.png in Resources */ = {isa = PBXBuildFile; fileRef = 88A4C7D6D19F61F23BFCAA7C /* mark-shield.png */; };
 		2291451C731503A5097868A7 /* mark-relic-crown.png in Resources */ = {isa = PBXBuildFile; fileRef = CD44B17434601E0C6F3B9A85 /* mark-relic-crown.png */; };
+		2AD3E2650AFDDD9E6365E0C0 /* ranks-sun.png in Resources */ = {isa = PBXBuildFile; fileRef = 95EE487A9065D7BBE37BB54F /* ranks-sun.png */; };
 		2D3911713A98544DBF8969B2 /* mark-coin.png in Resources */ = {isa = PBXBuildFile; fileRef = 897EE59F50805B8962D4724C /* mark-coin.png */; };
 		37B0B644E492CC5CA064681D /* wolf.png in Resources */ = {isa = PBXBuildFile; fileRef = 1C76074B939F421E029FA516 /* wolf.png */; };
 		3946D2072DCB7E13F53A9766 /* mark-heart.png in Resources */ = {isa = PBXBuildFile; fileRef = DF3B7309CC34E9E28A398228 /* mark-heart.png */; };
+		3C36AEC5B42953F098D5C8FF /* ranks-archer.png in Resources */ = {isa = PBXBuildFile; fileRef = D6A1BEE34BFA4CBAAB85BD56 /* ranks-archer.png */; };
 		3CC25FC92F3987D5E9D44812 /* DamageNumbers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 563F27BA88E26255848BBEB6 /* DamageNumbers.swift */; };
 		3EF01494DCC45BFA6BD162C7 /* legendary.wav in Resources */ = {isa = PBXBuildFile; fileRef = 4505774DA26EF33878F571C7 /* legendary.wav */; };
 		4074B00312CF5405B9AF3AC3 /* kiln.png in Resources */ = {isa = PBXBuildFile; fileRef = 0118883690A1F340B5D76FE9 /* kiln.png */; };
@@ -38,6 +41,7 @@
 		53B000BBB3D45FC03BCA4F41 /* rime.png in Resources */ = {isa = PBXBuildFile; fileRef = 0885621C7225A3D0E9410433 /* rime.png */; };
 		5677E10B4A62264B334A5ABA /* mark-lock.png in Resources */ = {isa = PBXBuildFile; fileRef = 9862B494B0950619F0854E7C /* mark-lock.png */; };
 		59543CE6901E754E5D579D29 /* mark-heroes.png in Resources */ = {isa = PBXBuildFile; fileRef = 3585D36EB8FC0C1354AB1A7D /* mark-heroes.png */; };
+		5A28B905B08406009D9D41BE /* ranks-rime.png in Resources */ = {isa = PBXBuildFile; fileRef = 2DA651ABDE839BF75549FED6 /* ranks-rime.png */; };
 		5E770403CE145D4B39E53C20 /* mark-target.png in Resources */ = {isa = PBXBuildFile; fileRef = 8B28F2ED08DA9974F17B9312 /* mark-target.png */; };
 		64101D80BC4CBD4CCE72EB6B /* mark-rune-glacial.png in Resources */ = {isa = PBXBuildFile; fileRef = 3C2A2E8848AAC69C17B554B4 /* mark-rune-glacial.png */; };
 		64F20D16DA10F7931EF6094B /* mage.png in Resources */ = {isa = PBXBuildFile; fileRef = 07138A88E126EF0B3671B671 /* mage.png */; };
@@ -45,6 +49,7 @@
 		6DE92B63340557E8A5733861 /* Combat.png in Resources */ = {isa = PBXBuildFile; fileRef = 64CB5BFFA74E864F4538615E /* Combat.png */; };
 		6E43718B65740CE7D6D649A3 /* mark-rune-shackle.png in Resources */ = {isa = PBXBuildFile; fileRef = BA101FD773E5D60DEB5284BC /* mark-rune-shackle.png */; };
 		6ED56B358CC409B517B38919 /* slam.wav in Resources */ = {isa = PBXBuildFile; fileRef = 537E7A23EE73B82A0BD125AD /* slam.wav */; };
+		71000C4819CCB46616BD81DF /* ranks-kiln.png in Resources */ = {isa = PBXBuildFile; fileRef = 41D19E564DFC470A15B32BF0 /* ranks-kiln.png */; };
 		71832CBDD0AE8B2D3B217581 /* mark-runes.png in Resources */ = {isa = PBXBuildFile; fileRef = 42B1924479C2490E0C64080A /* mark-runes.png */; };
 		7183CD5371309860CE16618D /* mark-rune-field.png in Resources */ = {isa = PBXBuildFile; fileRef = D9A73B756963F4B5CFC97BF4 /* mark-rune-field.png */; };
 		7B610AC7802A5F2682DE2BF5 /* mark-pause.png in Resources */ = {isa = PBXBuildFile; fileRef = 8BA4288E924A550344B73426 /* mark-pause.png */; };
@@ -143,6 +148,7 @@
 		22E458E2E9A826B254DBA969 /* Arsenal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Arsenal.swift; sourceTree = "<group>"; };
 		2556B133332A34937A8D3FBE /* mark-rune-crown.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "mark-rune-crown.png"; sourceTree = "<group>"; };
 		27142B03991C2C92924210B9 /* mark-relic-compass.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "mark-relic-compass.png"; sourceTree = "<group>"; };
+		2DA651ABDE839BF75549FED6 /* ranks-rime.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "ranks-rime.png"; sourceTree = "<group>"; };
 		3011C9AC865F0833A2E38886 /* Elderwatch.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Elderwatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		308D3E493BC51AB396F440E6 /* mark-rune-coil.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "mark-rune-coil.png"; sourceTree = "<group>"; };
 		336CA4F4921AED20B0C3A00A /* loot.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = loot.png; sourceTree = "<group>"; };
@@ -157,6 +163,7 @@
 		3E94808BCB39C41C5DF136F6 /* storm.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = storm.png; sourceTree = "<group>"; };
 		3EBDF959247EFD7F0366A63C /* AlegreyaSans-Black.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "AlegreyaSans-Black.ttf"; sourceTree = "<group>"; };
 		41C71CD88BF0343137643D92 /* spark.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = spark.wav; sourceTree = "<group>"; };
+		41D19E564DFC470A15B32BF0 /* ranks-kiln.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "ranks-kiln.png"; sourceTree = "<group>"; };
 		42B1924479C2490E0C64080A /* mark-runes.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "mark-runes.png"; sourceTree = "<group>"; };
 		4505774DA26EF33878F571C7 /* legendary.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = legendary.wav; sourceTree = "<group>"; };
 		48B78F6DAB82EE57C80CD6C0 /* Cinzel.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Cinzel.ttf; sourceTree = "<group>"; };
@@ -175,6 +182,7 @@
 		6D3873D1D9B3C5E40B37F289 /* error_002.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = error_002.wav; sourceTree = "<group>"; };
 		6EF3794C5EE39645B6BB18FF /* react.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = react.wav; sourceTree = "<group>"; };
 		6FFA5BF406839B53EA5E8923 /* reward.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = reward.wav; sourceTree = "<group>"; };
+		72D6AD76C71229027766C4BC /* ranks-storm.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "ranks-storm.png"; sourceTree = "<group>"; };
 		734F616F23F3E5F91F8AA4D9 /* Map.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Map.swift; sourceTree = "<group>"; };
 		769339F53DBE2185EE6FB297 /* mark-rune-galeheart.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "mark-rune-galeheart.png"; sourceTree = "<group>"; };
 		78543B95716B74CFD6188E88 /* mark-relic-prism.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "mark-relic-prism.png"; sourceTree = "<group>"; };
@@ -191,6 +199,7 @@
 		897EE59F50805B8962D4724C /* mark-coin.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "mark-coin.png"; sourceTree = "<group>"; };
 		8B28F2ED08DA9974F17B9312 /* mark-target.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "mark-target.png"; sourceTree = "<group>"; };
 		8BA4288E924A550344B73426 /* mark-pause.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "mark-pause.png"; sourceTree = "<group>"; };
+		95EE487A9065D7BBE37BB54F /* ranks-sun.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "ranks-sun.png"; sourceTree = "<group>"; };
 		9862B494B0950619F0854E7C /* mark-lock.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "mark-lock.png"; sourceTree = "<group>"; };
 		9A15B2770884AF58B7BC4449 /* Painter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Painter.swift; sourceTree = "<group>"; };
 		9F4885ABD8A81E87E8D09C91 /* mark-down.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "mark-down.png"; sourceTree = "<group>"; };
@@ -215,6 +224,7 @@
 		CB1F987C7CC311F9DBB509E5 /* rare.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = rare.wav; sourceTree = "<group>"; };
 		CD44B17434601E0C6F3B9A85 /* mark-relic-crown.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "mark-relic-crown.png"; sourceTree = "<group>"; };
 		CF43D6CCCAA7FEFBAC15F55A /* mark-play.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "mark-play.png"; sourceTree = "<group>"; };
+		D6A1BEE34BFA4CBAAB85BD56 /* ranks-archer.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "ranks-archer.png"; sourceTree = "<group>"; };
 		D85FB1C045638EF62DD8AC07 /* Battle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Battle.swift; sourceTree = "<group>"; };
 		D9A73B756963F4B5CFC97BF4 /* mark-rune-field.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "mark-rune-field.png"; sourceTree = "<group>"; };
 		DA7FD7F8F96AC65E3879875E /* Profile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Profile.swift; sourceTree = "<group>"; };
@@ -362,6 +372,11 @@
 				336CA4F4921AED20B0C3A00A /* loot.png */,
 				07138A88E126EF0B3671B671 /* mage.png */,
 				E8B3776C26F24C68393A6984 /* ranger.png */,
+				D6A1BEE34BFA4CBAAB85BD56 /* ranks-archer.png */,
+				41D19E564DFC470A15B32BF0 /* ranks-kiln.png */,
+				2DA651ABDE839BF75549FED6 /* ranks-rime.png */,
+				72D6AD76C71229027766C4BC /* ranks-storm.png */,
+				95EE487A9065D7BBE37BB54F /* ranks-sun.png */,
 				0885621C7225A3D0E9410433 /* rime.png */,
 				3CF5293444B439419E1557EC /* shade.png */,
 				3E94808BCB39C41C5DF136F6 /* storm.png */,
@@ -574,6 +589,11 @@
 				0C027411099A28DF42A977B9 /* mark-unlock.png in Resources */,
 				FC8D081A698AAB3DE4176423 /* mark-victory.png in Resources */,
 				493F2434C67817ED73FEEE6B /* ranger.png in Resources */,
+				3C36AEC5B42953F098D5C8FF /* ranks-archer.png in Resources */,
+				71000C4819CCB46616BD81DF /* ranks-kiln.png in Resources */,
+				5A28B905B08406009D9D41BE /* ranks-rime.png in Resources */,
+				03AE1D43CDE41E9D6604164C /* ranks-storm.png in Resources */,
+				2AD3E2650AFDDD9E6365E0C0 /* ranks-sun.png in Resources */,
 				49310A1D06B5EA60ED64E97D /* rare.wav in Resources */,
 				B866FF358384A26614B8EED6 /* react.wav in Resources */,
 				F316CBECDF50AFECD738F760 /* reward.wav in Resources */,

@@ -1,0 +1,135 @@
+import Foundation
+
+/// A player saves for one path after placing a three-tower core. Buy during combat as soon as possible.
+/// Counts simulation time only. Socket and relic bonuses are deliberately excluded.
+@main enum RunPacing {
+  static func main() throws {
+    try checkDeliveries()
+    for path in 0...1 { play(.archer, path, night: false) }
+    for kind in Tower.allCases {
+      for path in 0...1 { play(kind, path, night: true) }
+      // Every reachable branch combination must have its own sprite.
+      var builds = Set<[Int]>()
+      func visit(_ fort: Fort) {
+        guard builds.insert(fort.ranks).inserted else { return }
+        for path in 0...1 where fort.next(path) != nil {
+          var next = fort
+          next.ranks[path] += 1
+          visit(next)
+        }
+      }
+      visit(Fort(kind: kind, at: Point(0, 0)))
+      precondition(builds.count == Fort.rankPairs.count && builds == Set(Fort.rankPairs))
+    }
+  }
+
+  /// Replay Thornvale at two stages. Night watch has all families unlocked.
+  static func play(_ kind: Tower, _ path: Int, night: Bool) {
+    var p = Profile()
+    if night {
+      p.clears = [0, 1, 2]
+      p.renown = 60
+    }
+    var b = Battle(mission: Mission(id: night ? 3 : 0))
+    b.gold += p.startGold
+    let deck: [(Tower, Point)] = [
+      (kind, Point(376, 544)), (night ? .archer : .kiln, Point(520, 1000)),
+      (night ? .kiln : .archer, Point(616, 1000)), (.storm, Point(304, 592)),
+      (.archer, Point(496, 904)),
+    ]
+    for (tower, at) in deck.prefix(2) { precondition(b.build(tower, at: at, profile: p)) }
+    var seconds = 0.0
+    var first: Double?
+    var wave = 0
+    var times = [Int]()
+    var income = [Int]()
+    while !b.finished {
+      let start = seconds
+      let purse = b.gold + b.forts.map(\.spent).reduce(0, +)
+      b.start()
+      while b.phase == .fighting {
+        if b.forts.count < 3 || (night && first != nil && b.forts.count < deck.count) {
+          let (tower, at) = deck[b.forts.count]
+          _ = b.build(tower, at: at, profile: p)
+        } else if first == nil {
+          if b.upgrade(0, path) && b.forts[0].has(path, 3) {
+            first = seconds
+            wave = b.wave
+          }
+        } else if !b.forts[1].has(0, 3) {
+          _ = b.upgrade(1, 0)
+        } else if night {
+          _ = b.upgrade(2, 0)
+        }
+        _ = b.advance(p)
+        if b.units.count >= 6 || b.units.contains(where: { $0.kind == .boss }) { _ = b.cast(p) }
+        seconds += Battle.step
+        precondition(seconds < 600)
+      }
+      times.append(Int((seconds - start).rounded()))
+      income.append(b.gold + b.forts.map(\.spent).reduce(0, +) - purse)
+    }
+    guard let first else { preconditionFailure("Never reached rank 3") }
+    precondition(b.phase == .won && wave <= 3 && seconds - first >= 60)
+    if !night { precondition(times.count == 4 && times.min()! >= 28) }
+    print(
+      b.mission.name, kind.pathNames[path], "duration", times, "income", income, "rank 3 wave",
+      wave,
+      "at", Int(first), "seconds at rank 3", Int(seconds - first), "lives", b.lives)
+  }
+
+  static func checkDeliveries() throws {
+    var p = Profile()
+    p.auto = true
+    var boosted = Battle()
+    boosted.wave = 1
+    var beacon = Fort(kind: .sun, at: Point(0, 0))
+    beacon.ranks = [0, 3]
+    boosted.forts = [beacon]
+    p.training = 1
+    precondition(boosted.clearGold(p) == 105)
+    p.renown = 25
+    precondition(boosted.clearGold(p) == 113)
+    p.renown = 0
+    for id in 0..<12 {
+      let m = Mission(id: id)
+      for wave in 1...m.waves {
+        var b = Battle()
+        b.mission = m
+        b.forts = [Fort(kind: .archer, at: Point(376, 544))]
+        b.wave = wave - 1
+        b.start()
+        let count = b.pending.count
+        let purse = b.gold
+        var payouts = 0
+        while !b.pending.isEmpty {
+          // Remove each arrival to isolate income from kills and leaks.
+          for event in b.advance(p) {
+            if case .supplies(let amount) = event {
+              payouts += 1
+              precondition(amount == (wave <= 2 ? 40 : 25))
+              precondition(count - b.pending.count == m.waveSize(wave) / 2)
+              if m.isBoss(wave) { precondition(b.pending.first == .boss) }
+              precondition(b.betweenPacks && b.spawnIn > 3.9)
+              let save = try JSONEncoder().encode(b)
+              b = try JSONDecoder().decode(Battle.self, from: save)
+              precondition(b.betweenPacks && b.gold == purse + amount && b.spawnIn > 3.9)
+            }
+          }
+          b.units.removeAll()
+        }
+        precondition(payouts == 1 && b.gold == purse + b.supplies)
+        _ = b.advance(p)
+        if wave == m.waves {
+          precondition(b.phase == .won && b.gold == purse + b.supplies)
+        } else {
+          precondition(b.phase == .ready && b.gold == purse + b.supplies + (wave <= 2 ? 75 : 55))
+          for _ in 0..<Int(6.9 / Battle.step) { _ = b.advance(p) }
+          precondition(b.phase == .ready)
+          for _ in 0..<Int(0.2 / Battle.step) { _ = b.advance(p) }
+          precondition(b.phase == .fighting && b.wave == wave + 1)
+        }
+      }
+    }
+  }
+}

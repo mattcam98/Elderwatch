@@ -21,11 +21,11 @@ enum Tower: String, Codable, CaseIterable {
   var aims: Bool { self != .rime }
   var hint: String {
     [
-      "Fast arrows at one foe. Weak against golems",
-      "Lobs blasts that hit a crowd. Fire",
-      "Pulses chill around itself. Can stand on water",
-      "Lightning hops between foes. Magic",
-      "Calls light on the strongest. Sees veiled foes",
+      "Fast shots. Weak against armour.",
+      "Blasts groups on the ground.",
+      "Slows nearby foes. Builds on water.",
+      "Lightning jumps between foes.",
+      "Reveals and sears hidden foes.",
     ][index]
   }
   var pathNames: [String] {
@@ -38,66 +38,66 @@ enum Tower: String, Codable, CaseIterable {
     case .archer:
       return [
         [
-          Upgrade(name: "Bodkin", perk: "Arrows pierce golem armour and deal 4 more.", cost: 40),
-          Upgrade(name: "Hawkeye", perk: "+30% reach. Sees veiled foes.", cost: 90),
-          Upgrade(name: "Deadshot", perk: "Every fourth volley always hits for a 6× critical strike.", cost: 210),
+          Upgrade(name: "Bodkin", perk: "+4 damage. Arrows pierce armour.", cost: 40),
+          Upgrade(name: "Hawkeye", perk: "+30% range. Spots Shades.", cost: 90),
+          Upgrade(name: "Deadshot", perk: "Every 4th volley hits for 6× damage.", cost: 210),
         ],
         [
-          Upgrade(name: "Twin String", perk: "Looses a second arrow at another foe.", cost: 60),
-          Upgrade(name: "Quickdraw", perk: "Shoots 35% faster.", cost: 100),
-          Upgrade(name: "Arrowstorm", perk: "Every 7s, rains arrows on the thickest crowd: 45 each.", cost: 220),
+          Upgrade(name: "Twin String", perk: "Fires at a second target.", cost: 60),
+          Upgrade(name: "Quickdraw", perk: "35% less time between shots.", cost: 100),
+          Upgrade(name: "Arrowstorm", perk: "Every 7s, rain arrows on a group for 45 each.", cost: 220),
         ],
       ]
     case .kiln:
       return [
         [
-          Upgrade(name: "Pitch", perk: "Blasts set foes burning: 8 a second for 3s.", cost: 50),
-          Upgrade(name: "Wildfire", perk: "Blast radius +40%.", cost: 100),
-          Upgrade(name: "Cinderfield", perk: "Blasts leave burning ground for 3s.", cost: 220),
+          Upgrade(name: "Pitch", perk: "Burns for 8 damage per second for 3s.", cost: 50),
+          Upgrade(name: "Wildfire", perk: "+40% blast radius.", cost: 100),
+          Upgrade(name: "Cinderfield", perk: "Leaves fire for 3s. Deals 24 per second.", cost: 220),
         ],
         [
           Upgrade(name: "Heavy Shot", perk: "+60% damage to golems and bosses.", cost: 60),
-          Upgrade(name: "Concussion", perk: "Blasts stun for 0.5s. Not bosses.", cost: 110),
-          Upgrade(name: "Meteor", perk: "Every 10s, a meteor hits the strongest foe for 320.", cost: 240),
+          Upgrade(name: "Concussion", perk: "Stuns for 0.5s. Bosses resist.", cost: 110),
+          Upgrade(name: "Meteor", perk: "Every 10s, hit the strongest foe for 320.", cost: 240),
         ],
       ]
     case .rime:
       return [
         [
-          Upgrade(name: "Deep Chill", perk: "Chilled foes move at 35% speed, not 50%.", cost: 45),
-          Upgrade(name: "Brittle", perk: "Chilled foes take 20% more damage from everything.", cost: 95),
-          Upgrade(name: "Shatter", perk: "Chilled foes under 15% health shatter. Not bosses.", cost: 190),
+          Upgrade(name: "Deep Chill", perk: "Slows foes by 65% instead of 50%.", cost: 45),
+          Upgrade(name: "Brittle", perk: "Chilled foes take 20% more damage.", cost: 95),
+          Upgrade(name: "Shatter", perk: "Shatters chilled foes below 15% HP. Spares bosses.", cost: 190),
         ],
         [
-          Upgrade(name: "Wide Pulse", perk: "+30% reach.", cost: 50),
-          Upgrade(name: "Permafrost", perk: "Chill lasts twice as long and slows bosses fully.", cost: 90),
-          Upgrade(name: "Hoarfrost", perk: "Every 8s, freezes everything in reach for 1.5s.", cost: 200),
+          Upgrade(name: "Wide Pulse", perk: "+30% range.", cost: 50),
+          Upgrade(name: "Permafrost", perk: "Chill lasts twice as long. Full slow on bosses.", cost: 90),
+          Upgrade(name: "Hoarfrost", perk: "Every 8s, freeze nearby foes for 1.5s.", cost: 200),
         ],
       ]
     case .storm:
       return [
         [
-          Upgrade(name: "Forked", perk: "Lightning hops to 2 more foes.", cost: 60),
-          Upgrade(name: "Arc", perk: "Each hop reaches 220 beyond the last foe, past the tower's reach.", cost: 110),
-          Upgrade(name: "Thunderhead", perk: "Every third strike calls a sky bolt: double damage and stun.", cost: 230),
+          Upgrade(name: "Forked", perk: "Lightning hits up to 2 more foes.", cost: 60),
+          Upgrade(name: "Arc", perk: "Jumps up to 220 beyond the last target.", cost: 110),
+          Upgrade(name: "Thunderhead", perk: "Every 3rd bolt stuns and hits twice as hard.", cost: 230),
         ],
         [
           Upgrade(name: "Overcharge", perk: "+40% damage.", cost: 65),
-          Upgrade(name: "Static", perk: "Struck foes take 15% more damage for 3s.", cost: 100),
-          Upgrade(name: "Stormcaller", perk: "Towers within 220 attack 20% faster.", cost: 220),
+          Upgrade(name: "Static", perk: "Targets take 15% more damage for 3s.", cost: 100),
+          Upgrade(name: "Stormcaller", perk: "Towers within 220 fire 20% faster.", cost: 220),
         ],
       ]
     case .sun:
       return [
         [
           Upgrade(name: "Sunlance", perk: "+60% damage to bosses.", cost: 55),
-          Upgrade(name: "Radiance", perk: "Each pillar deals half damage to foes nearby.", cost: 100),
-          Upgrade(name: "Solar Flare", perk: "Every 12s, scorches everything in reach for 160.", cost: 230),
+          Upgrade(name: "Radiance", perk: "Nearby foes take half the base damage.", cost: 100),
+          Upgrade(name: "Solar Flare", perk: "Every 12s, sear nearby foes for 160.", cost: 230),
         ],
         [
-          Upgrade(name: "Inspire", perk: "Towers within 200 attack 15% faster.", cost: 60),
-          Upgrade(name: "Revelation", perk: "Towers within 200 see veiled foes and gain 10% reach.", cost: 90),
-          Upgrade(name: "Tithe", perk: "+30 gold each wave. Kills in reach pay 1 more.", cost: 180),
+          Upgrade(name: "Inspire", perk: "Towers within 200 fire 15% faster.", cost: 60),
+          Upgrade(name: "Revelation", perk: "Within 200, towers spot Shades and gain 10% range.", cost: 90),
+          Upgrade(name: "Tithe", perk: "+30 gold between waves. +1 per nearby kill.", cost: 180),
         ],
       ]
     }
@@ -125,6 +125,8 @@ enum AttackResult: Equatable {
 }
 
 struct Fort: Codable {
+  /// Legal builds in tower sheet order, left to right then top to bottom.
+  static let rankPairs = [[0,0],[1,0],[2,0],[3,0], [1,1],[0,1],[0,2],[0,3], [2,1],[3,1],[1,2],[1,3]]
   var kind: Tower
   var at: Point
   var ranks = [0, 0]

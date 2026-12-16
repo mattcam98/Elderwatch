@@ -12,8 +12,8 @@ enum Land: String, Codable, CaseIterable {
   var lord: String { ["Sexton Moll", "Cantor Ilse", "The Hollow Cantor"][index] }
   var hazard: String {
     [
-      "Gloom • tower reach −15%", "Cinders • unchilled enemies regenerate",
-      "Dirge • skills recharge 50% slower",
+      "Gloom • tower range −15%", "Cinders • unchilled foes regenerate",
+      "Dirge • skill cooldowns +50%",
     ][index]
   }
   /// The extra rule on a Heroic replay.
@@ -24,16 +24,16 @@ enum Land: String, Codable, CaseIterable {
   var loot: [Relic] { [[.lantern, .ossuary], [.censer, .brand], [.fork, .shard]][index] }
   var depths: String {
     [
-      "Beneath the toll pass, Sexton Moll keeps a ledger of every soul who never paid. The ledger is bound in bell-bronze.",
-      "The abbey’s reliquary still burns. Cantor Ilse sings the embers back to life whenever the cold lets go of them.",
-      "Under the Choir the echo learned to sing alone. Its hymn slows every prayer and spell spoken against it.",
+      "Moll keeps a ledger of unpaid tolls. The names inside still whisper.",
+      "Cantor Ilse sings the embers back to life. Only frost can quiet them.",
+      "Something below the Choir sings a beat behind you. Each spell takes longer.",
     ][index]
   }
   var story: String {
     [
-      "Every dusk the road bells sing the lost home. Now a voice beneath Thornvale calls back. Mara of the Brass Watch has seen the dead paying tolls at the pass.",
-      "The briarfolk melted their bell to shelter refugees from the sound. In the ruins, Vesper is casting a new one from the coins of the dead.",
-      "The riverborn hear their ancestors in the crystals. Carry the last living note through the Choir and silence the echo that wears their voices.",
+      "At dusk the bells guide travellers home. Tonight Mara saw the dead lining up to pay the toll.",
+      "The briarfolk melted down their bell. Vesper is casting another from the coins of the dead.",
+      "A riverborn child hears her grandmother singing in the crystals. She buried her last winter.",
     ][index]
   }
 }
@@ -58,10 +58,10 @@ struct Mission: Codable, Equatable {
   }
   private var tierRule: String {
     vigil
-      ? "Defend until the gate falls. A boss appears every third wave."
+      ? "Hold the gate. Boss every 3 waves."
       : [
-        "Protect the gate. Recover a bell shard.", "Haste • enemies move 20% faster.",
-        "Famine • one less gold per kill.", land.hazard,
+        "Guard the gate for a bell shard.", "Haste • foes move 20% faster.",
+        "Famine • −1 gold per kill.", land.hazard,
       ][tier]
   }
   var waves: Int { vigil ? Int.max : delve ? 7 : 4 + land.index + tier }
@@ -80,14 +80,30 @@ struct Mission: Codable, Equatable {
   func isBoss(_ wave: Int) -> Bool {
     vigil ? wave % 3 == 0 : wave == waves || (delve && wave == 4)
   }
+  /// Two packs per wave. Keep the endless road bounded even after hundreds of waves.
+  func waveSize(_ wave: Int) -> Int {
+    min(vigil ? 24 : 32, 12 + min(wave, 10) * 4 + min(tier, 2))
+  }
+  func totalArrivals(_ wave: Int) -> Int { waveSize(wave) + (isBoss(wave) ? 1 : 0) }
+  func secondPack(_ wave: Int) -> Int { totalArrivals(wave) - waveSize(wave) / 2 }
+
+  func spawnHealth(_ kind: Foe, wave: Int) -> Double {
+    // Let upgrades outpace the first two waves. Later waves pressure a wider defence.
+    let pressure = Double(max(0, wave - 2)) * (id == 0 ? 0.07 : 0.115)
+    let density = hard ? 0.92 : delve ? 0.90 : 1
+    return kind.hp * density * hpScale * (1 + Double(wave - 1) * 0.10 + pressure)
+  }
+  // Shades arrive from the fifth wave, so the first road teaches armour before veils.
+  private static let patterns: [[Foe]] = [
+    [.goblin], [.wolf, .goblin, .wolf], [.golem, .goblin, .goblin],
+    [.golem, .wolf, .goblin, .wolf], [.shade, .wolf, .shade, .goblin], [.shade, .golem, .wolf],
+  ]
+  func pattern(_ wave: Int) -> [Foe] {
+    Self.patterns[vigil && wave > 5 ? (wave % 4) + 2 : min(wave - 1, Self.patterns.count - 1)]
+  }
   func lineup(_ wave: Int) -> [Foe] {
-    let count = min(24, 6 + wave * 2 + min(tier, 2))
-    // Shades arrive from the fifth wave, so the first road teaches armour before veils.
-    let patterns: [[Foe]] = [
-      [.goblin], [.wolf, .goblin, .wolf], [.golem, .goblin, .goblin],
-      [.golem, .wolf, .goblin, .wolf], [.shade, .wolf, .shade, .goblin], [.shade, .golem, .wolf],
-    ]
-    let p = patterns[vigil && wave > 5 ? (wave % 4) + 2 : min(wave - 1, patterns.count - 1)]
+    let count = waveSize(wave)
+    let p = pattern(wave)
     var foes = (0..<count).map { p[$0 % p.count] }
     let warden = stage >= 1 && wave >= 2, wisp = stage >= 2 && wave >= 2, mender = stage >= 4 && wave >= 3
     let doubled = hard ? land : nil
@@ -102,15 +118,15 @@ struct Mission: Codable, Equatable {
   var ending: String {
     if delve {
       return [
-        "Moll’s ledger burns. Every name in it is free to walk the road home.",
-        "The last ember gutters out. Cantor Ilse’s hymn ends on a held, grateful note.",
-        "The undercroft falls silent. Somewhere above, the living bells ring on their own.",
+        "Moll’s ledger burns. The road fills with footsteps.",
+        "The last ember fades. Ilse draws a breath and lets it go.",
+        "The undercroft falls silent. Above you, the bells ring on their own.",
       ][land.index]
     }
     return [
-      "Grath opens his fist. The toll was a bell shard, still warm. It rings towards the abbey.",
-      "Inside Vesper’s mould lies a single crystal. A riverborn child recognises her grandmother’s voice.",
-      "The echo falls quiet. For the first time in a hundred winters the dead walk home, and leave the living in peace.",
+      "Grath opens his fist. A warm bell shard rings out towards the abbey.",
+      "A crystal rolls from Vesper’s mould. A child knows the voice inside.",
+      "For the first time in a hundred winters, the dead find their way home.",
     ][land.index]
   }
 }
@@ -126,12 +142,12 @@ enum Foe: String, Codable, CaseIterable {
   }
   var hint: String {
     [
-      "Goblins • travel in packs", "Wolves • fast runners",
-      "Golems • armoured, break into two golemlings", "Shades • veiled, resist magic and fire",
-      "Boss • breaks the gate", "Golemlings • lightly armoured",
-      "Wardens • bronze shields; lightning shatters them, arrows glance off",
-      "Wisps • fly straight to the gate; Ember and Frost can’t reach them",
-      "Menders • heal nearby foes; strike them first",
+      "Goblins • Ember can hit a whole pack", "Wolves • use Frost to slow them",
+      "Golems • armoured, split in two", "Shades • Dawn and Hawkeye can spot them",
+      "Boss • one breach ends the run", "Golemlings • light armour",
+      "Wardens • Storm breaks their shields",
+      "Wisps • use Archer, Storm or Dawn",
+      "Menders • heal allies nearby",
     ][index]
   }
   var leak: Int { [1, 1, 2, 2, 12, 1, 2, 1, 1][index] }
@@ -162,19 +178,19 @@ enum Hero: String, Codable, CaseIterable {
   var spell: String { ["Bellstrike", "Volley", "Stillwater"][index] }
   var effect: String {
     [
-      "Stun the road for 2s and deal 30 damage to all enemies.",
-      "Strike the front four enemies for 100 each.",
-      "Chill the road for 6s and shatter enemies already chilled for 90.",
+      "Deal 30 to all foes and stun for 2s. Bosses resist stuns.",
+      "Hit the first 4 foes for 100 each.",
+      "Chill foes for 6s. Deal 90 to those already chilled.",
     ][index]
   }
   // Tier II (rank 3) and tier III (rank 5) of the talent tree. Each is a free, reversible choice.
   var paths: [[(name: String, perk: String)]] {
     [
       [
-        [("Bulwark", "Bellstrike stuns for 3.5s."), ("Tithe", "Gain 1 gold per enemy struck.")],
+        [("Bulwark", "Bellstrike stuns for 3.5s."), ("Tithe", "+1 gold per foe struck.")],
         [
           ("Toll of Ages", "Bellstrike deals 150 more to bosses."),
-          ("Resonance", "Bellstrike also chills the road for 4s."),
+          ("Resonance", "Bellstrike chills foes for 4s."),
         ],
       ],
       [
@@ -183,11 +199,11 @@ enum Hero: String, Codable, CaseIterable {
       ],
       [
         [
-          ("Deep Cold", "Towers deal 15% more to chilled enemies."),
-          ("Undertow", "Stillwater pushes the road back."),
+          ("Deep Cold", "Towers deal 15% more to chilled foes."),
+          ("Undertow", "Stillwater pushes foes back."),
         ],
         [
-          ("Frostbite", "Frost tower chill lasts twice as long."),
+          ("Frostbite", "Frost doubles chill duration."),
           ("Wellspring", "Stillwater recharges 4s sooner."),
         ],
       ],
@@ -198,9 +214,9 @@ enum Hero: String, Codable, CaseIterable {
   }
   var perks: [String] {
     [
-      ["Bellstrike repairs 2 gate health.", "Double Bellstrike damage."],
-      ["Volley deals double damage to bosses.", "Volley hits every enemy for 65."],
-      ["Stillwater freezes for 3s.", "Stillwater always shatters."],
+      ["Bellstrike restores 2 hearts.", "Double Bellstrike damage."],
+      ["Volley deals double damage to bosses.", "Volley hits every foe for 65."],
+      ["Stillwater freezes for 3s.", "Stillwater hits all foes for 90."],
     ][index]
   }
 }
@@ -220,12 +236,12 @@ enum Relic: String, CaseIterable, Codable {
   }
   var perk: String {
     [
-      "All towers gain 12% reach.", "Ember blasts reach 50% farther.",
-      "Arrows deal 60% more damage to chilled targets.", "Dawn deals double damage to bosses.",
-      "Storm jumps to two extra enemies.", "Skills recharge 5s sooner.",
-      "Ember blasts chill for 1.5s.", "Towers sell for their full price.",
+      "All towers gain 12% range.", "Ember blast radius +50%.",
+      "Arrows deal +60% to chilled foes.", "Dawn deals double damage to bosses.",
+      "Storm jumps to 2 extra foes.", "Skills recharge 5s sooner.",
+      "Ember blasts chill for 1.5s.", "Sell towers for full price.",
       "Storm lightning stuns for 0.4s.", "Arrows ignore armour and burn for 2s.",
-      "Dawn strikes a second enemy.", "Casting a skill grants 15 gold.",
+      "Dawn strikes a second foe.", "+15 gold per cast.",
     ][index]
   }
   var symbol: String {

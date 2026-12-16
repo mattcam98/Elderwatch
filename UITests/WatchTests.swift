@@ -47,6 +47,13 @@ final class WatchTests: XCTestCase {
     buttons["Pause and settings"].tap()
     XCTAssertTrue(buttons["Resume"].waitForExistence(timeout: 4))
     shot("Pause")
+    buttons["How to play"].tap()
+    let wages = app.staticTexts["Waves and gold"]
+    XCTAssertTrue(wages.waitForExistence(timeout: 4))
+    wages.tap()
+    XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "starts the next wave after 7s")).firstMatch.waitForExistence(timeout: 3))
+    shot("Field guide")
+    buttons["Close"].tap()
     let numbers = app.switches["Damage numbers"]
     XCTAssertTrue(numbers.waitForExistence(timeout: 3))
     numbers.tap()
@@ -107,6 +114,37 @@ final class WatchTests: XCTestCase {
     buttons["Next • Cinder Abbey"].tap()
     XCTAssertTrue(buttons["storm"].waitForExistence(timeout: 4))
     XCTAssertFalse(buttons["storm"].label.contains("locked"))
+  }
+
+  @MainActor
+  func testMastery() {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchArguments = ["-showcase"]
+    app.launch()
+    let frost = app.buttons["tower-1"]
+    XCTAssertTrue(frost.waitForExistence(timeout: 10))
+    XCTAssertTrue(frost.label.contains("Frost, ranks 0 and 2"))
+    frost.tap()
+    let glacier = app.buttons["path-1"]
+    XCTAssertTrue(glacier.label.contains("Hoarfrost"))
+    glacier.tap()
+    XCTAssertTrue(app.staticTexts["Every 8s, freeze nearby foes for 1.5s."].exists)
+    glacier.tap()
+    XCTAssertTrue(glacier.label.contains("mastered"))
+    let other = app.buttons["path-0"]
+    other.tap()
+    other.tap()
+    XCTAssertTrue(other.label.contains("locked"))
+    XCTAssertTrue(frost.label.contains("ranks 1 and 3"))
+    other.tap()
+    XCTAssertTrue(app.staticTexts["Only one path can go past rank 1"].exists)
+    glacier.tap()
+    XCTAssertTrue(app.staticTexts["Every 8s, freeze nearby foes for 1.5s."].exists)
+    let image = XCTAttachment(screenshot: app.screenshot())
+    image.name = "Mastery"
+    image.lifetime = .keepAlways
+    add(image)
   }
 
   @MainActor

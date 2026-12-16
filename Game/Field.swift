@@ -13,6 +13,21 @@ extension Tower {
 }
 private let pathColours = [UIColor(red: 1, green: 0.8, blue: 0.3, alpha: 1), UIColor.cyan]
 
+private extension Fort {
+  var depth: Int { max(ranks[0], ranks[1]) }
+  var secondPath: Bool { ranks[1] > ranks[0] }
+  var accent: UIColor {
+    guard depth > 0 else { return kind.tint }
+    switch kind {
+    case .archer: return secondPath ? .systemMint : pathColours[0]
+    case .kiln: return secondPath ? .systemOrange : .systemRed
+    case .rime: return secondPath ? .cyan : .white
+    case .storm: return secondPath ? .cyan : .systemPurple
+    case .sun: return secondPath ? .systemMint : pathColours[0]
+    }
+  }
+}
+
 final class Field: SKScene {
   weak var game: Game?
   private struct Actor {
@@ -139,7 +154,7 @@ final class Field: SKScene {
     let key = shape + color.description
     if let t = textures[key] { return t }
     let sizes: [String: CGSize] = [
-      "beam": CGSize(width: 64, height: 24), "arrow": CGSize(width: 64, height: 14),
+      "beam": CGSize(width: 64, height: 24), "arrow": CGSize(width: 64, height: 14), "fletched": CGSize(width: 64, height: 14),
       "pillar": CGSize(width: 48, height: 128), "shard": CGSize(width: 18, height: 30),
     ]
     let size = sizes[shape] ?? CGSize(width: 64, height: 64)
@@ -154,7 +169,7 @@ final class Field: SKScene {
           c.addPath(UIBezierPath(roundedRect: band, cornerRadius: band.height / 2).cgPath)
           c.fillPath()
         }
-      case "arrow":
+      case "arrow", "fletched":
         c.setFillColor(UIColor(red: 0.45, green: 0.3, blue: 0.16, alpha: 1).cgColor)
         c.fill(CGRect(x: 8, y: 6, width: 44, height: 2.5))
         c.setFillColor(color.cgColor)
@@ -167,6 +182,11 @@ final class Field: SKScene {
         c.addLine(to: CGPoint(x: 14, y: 7))
         c.addLine(to: CGPoint(x: 0, y: 12))
         c.fillPath()
+        if shape == "fletched" {
+          c.setFillColor(color.cgColor)
+          c.fill(CGRect(x: 6, y: 2, width: 20, height: 3))
+          c.fill(CGRect(x: 6, y: 9, width: 20, height: 3))
+        }
       case "pillar":
         let colors = [color.withAlphaComponent(0).cgColor, color.cgColor, UIColor.white.cgColor] as CFArray
         let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 0.6, 1])!
@@ -304,11 +324,7 @@ final class Field: SKScene {
         facet(0x31cfea, [48,15, 69,54, 48,94, 27,54], edge: 4)
         facet(0xffffff, [48,25, 59,52, 48,77, 36,52])
       default:
-        let sun = design == "pennant"
-        facet(sun ? 0xf3b036 : 0x31d8ec, sun
-          ? [9,7, 87,7, 87,61, 48,98, 9,61]
-          : [9,7, 87,7, 87,97, 48,67, 9,97], edge: 8)
-        facet(0x172736, sun ? [48,18, 72,46, 48,75, 24,46] : [24,22, 72,22, 48,56])
+        assertionFailure("Unknown emblem " + design)
       }
     }
   }
@@ -335,32 +351,31 @@ final class Field: SKScene {
     if let deep = f.ranks.firstIndex(where: { $0 == 3 }) {
       let rune = SKSpriteNode(texture: glow("rune", pathColours[deep]))
       rune.size = CGSize(width: 120, height: 60)
-      rune.alpha = 0.85
+      rune.alpha = 0.65
       rune.zPosition = -0.1
       base.addChild(rune)
       if game?.reducedMotion == false {
-        rune.run(.repeatForever(.sequence([.fadeAlpha(to: 0.4, duration: 1.2), .fadeAlpha(to: 0.9, duration: 1.2)])))
+        rune.run(.repeatForever(.sequence([.fadeAlpha(to: 0.4, duration: 1.2), .fadeAlpha(to: 0.7, duration: 1.2)])))
       }
     }
-    let art = sprite(f.kind.rawValue, width: Self.towerWidth * (1 + CGFloat(f.level) * 0.03))
-    art.anchorPoint = CGPoint(x: 0.5, y: 0.16)
+    // Tools/Towers.swift builds one 4 × 3 sheet per family, ordered from the top left.
+    let name = "ranks-" + f.kind.rawValue
+    let atlas = textures[name] ?? SKTexture(imageNamed: name + ".png")
+    textures[name] = atlas
+    let cell = Fort.rankPairs.firstIndex(of: f.ranks) ?? 0
+    let rect = CGRect(x: CGFloat(cell % 4) / 4, y: CGFloat(2 - cell / 4) / 3, width: 0.25, height: 1.0 / 3)
+    let art = SKSpriteNode(texture: SKTexture(rect: rect, in: atlas))
+    let scale = Self.towerWidth / 132
+    art.size = CGSize(width: 192 * scale, height: 224 * scale)
+    art.anchorPoint = CGPoint(x: 0.5, y: 40.0 / 224)
     art.name = "art"
     base.addChild(art)
-    // Separate pennant shapes keep the two paths legible without colour.
-    for path in 0..<2 where f.ranks[path] > 0 {
-      let flag = SKSpriteNode(texture: emblem(path == 0 ? "pennant" : "swallowtail"))
-      let side = CGFloat(24 + f.ranks[path] * 9)
-      flag.size = CGSize(width: side, height: side * 1.1)
-      flag.position = CGPoint(x: path == 0 ? -42 : 42, y: art.size.height * 0.63)
-      flag.zPosition = 0.25
-      base.addChild(flag)
-    }
     // Rank pips: gold for the first path, cyan for the second.
     var x = -CGFloat(f.level - 1) * 8
     for path in 0..<2 {
       for _ in 0..<f.ranks[path] {
         let pip = SKSpriteNode(texture: glow("shard", pathColours[path]))
-        pip.size = CGSize(width: 11, height: 18)
+        pip.size = CGSize(width: 13, height: 20)
         pip.position = CGPoint(x: x, y: -24)
         pip.zPosition = 0.2
         base.addChild(pip)
@@ -376,13 +391,18 @@ final class Field: SKScene {
     focus.removeAllChildren()
     let keys = b.forts.map { "\($0.kind.rawValue)\($0.ranks)\($0.at.x),\($0.at.y)" }
     if towers.map(\.name) != keys.map(Optional.some) {
-      towers.forEach { $0.removeFromParent() }
-      towers = zip(b.forts, keys).map { f, key in
+      let previous = towers
+      towers = b.forts.indices.map { index in
+        let key = keys[index], f = b.forts[index]
+        if previous.indices.contains(index), previous[index].name == key { return previous[index] }
         let node = towerNode(f)
         node.name = key
         node.zPosition = 5 + CGFloat(f.at.y) / 1500
         addChild(node)
         return node
+      }
+      for (i, old) in previous.enumerated() where !towers.indices.contains(i) || old !== towers[i] {
+        old.removeFromParent()
       }
     }
     if let i = game.selected, b.forts.indices.contains(i) {
@@ -662,16 +682,55 @@ final class Field: SKScene {
         ]))
     }
   }
-  private func recoil(_ fort: Int) {
-    guard game?.reducedMotion == false, towers.indices.contains(fort),
-      let art = towers[fort].childNode(withName: "art")
-    else { return }
-    art.removeAction(forKey: "recoil")
-    art.run(
-      .sequence([
-        .group([.scaleX(to: 1.07, duration: 0.05), .scaleY(to: 0.93, duration: 0.05)]),
-        .scale(to: 1, duration: 0.14),
-      ]), withKey: "recoil")
+  // One short pulse per wave for passive upgrades, at the tower base.
+  func supportPulse(_ kind: Tower) {
+    guard let game, !game.reducedMotion else { return }
+    for f in game.run.battle.forts where f.kind == kind && f.has(1, 3) {
+      flash(f.at.sk, kind == .sun ? .systemYellow : f.accent, 88, 0.55, texture: "rune")
+    }
+  }
+
+  func upgraded(_ index: Int, path: Int) {
+    guard let game, towers.indices.contains(index) else { return }
+    let f = game.run.battle.forts[index]
+    let mastered = f.has(path, 3)
+    let point = f.at.sk
+    flash(point, pathColours[path], mastered ? 108 : 76, 0.44, texture: mastered ? "rune" : "ring")
+    // Name the ability the moment it unlocks, in the path's colour.
+    if mastered { popup(f.kind.upgrades[path][2].name, point, pathColours[path]) }
+    guard !game.reducedMotion else { return }
+    let tower = towers[index]
+    tower.run(.sequence([.scale(to: mastered ? 1.11 : 1.06, duration: 0.10),
+                         .scale(to: 1, duration: 0.18)]), withKey: "upgrade")
+    if mastered {
+      embers(CGPoint(x: point.x, y: point.y + 105), f.accent, count: 6, spread: 64, texture: "shard")
+    }
+  }
+
+  @discardableResult private func recoil(_ index: Int) -> Fort? {
+    guard let game, game.run.battle.forts.indices.contains(index) else { return nil }
+    let f = game.run.battle.forts[index]
+    guard !game.reducedMotion, towers.indices.contains(index),
+      let art = towers[index].childNode(withName: "art") else { return f }
+    let strength = 0.045 + CGFloat(f.depth) * 0.012
+    let kick: SKAction
+    switch f.kind {
+    case .archer:
+      kick = .rotate(toAngle: (f.secondPath ? -0.75 : 1) * strength, duration: 0.04)
+    case .kiln:
+      kick = .scaleY(to: 1 - strength * (f.secondPath ? 1.5 : 1), duration: 0.06)
+    case .rime:
+      kick = .scaleX(to: 1 + strength * (f.secondPath ? 1.5 : 1), duration: 0.09)
+    case .storm:
+      kick = f.secondPath ? .scaleY(to: 1 + strength, duration: 0.04)
+        : .rotate(toAngle: -strength, duration: 0.04)
+    case .sun:
+      kick = f.secondPath ? .scale(to: 1 + strength, duration: 0.1)
+        : .scaleY(to: 1 + strength, duration: 0.08)
+    }
+    art.run(.sequence([kick, .group([.scale(to: 1, duration: 0.15), .rotate(toAngle: 0, duration: 0.15)])]),
+      withKey: "recoil")
+    return f
   }
   private func bolt(_ a: CGPoint, _ b: CGPoint, width: CGFloat) -> CGPath {
     let path = CGMutablePath()
@@ -688,9 +747,9 @@ final class Field: SKScene {
     path.addLine(to: b)
     return path
   }
-  private func lightning(_ points: [CGPoint], _ color: UIColor, thick: CGFloat) {
+  private func lightning(_ points: [CGPoint], _ color: UIColor, thick: CGFloat, jitter: CGFloat = 16) {
     let path = CGMutablePath()
-    for (a, b) in zip(points, points.dropFirst()) { path.addPath(bolt(a, b, width: 16)) }
+    for (a, b) in zip(points, points.dropFirst()) { path.addPath(bolt(a, b, width: jitter)) }
     for (w, c, alpha) in [(thick * 2.6, color, 0.45), (thick, UIColor.white, 1.0)] {
       let line = SKShapeNode(path: path)
       line.strokeColor = c.withAlphaComponent(alpha)
@@ -760,22 +819,28 @@ final class Field: SKScene {
         guard game.run.profile.damageNumbers else { continue }
         numbers.receive(hit, tick: game.ticks, delay: delay, still: lite)
       case .shot(let fort, let from, let to, let t, let heavy):
-        recoil(fort)
+        let source = recoil(fort)
+        let colour = source?.accent ?? t.tint
+        let depth = CGFloat(source?.depth ?? 0)
+        let secondary = source?.secondPath == true
         var a = from.sk
         // Ricochets start at the struck foe rather than a tower top.
-        a.y += t == .sun || (fort < 0 && t == .archer) ? 0 : 70
+        a.y += t == .sun || (fort < 0 && t == .archer) ? 0 : 70 + depth * 12
         var z = to.sk
         z.y += 30
         let distance = hypot(z.x - a.x, z.y - a.y)
         if lite {
           if t == .kiln { landing = 0 }
-          else { flash(z, t.tint, heavy ? 48 : 30, 0.22, texture: t == .sun ? "rune" : "ring") }
+          else { flash(z, colour, heavy ? 48 : 30, 0.22, texture: t == .sun ? "rune" : "ring") }
           continue
         }
         switch t {
         case .archer:
-          let arrow = SKSpriteNode(texture: glow("arrow", heavy ? .systemYellow : .white))
-          arrow.size = heavy ? CGSize(width: 64, height: 16) : CGSize(width: 42, height: 10)
+          let head: UIColor = heavy ? .systemYellow : colour
+          let deadshot = source.map { $0.has(0, 3) && $0.shots % 4 == 0 } ?? false
+          let arrow = SKSpriteNode(texture: glow(deadshot ? "beam" : secondary ? "fletched" : "arrow", head))
+          let length = (heavy ? 58.0 : 42.0) + depth * (secondary ? 2 : 8)
+          arrow.size = CGSize(width: deadshot ? 105 : length, height: deadshot ? 23 : 10 + depth * 2)
           arrow.position = a
           arrow.zRotation = atan2(z.y - a.y, z.x - a.x)
           arrow.zPosition = 9
@@ -784,20 +849,22 @@ final class Field: SKScene {
           arrow.run(.sequence([.move(to: z, duration: flight), .removeFromParent()]))
         case .kiln:
           // A lobbed fireball on an arc. The blast effect that follows waits for it to land.
-          let ball = SKSpriteNode(texture: glow("mote", .orange))
-          ball.size = CGSize(width: 44, height: 44)
-          ball.blendMode = .add
+          let ball = SKSpriteNode(texture: glow(secondary ? "shard" : "mote", colour))
+          let diameter = 42 + depth * 5
+          ball.size = CGSize(width: secondary ? diameter * 0.66 : diameter, height: diameter)
+          if secondary { ball.run(.rotate(byAngle: .pi * 2, duration: emberFlight)) }
+          else { ball.blendMode = .add }
           ball.position = a
           ball.zPosition = 9
           addChild(ball)
           let arc = CGMutablePath()
           arc.move(to: a)
-          arc.addQuadCurve(to: z, control: CGPoint(x: (a.x + z.x) / 2, y: max(a.y, z.y) + 140))
+          arc.addQuadCurve(to: z, control: CGPoint(x: (a.x + z.x) / 2, y: max(a.y, z.y) + (secondary ? 85 : 140)))
           ball.run(.sequence([.follow(arc, asOffset: false, orientToPath: false, duration: emberFlight), .removeFromParent()]))
           landing = emberFlight
         case .sun:
-          let pillar = SKSpriteNode(texture: glow("pillar", Tower.sun.tint))
-          pillar.size = CGSize(width: heavy ? 70 : 48, height: 360)
+          let pillar = SKSpriteNode(texture: glow("pillar", colour))
+          pillar.size = CGSize(width: heavy ? 70 : 48, height: secondary ? 220 : 320 + depth * 26)
           pillar.anchorPoint = CGPoint(x: 0.5, y: 0)
           pillar.position = CGPoint(x: z.x, y: z.y - 20)
           pillar.blendMode = .add
@@ -805,20 +872,26 @@ final class Field: SKScene {
           pillar.yScale = 0.2
           addChild(pillar)
           pillar.run(.sequence([.scaleY(to: 1, duration: 0.07), .fadeOut(withDuration: 0.3), .removeFromParent()]))
-          flash(CGPoint(x: z.x, y: z.y - 20), Tower.sun.tint, 46, 0.3)
+          flash(CGPoint(x: z.x, y: z.y - 20), colour, 46 + depth * 6, 0.3, texture: secondary ? "rune" : "ring")
         default:
           break
         }
       case .chain(let fort, let points):
-        recoil(fort)
+        // Skyforge chains begin at an enemy and have no source tower.
+        let source = recoil(fort)
+        let colour = source?.accent ?? .white
         var pts = points.map(\.sk)
-        pts[0].y += 90
-        lightning(pts, .systemPurple, thick: lite ? 3 : 4)
-        for p in pts.dropFirst() { flash(p, .systemPurple, 30, 0.2) }
+        if let source { pts[0].y += 90 + CGFloat(source.depth) * 12 }
+        lightning(pts, colour, thick: lite ? 3 : 3 + CGFloat(source?.depth ?? 0), jitter: source?.secondPath == true ? 5 : 16)
+        for p in pts.dropFirst() { flash(p, colour, 30, 0.2) }
       case .pulse(let fort, let at, let radius):
-        recoil(fort)
-        flash(at.sk, .cyan, radius, 0.45, texture: "frost")
-        if !lite { embers(at.sk, .white, count: 6, spread: CGFloat(radius) * 0.7, texture: "shard") }
+        guard let f = recoil(fort) else { continue }
+        flash(at.sk, f.accent, radius, 0.45, texture: f.secondPath ? "ring" : "frost")
+        if f.secondPath && !lite {
+          flash(at.sk, .white, radius * (0.45 + Double(f.depth) * 0.08), 0.32, texture: "frost", delay: 0.09)
+        } else {
+          embers(at.sk, .cyan, count: 3 + f.depth, spread: CGFloat(radius) * 0.7, texture: "shard")
+        }
       case .blast(let at, let radius):
         flash(at.sk, landing == nil ? Tower.sun.tint : .systemOrange, radius, 0.32, delay: landing ?? 0)
         if let landing { embers(at.sk, .orange, count: 7, spread: CGFloat(radius) * 0.8, delay: landing) }
@@ -843,6 +916,8 @@ final class Field: SKScene {
       case .mercy(let at):
         popup("+1 ♥", at.sk, UIColor(red: 1, green: 0.5, blue: 0.55, alpha: 1))
         flash(at.sk, Tower.sun.tint, 60, 0.4)
+      case .supplies(let amount):
+        game?.showIncome(amount)
       case .arrival(let kind):
         guard kind == .boss, let b = game?.run.battle, let boss = b.units.last(where: { $0.kind == .boss })
         else { continue }
@@ -875,7 +950,7 @@ final class Field: SKScene {
     switch kind {
     case .arrows:
       for k in 0..<12 {
-        let arrow = SKSpriteNode(texture: glow("arrow", .white))
+        let arrow = SKSpriteNode(texture: glow("fletched", .systemMint))
         arrow.size = CGSize(width: 40, height: 9)
         let target = CGPoint(
           x: p.x + .random(in: -radius...radius) * 0.8, y: p.y + .random(in: -radius...radius) * 0.6)
@@ -890,7 +965,7 @@ final class Field: SKScene {
             .move(to: target, duration: 0.18), .removeFromParent(),
           ]))
       }
-      flash(p, .white, radius, 0.35, delay: 0.3)
+      flash(p, .systemMint, radius, 0.35, delay: 0.3)
     case .meteor:
       let rock = SKSpriteNode(texture: glow("mote", .systemOrange))
       rock.size = CGSize(width: 90, height: 90)

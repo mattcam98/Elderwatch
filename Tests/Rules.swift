@@ -39,7 +39,7 @@ import Foundation
     precondition(c.battle.cast(starter).isEmpty)
     let data = try JSONEncoder().encode(c)
     var restored = try JSONDecoder().decode(Campaign.self, from: data)
-    for _ in 0..<900 {
+    for _ in 0..<1800 {
       _ = c.battle.advance(starter)
       _ = restored.battle.advance(starter)
     }

@@ -12,6 +12,19 @@ How Elderwatch keeps a player moving from the first road to the last level. Prog
 | Session | 20–40 min | The next level unlock, a contract, the next road, a first Heroic clear for its epic rune |
 | Campaign | Days | 15 levels, 15 runes, 12 relics, 12 contracts, 4 reactions and 9 foes in the codex, vigil records |
 
+## Within a watch
+
+Each wave has two packs. Once the first pack enters, the next waits four seconds. Foes already on the road keep moving. The header shows the gold delivery while the field stays clear for aiming. The bar under the enemy count shows arrivals. Split golems can increase the enemy count without pushing the arrival bar backwards.
+
+| Wave | Gold at the break | Gold towards the next wave |
+|---|---:|---:|
+| 1–2 | 40 | 75 |
+| 3 onwards | 25 | 55 |
+
+Kill income still depends on the foe and road. Steward adds 8 to the between-wave payment, and each Tithe adds 30. The final wave has no next-wave payment. Battle gold resets on departure. Auto waits seven seconds between waves, and the player can always call the next wave early. All timings use simulation seconds, so 2× halves the wait.
+
+[Run pacing](../Tests/RunPacing.swift) measures a three-tower opening that saves for one path. Both Archer paths reach rank 3 in wave 3 on the first road. On Thornvale Night watch, all ten paths have at least 98 seconds left at rank 3 in this test. Players who prioritise more towers will reach mastery later.
+
 ## Levels
 
 Renown sets the level. Early levels come quickly (25 renown apart), with up to 75 renown between late levels. Every level unlocks something you can see. The Heroes panel shows the bar, the next unlock and the full track.
@@ -146,7 +159,7 @@ Twelve one-time contracts each pay 10 ore and 10 renown. The new six point at th
 ## Feedback
 
 - **Haul screen.** The renown bar fills, then a level-up banner lists what opened, then each find reveals one at a time: rare (blue, chime), epic (violet, rising triad), legendary (orange, rays, brass call and bell cascade). Reduce Motion skips the reveal delays and springs. Haptics follow the in-game setting.
-- **Field.** Each reaction has its own burst and label. Galeheart flies as a spearhead with wind ribbons. Dawnbreaker is a swelling band of light with a screen shake. Phoenix fire rises in two wings. Blizzards and static fields tint their ground. A bronze Warden drops its kite shield when the shield ring breaks. Wisps have swept wings and a diamond core. Menders carry a jade staff with a pale cross. Two shapes of tower pennant show path choice even without colour.
+- **Field.** Each reaction has its own burst and label. Galeheart flies as a spearhead with wind ribbons. Dawnbreaker is a swelling band of light with a screen shake. Phoenix fire rises in two wings. Blizzards and static fields tint their ground. A bronze Warden drops its kite shield when the shield ring breaks. Wisps have swept wings and a diamond core. Menders carry a jade staff with a pale cross. The first upgrade adds a side piece, the second pairs the sides and the third raises a crown. Pieces stand behind the tower, so the roof, flame, crystal, orb or sun that names the family stays visible at every rank. Reaching rank 3 also calls out the ability's name. Mixed builds keep a gem or a second side piece, and the pips record both ranks. [Tower lineup](Preview/TowerRanks.png) shows base towers, then ranks 1–3 of the first and second paths.
 - **Navigation.** The Runes tab shows a dot when a free socket fits a rune you own. Quests shows a dot for claimable contracts.
 - **Sound.** `Tools/Cues.py` renders the rarity, level-up and reaction cues in pure Python.
 
@@ -156,8 +169,8 @@ Twelve one-time contracts each pay 10 ore and 10 renown. The new six point at th
 
 | Table | Winning builds per mission |
 |---|---|
-| Fresh | 3–6 |
-| Geared | 4–6 |
+| Fresh | 2–6 |
+| Geared | 4–7 |
 | Heroic | 2–6 |
 
-[Full before and after results](Balance.md#critical-strikes). With critical strikes, geared mono-Archers win 10 missions and finish 7 flawlessly. Heroic mono-Archers still win just 1. This is the main risk to check with players. The additional Firelight check pairs two Embers with Dawn and Storm, prioritises Pyre, Beacon and Conduit, and uses Mara. It won all 12 geared encounters. Ember alone still struggles against Wisps and shades. The seven reference builds must pass independently of Firelight.
+[Full before and after results](Balance.md#two-pack-waves). Geared mono-Archers clear 11 of 12 missions and finish 10 flawlessly. The mixed Firelight script clears all 12 geared missions. These scripts measure specific placements and buying orders.
