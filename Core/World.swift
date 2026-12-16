@@ -176,6 +176,17 @@ enum Tower: String, Codable, CaseIterable {
   var range: Double { [310, 246, 250, 265, 330][index] }
   var delay: Double { [0.52, 1.58, 1.08, 1.26, 1.75][index] }
   var damage: Double { [12, 26, 10, 19, 32][index] }
+  /// Signature upgrade: one per tower, bought after its first specialisation.
+  var signature: (name: String, short: String, perk: String) {
+    [
+      ("Pierce", "+1 target", "Each arrow also strikes the next enemy in reach."),
+      ("Wildfire", "+8 per foe", "Blasts deal 8 more per extra enemy, up to 24."),
+      ("Shatter", "Execute", "Chilled non-bosses under 15% health shatter."),
+      ("Arc", "Wide chain", "Lightning jumps to 2 more foes near its target."),
+      ("Radiance", "Splash", "Hits deal half damage to enemies nearby."),
+    ][index]
+  }
+  static let signatureCost = 80
   var hint: String {
     [
       "Rapid arrows pierce shades", "Blasts a cluster for fire damage",

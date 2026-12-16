@@ -13,7 +13,10 @@ struct Fort: Codable {
   var branch = 0  // 1 = long range, 2 = rapid fire
   var timer = 0.0
   var strong = false
-  var spent: Int { kind.cost + (branch == 0 ? 0 : 50) }
+  var mastered: Bool?  // Optional so saves from before signatures still decode.
+  var spent: Int {
+    kind.cost + (branch == 0 ? 0 : 50) + (mastered == true ? Tower.signatureCost : 0)
+  }
   func range(_ p: Profile, gloom: Bool = false) -> Double {
     kind.range * (branch == 1 ? 1.38 : 1) * (p.wears(.compass) ? 1.12 : 1) * (gloom ? 0.85 : 1)
   }
@@ -69,6 +72,13 @@ struct Battle: Codable {
     guard !finished, gold >= 50, forts[site]?.branch == 0, (1...2).contains(branch) else { return }
     forts[site]?.branch = branch
     gold -= 50
+  }
+  mutating func master(_ site: Int) {
+    guard !finished, gold >= Tower.signatureCost, let f = forts[site], f.branch != 0,
+      f.mastered != true
+    else { return }
+    forts[site]?.mastered = true
+    gold -= Tower.signatureCost
   }
   mutating func start() {
     guard phase == .ready, !forts.isEmpty else { return }
@@ -193,22 +203,48 @@ struct Battle: Codable {
         })
       else { continue }
       fort.timer = t.delay * (fort.branch == 2 ? 0.68 : 1)
+      let mastered = fort.mastered == true
       var hits = [primary]
+      var splash = Set<Int>()
       if t == .kiln {
         hits = units.indices.filter {
           positions[$0].distance(positions[primary]) <= (profile.wears(.resin) ? 222 : 148)
         }
       } else if t == .storm {
-        hits += inRange.filter { $0 != primary }.prefix(profile.wears(.feather) ? 4 : 2)
+        let jumps = (profile.wears(.feather) ? 4 : 2) + (mastered ? 2 : 0)
+        let pool =
+          mastered
+          ? units.indices.filter {
+            $0 != primary && units[$0].hp > 0 && positions[$0].distance(positions[primary]) <= 220
+          }.sorted {
+            positions[$0].distance(positions[primary]) < positions[$1].distance(positions[primary])
+          }
+          : inRange.filter { $0 != primary }
+        hits += pool.prefix(jumps)
+      } else if t == .archer && mastered,
+        let next = inRange.filter({ $0 != primary }).max(by: {
+          units[$0].distance < units[$1].distance
+        })
+      {
+        hits.append(next)
       } else if t == .sun && profile.wears(.fork),
         let other = inRange.filter({ $0 != primary }).max(by: { units[$0].hp < units[$1].hp })
       {
         hits.append(other)
       }
+      if t == .sun && mastered {
+        splash = Set(
+          units.indices.filter {
+            !hits.contains($0) && positions[$0].distance(positions[primary]) <= 120
+          })
+        hits += splash
+      }
+      let wildfire = t == .kiln && mastered ? Double(min(24, 8 * (hits.count - 1))) : 0
       events.append(.shot(site, origin, positions[primary], t))
       for i in hits {
         let foe = units[i].kind
-        var damage = t.damage
+        var damage = t.damage + wildfire
+        if splash.contains(i) { damage *= 0.5 }
         let immune = foe == .boss && mission.land == .vault
         if t == .archer {
           if foe == .golem && !profile.wears(.brand) { damage *= 0.42 }
@@ -218,7 +254,7 @@ struct Battle: Codable {
         } else if foe == .shade {
           damage *= 0.65
         }
-        if t == .storm && i != primary {
+        if (t == .storm || t == .archer) && i != primary {
           events.append(.shot(-1, positions[primary], positions[i], t))
         }
         if foe == .boss && mission.land == .vale && units[i].hp > units[i].maxHP / 2 && t != .sun {
@@ -233,6 +269,11 @@ struct Battle: Codable {
           units[i].stun = max(units[i].stun, 0.4)
         }
         units[i].hp -= damage
+        if t == .rime && mastered && foe != .boss && units[i].chill > 0
+          && units[i].hp < units[i].maxHP * 0.15
+        {
+          units[i].hp = 0
+        }
       }
     }
     reap(&events)

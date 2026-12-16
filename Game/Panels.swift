@@ -380,7 +380,7 @@ struct Panels: View {
     Group {
       section("Hold the gate")
       detail(
-        "Spend gold on + sites. Towers attack automatically. Tap a tower to inspect its reach, change aim or choose one permanent upgrade this run. Selling returns all gold before wave 1 and 75% later."
+        "Spend gold on + sites. Towers attack automatically. Tap a tower to inspect its reach, change aim or specialise it for reach or haste. A specialised tower can then learn its signature. Selling returns all gold before wave 1 and 75% later."
       )
       detail(
         "Tap the hero during combat to cast. Auto starts the next wave after 4 seconds. It won’t build or cast for you. Menus pause combat. Away time pays guild materials in the Forge."
@@ -391,7 +391,7 @@ struct Panels: View {
       ForEach(Tower.allCases, id: \.self) { t in
         HStack {
           Art(t.rawValue).frame(width: 46, height: 54)
-          detail(t.name + " • " + t.hint)
+          detail(t.name + " • " + t.hint + "\nSignature • " + t.signature.name + ": " + t.signature.perk)
         }
       }
       ForEach(Foe.allCases, id: \.self) { f in

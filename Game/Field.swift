@@ -31,6 +31,43 @@ final class Field: SKScene {
     n.size = CGSize(width: width, height: width * t.size().height / t.size().width)
     return n
   }
+  /// Effects use small pre-rendered glow textures instead of SKShapeNode glow, which needs an
+  /// extra off-screen pass for every node on every frame.
+  private func glow(_ shape: String, _ color: UIColor) -> SKTexture {
+    let key = shape + color.description
+    if let t = textures[key] { return t }
+    let size = shape == "beam" ? CGSize(width: 64, height: 24) : CGSize(width: 64, height: 64)
+    let image = UIGraphicsImageRenderer(size: size).image { ctx in
+      let c = ctx.cgContext
+      let rect = CGRect(origin: .zero, size: size)
+      switch shape {
+      case "beam":
+        for (inset, alpha) in [(0.0, 0.25), (5.0, 0.55), (9.0, 1.0)] {
+          let band = rect.insetBy(dx: 2, dy: inset)
+          c.setFillColor((inset == 9 ? UIColor.white : color).withAlphaComponent(alpha).cgColor)
+          c.addPath(UIBezierPath(roundedRect: band, cornerRadius: band.height / 2).cgPath)
+          c.fillPath()
+        }
+      case "ring":
+        c.setFillColor(color.withAlphaComponent(0.35).cgColor)
+        c.fillEllipse(in: rect.insetBy(dx: 6, dy: 6))
+        c.setStrokeColor(color.cgColor)
+        c.setLineWidth(4)
+        c.strokeEllipse(in: rect.insetBy(dx: 6, dy: 6))
+      default:
+        let colors = [color.cgColor, color.withAlphaComponent(0).cgColor] as CFArray
+        let gradient = CGGradient(
+          colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 1])!
+        let mid = CGPoint(x: size.width / 2, y: size.height / 2)
+        c.drawRadialGradient(
+          gradient, startCenter: mid, startRadius: 0, endCenter: mid, endRadius: size.width / 2,
+          options: [])
+      }
+    }
+    let texture = SKTexture(image: image)
+    textures[key] = texture
+    return texture
+  }
   func resetClock() {
     previous = 0
     elapsed = 0
@@ -60,9 +97,10 @@ final class Field: SKScene {
     addChild(focus)
     if !game.reducedMotion {
       for _ in 0..<18 {
-        let speck = SKShapeNode(circleOfRadius: CGFloat.random(in: 1...3))
-        speck.fillColor = .yellow
-        speck.glowWidth = 3
+        let speck = SKSpriteNode(texture: glow("mote", .yellow))
+        let side = CGFloat.random(in: 10...20)
+        speck.size = CGSize(width: side, height: side)
+        speck.blendMode = .add
         speck.alpha = 0
         speck.position = CGPoint(x: Int.random(in: 0...1086), y: Int.random(in: 0...1400))
         speck.zPosition = 3
@@ -106,6 +144,7 @@ final class Field: SKScene {
         shadow.fillColor = UIColor.black.withAlphaComponent(0.34)
         shadow.strokeColor = .clear
         shadow.position.y = -10
+        shadow.zPosition = -0.1
         base.addChild(shadow)
         let art = sprite(f?.kind.rawValue ?? "site", width: f == nil ? 143 : 154)
         art.anchorPoint = CGPoint(x: 0.5, y: f == nil ? 0.40 : 0.22)
@@ -133,6 +172,7 @@ final class Field: SKScene {
           let label = SKLabelNode(text: f.branch == 1 ? "↗" : "ϟ")
           label.verticalAlignmentMode = .center
           label.fontSize = 34
+          label.zPosition = 0.1
           badge.addChild(label)
           base.addChild(badge)
         }
@@ -172,8 +212,10 @@ final class Field: SKScene {
     life.position.x = -life.size.width / 2
     life.name = "hp"
     life.anchorPoint.x = 0
+    life.zPosition = 0.1
     bar.addChild(life)
     bar.name = "bar"
+    bar.zPosition = 0.2
     root.addChild(bar)
     actors[u.id] = root
     addChild(root)
@@ -217,15 +259,12 @@ final class Field: SKScene {
         if game?.reducedMotion == false, let icon = sites[site]?.childNode(withName: "art") {
           icon.run(.sequence([.scale(to: 1.08, duration: 0.06), .scale(to: 1, duration: 0.13)]))
         }
-        let line = SKShapeNode(
-          rectOf: CGSize(width: hypot(z.x - a.x, z.y - a.y), height: t == .archer ? 4 : 9),
-          cornerRadius: 3)
+        let line = SKSpriteNode(texture: glow("beam", t.tint))
+        line.size = CGSize(width: hypot(z.x - a.x, z.y - a.y), height: t == .archer ? 14 : 24)
         line.position = CGPoint(x: (z.x + a.x) / 2, y: (z.y + a.y) / 2)
         line.zPosition = 8
         line.zRotation = atan2(z.y - a.y, z.x - a.x)
-        line.strokeColor = t.tint
-        line.fillColor = .white
-        line.glowWidth = game?.run.profile.economy == true ? 0 : 6
+        line.blendMode = .add
         addChild(line)
         line.run(.sequence([.fadeOut(withDuration: 0.16), .removeFromParent()]))
         if t == .kiln { burst(z, t.tint, game?.run.profile.wears(.resin) == true ? 222 : 148) }
@@ -238,7 +277,8 @@ final class Field: SKScene {
   }
 
   private func burst(_ p: CGPoint, _ color: UIColor, _ size: Double) {
-    let spark = circle(size, color: color, fill: 0.5)
+    let spark = SKSpriteNode(texture: glow("ring", color))
+    spark.size = CGSize(width: size * 2.2, height: size * 2.2)
     spark.position = p
     spark.setScale(0.3)
     spark.zPosition = 9

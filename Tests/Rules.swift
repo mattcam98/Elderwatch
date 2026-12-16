@@ -117,6 +117,48 @@ import Foundation
     precondition(c.profile.path(1, is: 0))
     let saved = try JSONDecoder().decode(Campaign.self, from: JSONEncoder().encode(c))
     precondition(saved.profile.second == .lantern && saved.profile.paths?[.knight] == [1, 0])
+    // Signatures need a specialisation, cost 80, refund with the tower and change combat.
+    c = Campaign()
+    c.battle.gold = 1000
+    c.battle.build(.archer, at: 1, profile: c.profile)
+    c.battle.master(1)
+    precondition(c.battle.forts[1]?.mastered == nil && c.battle.gold == 955)
+    c.battle.specialize(1, 2)
+    c.battle.master(1)
+    c.battle.master(1)
+    precondition(c.battle.forts[1]?.mastered == true && c.battle.gold == 825)
+    c.battle.sell(1, c.profile)
+    precondition(c.battle.gold == 1000)
+    func duel(_ t: Tower, mastered: Bool, chill: Double = 0, hp: Double = 500) -> [Double] {
+      var p = Profile()
+      p.clears = [0, 1]
+      var b = Battle()
+      b.gold = 1000
+      b.build(t, at: 4, profile: p)
+      b.forts[4]?.branch = 1
+      b.forts[4]?.mastered = mastered
+      b.phase = .fighting
+      b.wave = 1
+      let site = b.road.sites[4]
+      // Place two enemies on the road point closest to the tower.
+      let best = stride(from: 0.0, to: b.road.length, by: 5).min {
+        b.road.at($0).distance(site) < b.road.at($1).distance(site)
+      }!
+      b.units = [
+        Unit(id: 1, kind: .goblin, maxHP: 1000, hp: hp, distance: best + 20, chill: chill),
+        Unit(id: 2, kind: .goblin, maxHP: 1000, hp: 500, distance: best, chill: chill),
+      ]
+      b.pending = [.goblin]
+      b.spawnIn = 100
+      _ = b.advance(p)
+      return b.units.map(\.hp)
+    }
+    precondition(duel(.archer, mastered: false) == [488, 500])
+    precondition(duel(.archer, mastered: true) == [488, 488])
+    precondition(duel(.rime, mastered: false, chill: 1, hp: 155) == [145, 500])
+    precondition(duel(.rime, mastered: true, chill: 1, hp: 155).count == 1)
+    precondition(duel(.kiln, mastered: true) == [466, 466])
+    precondition(duel(.sun, mastered: true, hp: 600) == [568, 484])
     print("Rules, rewards, losses, idle cap and mid-wave restore passed")
   }
 }

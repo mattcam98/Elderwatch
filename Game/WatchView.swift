@@ -40,6 +40,8 @@ private struct Battlefield: UIViewRepresentable {
   let fps: Int
   func makeUIView(context: Context) -> SKView {
     let view = SKView()
+    // Every node sets an explicit depth, so SpriteKit may batch draws freely.
+    view.ignoresSiblingOrder = true
     view.presentScene(field)
     return view
   }
@@ -72,7 +74,10 @@ struct WatchView: View {
   private var info: String {
     if !game.note.isEmpty { return game.note }
     if let t = game.pick { return t.hint + "  •  Tap +" }
-    if let f = selected { return f.kind.name + "  •  " + f.kind.hint }
+    if let f = selected {
+      if f.branch != 0 && f.mastered != true { return f.kind.signature.perk }
+      return f.kind.name + "  •  " + f.kind.hint
+    }
     if game.site != nil { return "Choose a tower to build here" }
     if b.forts.isEmpty { return "Tap a + site, then choose a tower" }
     if b.phase == .ready && b.wave == 0 && b.gold >= 45 {
@@ -219,10 +224,31 @@ struct WatchView: View {
       if f.branch == 0 {
         forBranch("Reach", "↗ 38%", i, 1)
         forBranch("Haste", "+47%", i, 2)
+      } else if f.mastered != true {
+        let sig = f.kind.signature
+        Button {
+          if b.gold < Tower.signatureCost {
+            game.tell("Need \(Tower.signatureCost) gold for \(sig.name)")
+            return
+          }
+          game.run.battle.master(i)
+          game.feedback("confirmation_001", haptic: true)
+          game.changed()
+        } label: {
+          VStack(spacing: 2) {
+            Text(sig.name).foregroundStyle(Color.epic)
+            Text(sig.short).foregroundStyle(Color.mist)
+            HStack(spacing: 2) {
+              Art("coin").frame(width: 16)
+              Text("\(Tower.signatureCost)").foregroundStyle(Color.gold)
+            }.frame(height: 18)
+          }.frame(maxWidth: .infinity, maxHeight: .infinity).plaque()
+        }.accessibilityLabel(
+          "\(sig.name), \(Tower.signatureCost) gold. \(sig.perk)")
       } else {
         VStack {
           Art(f.kind.rawValue).frame(height: 39)
-          Text(f.branch == 1 ? "Long reach" : "Haste")
+          Text((f.branch == 1 ? "Reach" : "Haste") + " • " + f.kind.signature.name)
         }.frame(maxWidth: .infinity)
       }
       if f.kind != .sun {

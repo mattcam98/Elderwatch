@@ -28,6 +28,8 @@ import Foundation
           for site in order where b.forts[site] != nil && b.forts.count >= 5 {
             b.specialize(site, 2)
           }
+          // The strongest script also buys signatures, so they are covered by the sweep.
+          for site in order where style == 4 && b.forts[site]?.branch != 0 { b.master(site) }
           b.start()
           while b.phase == .fighting {
             _ = b.advance(p)

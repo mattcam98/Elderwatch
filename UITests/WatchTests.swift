@@ -82,6 +82,13 @@ final class WatchTests: XCTestCase {
     let buttons = app.buttons
     XCTAssertTrue(app.staticTexts["Ashen Reliquary"].waitForExistence(timeout: 10))
     XCTAssertTrue(app.staticTexts["WAVE  1 / 7"].exists)
+    buttons["site-1"].tap()
+    buttons["archer"].tap()
+    buttons["site-1"].tap()
+    buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reach'")).firstMatch.tap()
+    let pierce = buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pierce'")).firstMatch
+    XCTAssertTrue(pierce.waitForExistence(timeout: 4))
+    buttons["Close tower"].tap()
     buttons["Heroes"].tap()
     app.swipeUp()
     XCTAssertTrue(app.staticTexts["IV   •   Mastery"].waitForExistence(timeout: 4))

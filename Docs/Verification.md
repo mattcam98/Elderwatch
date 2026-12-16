@@ -18,6 +18,13 @@ Built with Xcode 27.2 on Apple silicon. The selected simulator was iPhone 17 wit
 - Xcode UI tests passed together (3 of 3) on iPhone 17 with iOS 27.0, including a new test of the talent, Forge and Atlas delve screens using the `-delve` debug save. A manual simulator session placed towers and fought the first Ashen Reliquary wave. Large-texture colour blending did not tint the map in SpriteKit, so delves use a multiply overlay instead. [Delve preview](Preview/Delve.png).
 - Not done in this pass: no device profiling, no human playtest of delve difficulty and no new character art. Delve lords reuse the boss sprite at a larger size with a purple tint.
 
+## Signature and rendering pass • 16 December 2026
+
+- Added one signature upgrade per tower for 80 gold after its first specialisation. Pierce strikes a second enemy. Wildfire adds 8 damage per extra enemy caught, up to 24. Shatter destroys chilled non-bosses under 15% health. Arc chains to two more enemies within 220 of the target, regardless of tower reach. Radiance splashes half damage within 120. The new tower field is optional, so earlier saves still decode.
+- `Tools/check.sh` passed. Rule cases cover the specialisation requirement, cost, single purchase and refund, plus a controlled two-enemy encounter that checks the exact effect of Pierce, Shatter, Wildfire and Radiance. The strongest balance script now buys signatures. All 60 outcomes were unchanged, and every mission still has a winning route.
+- Replaced every `SKShapeNode` with `glowWidth` (each shot and 18 ambient motes) with sprites using small pre-rendered glow textures. Bursts use a cached ring texture. The SpriteKit view now sets `ignoresSiblingOrder`, and child nodes have explicit depths. In the debug `-demo` battle on the iPhone 17 simulator, average app CPU over 40 s fell from 18.7% and 22.9% to 15.4% and 17.0% across two runs each. Simulator numbers indicate direction only. Device energy and frame pacing still need Instruments on hardware.
+- A frame sequence of the demo confirmed beams, kill rings, health bars and draw order. Xcode UI tests passed (3 of 3), including a step that specialises an Archer and finds Pierce. An unsigned Release build for generic iOS succeeded.
+
 ## Simulator previews
 
 These are reduced-size in-game captures from the second UI run before the last audio and interpolation change.
