@@ -35,6 +35,9 @@ final class WatchTests: XCTestCase {
     XCTAssertTrue(buttons["tower-1"].waitForExistence(timeout: 4))
     buttons["tower-0"].tap()
     XCTAssertTrue(buttons["path-0"].waitForExistence(timeout: 4))
+    let stats = app.descendants(matching: .any)["attack-stats"]
+    XCTAssertTrue(stats.waitForExistence(timeout: 3))
+    XCTAssertTrue(stats.label.contains("96% hit chance, 8% critical chance on hit, 150% critical damage"))
     shot("Upgrades")
     buttons["Close tower"].tap()
     buttons["Start wave 1"].tap()
@@ -44,6 +47,9 @@ final class WatchTests: XCTestCase {
     buttons["Pause and settings"].tap()
     XCTAssertTrue(buttons["Resume"].waitForExistence(timeout: 4))
     shot("Pause")
+    let numbers = app.switches["Damage numbers"]
+    XCTAssertTrue(numbers.waitForExistence(timeout: 3))
+    numbers.tap()
     buttons["Resume"].tap()
     buttons["Heroes"].tap()
     shot("Heroes")
@@ -59,6 +65,8 @@ final class WatchTests: XCTestCase {
     XCTAssertTrue(buttons["tower-0"].waitForExistence(timeout: 10))
     XCTAssertTrue(buttons["tower-0"].label.contains("Archer"))
     XCTAssertTrue(buttons["tower-1"].label.contains("Ember"))
+    buttons["Pause and settings"].tap()
+    XCTAssertEqual(numbers.value as? String, "0")
   }
 
   @MainActor
@@ -114,6 +122,7 @@ final class WatchTests: XCTestCase {
     XCTAssertTrue(marksman.label.hasPrefix("Marksman rank 1"))
     marksman.tap()
     XCTAssertTrue(marksman.label.hasPrefix("Marksman rank 2, Hawkeye"))
+    XCTAssertTrue(app.descendants(matching: .any)["attack-stats"].label.contains("9% critical chance"))
     buttons["Aim First"].tap()
     XCTAssertTrue(buttons["Aim Last"].waitForExistence(timeout: 4))
     buttons["Close tower"].tap()
@@ -156,14 +165,25 @@ final class WatchTests: XCTestCase {
     open.tap()
     let crown = app.buttons["rune-crown"]
     XCTAssertTrue(crown.waitForExistence(timeout: 4))
+    XCTAssertTrue(crown.label.contains("Legendary Frost rune"))
     crown.tap()
     XCTAssertTrue(crown.label.contains("Socketed"))
     app.terminate()
 
     app.launchArguments = ["-veteran"]
     app.launch()
-    XCTAssertTrue(app.staticTexts["Heroic Pilgrimage"].waitForExistence(timeout: 10) || app.buttons["archer"].waitForExistence(timeout: 2))
+    let heroic = app.staticTexts["HEROIC  •  1 / 4"]
+    XCTAssertTrue(heroic.waitForExistence(timeout: 10))
+    app.buttons["Pause and settings"].tap()
+    app.buttons["Restart this road"].tap()
+    XCTAssertTrue(heroic.waitForExistence(timeout: 5))
     app.buttons["Runes"].tap()
+    let pity = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Legendary within")).firstMatch
+    XCTAssertTrue(pity.waitForExistence(timeout: 4))
+    let forecast = XCTAttachment(screenshot: app.screenshot())
+    forecast.name = "Forecast"
+    forecast.lifetime = .keepAlways
+    add(forecast)
     let coil = app.buttons["rune-coil"]
     XCTAssertTrue(coil.waitForExistence(timeout: 4))
     coil.tap()

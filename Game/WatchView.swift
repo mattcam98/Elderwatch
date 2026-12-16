@@ -55,6 +55,11 @@ struct Art: View {
   private static let cache = NSCache<NSString, UIImage>()
   static func image(_ name: String) -> Image {
     if let found = cache.object(forKey: name as NSString) { return Image(uiImage: found) }
+    if ["bronze", "herbalist", "wings"].contains(name) {
+      let art = Field.emblemImage(name)
+      cache.setObject(art, forKey: name as NSString)
+      return Image(uiImage: art)
+    }
     guard let path = Bundle.main.path(forResource: name, ofType: "png"),
       let art = UIImage(contentsOfFile: path)
     else { return Image(systemName: "diamond") }
@@ -88,10 +93,6 @@ struct WatchView: View {
     if let (i, path) = game.armed, b.forts.indices.contains(i), let u = b.forts[i].next(path) {
       return u.name + " • " + u.perk
     }
-    if let f = selected {
-      return f.kind.name + "  •  " + f.kind.pathNames[0] + " \(f.ranks[0])  •  "
-        + f.kind.pathNames[1] + " \(f.ranks[1])"
-    }
     if b.forts.isEmpty { return "Choose a tower, then tap open ground" }
     if b.phase == .ready && b.wave == 0 && b.gold >= 45 {
       return "Build, upgrade or start the wave"
@@ -111,9 +112,13 @@ struct WatchView: View {
             if b.phase == .ready && !b.forts.isEmpty && game.selected == nil && game.pick == nil {
               Art(b.incoming.art).frame(width: 22, height: 20)
             }
-            Text(info).lineLimit(1).minimumScaleFactor(0.72)
-              .font(.system(size: 14, weight: .semibold, design: .rounded))
-              .foregroundStyle(Color.paper)
+            if let fort = selected, game.armed == nil, game.note.isEmpty {
+              attackStats(fort)
+            } else {
+              Text(info).lineLimit(1).minimumScaleFactor(0.72)
+                .font(.system(size: 14, weight: .semibold, design: .rounded))
+                .foregroundStyle(Color.paper)
+            }
           }.frame(height: 20)
           Group {
             if let i = game.selected, let fort = selected { management(i, fort) } else { shop(compact) }
@@ -130,13 +135,17 @@ struct WatchView: View {
       .foregroundStyle(Color.paper)
       .allowsHitTesting(game.page == nil)
       .accessibilityHidden(game.page != nil)
+      .dynamicTypeSize(...DynamicTypeSize.large)
       if let page = game.page {
         Panels(game: game, page: page)
       }
     }
     .background(Color.ink.ignoresSafeArea())
     .buttonStyle(.plain)
-    .dynamicTypeSize(...DynamicTypeSize.large)
+    .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.reduceMotionStatusDidChangeNotification)) { _ in
+      game.field.loadMap()
+      game.refresh()
+    }
   }
 
   func header(_ compact: Bool) -> some View {
@@ -149,7 +158,7 @@ struct WatchView: View {
             Text(b.mission.place).font(.system(size: 22, weight: .bold, design: .serif))
             Image(systemName: "chevron.down").font(.caption.bold()).foregroundStyle(Color.gold)
           }
-          Text(b.mission.vigil ? "VIGIL  •  \(b.next)" : "WAVE  \(b.next) / \(b.mission.waves)")
+          Text(b.mission.hard ? "HEROIC  •  \(b.next) / \(b.mission.waves)" : b.mission.vigil ? "VIGIL  •  \(b.next)" : "WAVE  \(b.next) / \(b.mission.waves)")
             .font(.system(size: 11, weight: .heavy)).tracking(1.4)
             .foregroundStyle(Color.gold)
         }.frame(maxWidth: .infinity, alignment: .leading).frame(minHeight: 44)
@@ -248,6 +257,24 @@ struct WatchView: View {
     }
   }
 
+  private func attackStats(_ fort: Fort) -> some View {
+    let guaranteed = fort.deadshotReady
+    let hit = guaranteed ? 100 : fort.kind.hitChance
+    let crit = guaranteed ? 100 : fort.critChance
+    let power = guaranteed ? Int(AttackResult.deadshot.multiplier * 100) : AttackResult.criticalPercent
+    return HStack(spacing: 10) {
+      Text(fort.kind.name).foregroundStyle(Color.paper)
+      Label("\(hit)% hit", systemImage: "scope").foregroundStyle(Color.mist)
+      Label("\(crit)% crit", systemImage: "sparkle").foregroundStyle(Color.gold)
+      Text("\(power)% dmg").foregroundStyle(Color.gold)
+    }
+    .font(.system(size: 13, weight: .bold, design: .rounded).monospacedDigit())
+    .lineLimit(1).minimumScaleFactor(0.8)
+    .accessibilityElement(children: .ignore)
+    .accessibilityIdentifier("attack-stats")
+    .accessibilityLabel("\(fort.kind.name), \(hit)% hit chance, \(crit)% critical chance on hit, \(power)% critical damage")
+  }
+
   func management(_ i: Int, _ f: Fort) -> some View {
     HStack(spacing: 6) {
       ForEach(0..<2, id: \.self) { path in pathButton(i, f, path) }
@@ -325,11 +352,11 @@ struct WatchView: View {
       } label: {
         HStack(spacing: 3) {
           Art(p.hero.rawValue).frame(width: 42, height: 45)
-          Text(b.cooldown > 0 && b.phase == .fighting ? "\(Int(ceil(b.cooldown)))s" : p.hero.spell)
+          Text(b.silenced && b.phase == .fighting ? "Silenced" : b.cooldown > 0 && b.phase == .fighting ? "\(Int(ceil(b.cooldown)))s" : p.hero.spell)
             .font(.system(size: 14, weight: .bold, design: .serif))
         }.padding(.horizontal, 5).frame(minWidth: 112, minHeight: 46).plaque(
-          b.cooldown <= 0 && b.phase == .fighting)
-      }
+          !b.silenced && b.cooldown <= 0 && b.phase == .fighting)
+      }.disabled(b.silenced && b.phase == .fighting)
       if b.phase == .fighting {
         Button {
           game.show(.options)

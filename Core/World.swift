@@ -71,7 +71,8 @@ struct Mission: Codable, Equatable {
     (delve
       ? [1.2, 1.5, 1.5][land.index]
       : 1.2 + Double(land.index) * 0.1 + (tier == 2 ? 0.12 : 0))
-      * (hard ? 1.2 : 1)
+      // Silent choir removes the hero and doubles fliers, so scale its health more gently.
+      * (hard ? (land == .vault ? 1.08 : 1.2) : 1)
   }
   /// New foes arrive in campaign order: Wardens on the second road, Wisps on the third,
   /// Menders from the second Night watch. Vigils and delves field all of them.
@@ -137,8 +138,9 @@ enum Foe: String, Codable, CaseIterable {
   var art: String {
     switch self {
     case .golemling: return "golem"
-    case .warden: return "goblin"
-    case .mender: return "shade"
+    case .warden: return "bronze"
+    case .mender: return "herbalist"
+    case .wisp: return "wings"
     default: return rawValue
     }
   }

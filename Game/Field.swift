@@ -15,7 +15,13 @@ private let pathColours = [UIColor(red: 1, green: 0.8, blue: 0.3, alpha: 1), UIC
 
 final class Field: SKScene {
   weak var game: Game?
-  private var actors = [Int: SKNode]()
+  private struct Actor {
+    let root, life: SKNode
+    let body: SKSpriteNode
+    var shield: SKNode?
+  }
+  private var actors = [Int: Actor]()
+  private var liveIDs = Set<Int>()
   private var towers = [SKNode]()
   private var hazardNodes = [SKSpriteNode]()
   private var textures = [String: SKTexture]()
@@ -23,6 +29,7 @@ final class Field: SKScene {
   private var previous = 0.0
   private var elapsed = 0.0
   private let focus = SKNode()
+  let numbers = DamageNumbers()
   private var previousDistances = [Int: Double]()
   static let towerWidth: CGFloat = 116
 
@@ -57,6 +64,12 @@ final class Field: SKScene {
     guard let game else { return }
     let b = game.run.battle
     removeAllChildren()
+    numbers.clear()
+    lastPopup.removeAll()
+    callouts.removeAllChildren()
+    callouts.zPosition = 40
+    addChild(callouts)
+    addChild(numbers.layer)
     towers.removeAll()
     actors.removeAll()
     hazardNodes.removeAll()
@@ -202,6 +215,87 @@ final class Field: SKScene {
     return texture
   }
 
+  /// Faceted silhouettes at field scale. Render once per design, including the broken-shield state.
+  private func emblem(_ design: String) -> SKTexture {
+    if let cached = textures[design] { return cached }
+    let texture = SKTexture(image: Self.emblemImage(design))
+    textures[design] = texture
+    return texture
+  }
+
+  static func emblemImage(_ design: String) -> UIImage {
+    UIGraphicsImageRenderer(size: CGSize(width: 96, height: 104)).image { context in
+      let c = context.cgContext
+      func ink(_ rgb: Int) -> CGColor {
+        UIColor(red: CGFloat(rgb >> 16) / 255, green: CGFloat((rgb >> 8) & 255) / 255,
+          blue: CGFloat(rgb & 255) / 255, alpha: 1).cgColor
+      }
+      func facet(_ rgb: Int, _ xy: [CGFloat], edge: CGFloat = 0) {
+        c.beginPath()
+        for i in stride(from: 0, to: xy.count, by: 2) {
+          let point = CGPoint(x: xy[i], y: xy[i + 1])
+          if i == 0 { c.move(to: point) } else { c.addLine(to: point) }
+        }
+        c.closePath()
+        c.setFillColor(ink(rgb))
+        c.setLineJoin(.round)
+        c.setLineWidth(edge)
+        c.setStrokeColor(ink(0x121322))
+        c.drawPath(using: edge == 0 ? .fill : .fillStroke)
+      }
+      switch design {
+      case "guard", "bronze":
+        // Split greaves, swept crimson crest, slotted bronze helm and a removable kite shield.
+        facet(0x493448, [14,94, 19,42, 60,31, 74,95, 50,95, 43,76, 35,94], edge: 5)
+        facet(0xbf4330, [22,34, 8,30, 18,9, 42,3, 54,20], edge: 4)
+        facet(0xff8246, [12,25, 20,10, 41,5, 28,18])
+        facet(0xa45321, [18,44, 20,23, 45,12, 68,21, 73,47, 49,60], edge: 5)
+        facet(0xffcc66, [20,32, 22,24, 45,15, 67,23, 49,28])
+        facet(0x221628, [30,33, 69,28, 68,40, 35,46])
+        facet(0xffef91, [36,36, 48,36, 47,41, 37,40])
+        facet(0xffef91, [58,34, 68,31, 67,37, 58,39])
+        facet(0xe89130, [49,24, 57,22, 56,48, 51,53])
+        facet(0xdf8731, [4,64, 10,43, 26,42, 36,61, 21,71], edge: 4)
+        if design == "bronze" {
+          facet(0xffc455, [31,51, 62,39, 92,50, 86,82, 63,101, 38,85], edge: 5)
+          facet(0x944318, [39,56, 62,47, 83,55, 79,78, 63,92, 45,79])
+          facet(0x542131, [62,47, 83,55, 79,78, 63,92])
+          facet(0xffed96, [62,51, 75,68, 63,85, 50,68])
+          facet(0xff8a30, [62,54, 72,68, 63,82])
+        }
+      case "herbalist":
+        // Leaf mantle, pointed hood and a white healing cross on a jade staff.
+        facet(0x0b554a, [7,91, 24,42, 48,35, 71,96, 42,89, 29,99], edge: 5)
+        facet(0x1b996a, [11,88, 31,53, 38,62, 27,89])
+        facet(0x7be876, [12,55, 20,23, 47,5, 62,31, 57,55, 36,67], edge: 5)
+        facet(0x299969, [14,52, 23,25, 46,9, 35,37, 35,63])
+        facet(0x112535, [27,43, 45,23, 59,35, 53,51, 38,53])
+        facet(0xbaffb1, [36,38, 42,38, 42,44, 36,44])
+        facet(0xbaffb1, [49,36, 55,36, 55,42, 49,42])
+        facet(0xfde5a3, [67,92, 70,36, 78,36, 75,92], edge: 3)
+        facet(0x057857, [52,24, 73,3, 94,24, 73,47], edge: 4)
+        c.setFillColor(ink(0xeeffde))
+        c.fill(CGRect(x: 69, y: 10, width: 8, height: 29))
+        c.fill(CGRect(x: 59, y: 20, width: 28, height: 9))
+      case "wings":
+        for _ in 0..<2 {
+          facet(0x54faff, [47,58, 4,18, 12,53, 42,69], edge: 4)
+          facet(0xe2ffff, [42,58, 8,25, 16,45])
+          c.translateBy(x: 96, y: 0)
+          c.scaleBy(x: -1, y: 1)
+        }
+        facet(0x31cfea, [48,15, 69,54, 48,94, 27,54], edge: 4)
+        facet(0xffffff, [48,25, 59,52, 48,77, 36,52])
+      default:
+        let sun = design == "pennant"
+        facet(sun ? 0xf3b036 : 0x31d8ec, sun
+          ? [9,7, 87,7, 87,61, 48,98, 9,61]
+          : [9,7, 87,7, 87,97, 48,67, 9,97], edge: 8)
+        facet(0x172736, sun ? [48,18, 72,46, 48,75, 24,46] : [24,22, 72,22, 48,56])
+      }
+    }
+  }
+
   private func circle(_ radius: Double, color: UIColor, fill: CGFloat = 0.16) -> SKShapeNode {
     let ring = SKShapeNode(circleOfRadius: radius)
     ring.strokeColor = color
@@ -215,7 +309,6 @@ final class Field: SKScene {
   private func towerNode(_ f: Fort) -> SKNode {
     let base = SKNode()
     base.position = f.at.sk
-    base.zPosition = 4 + (Layout.height - f.at.y) / -2000 + 1
     let shadow = SKShapeNode(ellipseOf: CGSize(width: 104, height: 42))
     shadow.fillColor = UIColor.black.withAlphaComponent(0.32)
     shadow.strokeColor = .clear
@@ -236,6 +329,15 @@ final class Field: SKScene {
     art.anchorPoint = CGPoint(x: 0.5, y: 0.16)
     art.name = "art"
     base.addChild(art)
+    // Separate pennant shapes keep the two paths legible without colour.
+    for path in 0..<2 where f.ranks[path] > 0 {
+      let flag = SKSpriteNode(texture: emblem(path == 0 ? "pennant" : "swallowtail"))
+      let side = CGFloat(24 + f.ranks[path] * 9)
+      flag.size = CGSize(width: side, height: side * 1.1)
+      flag.position = CGPoint(x: path == 0 ? -42 : 42, y: art.size.height * 0.63)
+      flag.zPosition = 0.25
+      base.addChild(flag)
+    }
     // Rank pips: gold for the first path, cyan for the second.
     var x = -CGFloat(f.level - 1) * 8
     for path in 0..<2 {
@@ -340,7 +442,7 @@ final class Field: SKScene {
 
   // MARK: Enemies
 
-  private func actor(_ u: Unit) -> SKNode {
+  private func actor(_ u: Unit) -> Actor {
     let root = SKNode()
     let b = game?.run.battle
     let lord = u.kind == .boss && b?.mission.delve == true && b?.wave == 7
@@ -348,14 +450,14 @@ final class Field: SKScene {
       lord ? 190 : u.kind == .boss ? 150 : u.kind == .golem ? 96 : u.kind == .golemling ? 62
       : u.kind == .warden ? 92 : 82
     let art: SKSpriteNode
+    var shieldNode: SKNode?
     if u.kind == .wisp {
       // Wisps are abstract: a bright core in a soft halo, circled by two motes.
       art = SKSpriteNode(texture: glow("mote", .cyan))
       art.size = CGSize(width: 70, height: 70)
       art.blendMode = .add
-      let core = SKSpriteNode(texture: glow("mote", .white))
-      core.size = CGSize(width: 26, height: 26)
-      core.blendMode = .add
+      let core = SKSpriteNode(texture: emblem("wings"))
+      core.size = CGSize(width: 82, height: 86)
       core.zPosition = 0.05
       art.addChild(core)
       for k in 0..<2 {
@@ -366,23 +468,27 @@ final class Field: SKScene {
         orbit.zRotation = CGFloat(k) * .pi
         mote.position.x = 30
         orbit.addChild(mote)
-        orbit.run(.repeatForever(.rotate(byAngle: .pi * 2, duration: 1.1)))
+        if game?.reducedMotion == false { orbit.run(.repeatForever(.rotate(byAngle: .pi * 2, duration: 1.1))) }
         art.addChild(orbit)
       }
       art.anchorPoint = CGPoint(x: 0.5, y: 0.5)
     } else {
-      art = sprite(u.kind.art, width: width)
+      if u.kind == .warden || u.kind == .mender {
+        art = SKSpriteNode(texture: emblem(u.kind == .mender ? "herbalist" : u.shield > 0 ? "bronze" : "guard"))
+        art.size = CGSize(width: width, height: width * 104 / 96)
+      } else {
+        art = sprite(u.kind.art, width: width)
+      }
       art.anchorPoint = CGPoint(x: 0.5, y: 0.12)
     }
-    art.name = "body"
     if u.kind.veiled { art.alpha = 0.55 }
     if u.kind == .warden {
       let shield = SKSpriteNode(texture: glow("ring", UIColor(red: 1, green: 0.75, blue: 0.35, alpha: 1)))
       shield.size = CGSize(width: 108, height: 108)
       shield.position.y = 44
-      shield.alpha = 0.85
+      shield.alpha = 0.65
       shield.zPosition = 0.15
-      shield.name = "shield"
+      shieldNode = shield
       root.addChild(shield)
     }
     if u.kind == .mender {
@@ -405,30 +511,34 @@ final class Field: SKScene {
     bar.position.y = art.size.height + 4
     let life = SKSpriteNode(color: .systemRed, size: CGSize(width: bar.size.width - 4, height: 7))
     life.position.x = -life.size.width / 2
-    life.name = "hp"
     life.anchorPoint.x = 0
     life.zPosition = 0.1
     bar.addChild(life)
-    bar.name = "bar"
     bar.zPosition = 0.2
     root.addChild(bar)
-    actors[u.id] = root
+    let actor = Actor(root: root, life: life, body: art, shield: shieldNode)
+    actors[u.id] = actor
     addChild(root)
-    return root
+    return actor
   }
 
   func sync(interpolation: Double = 1) {
     guard let b = game?.run.battle else { return }
+    let reduced = game?.reducedMotion == true
+    liveIDs.removeAll(keepingCapacity: true)
     for u in b.units {
-      let node = actors[u.id] ?? actor(u)
+      liveIDs.insert(u.id)
+      let actor = actors[u.id] ?? actor(u)
+      let node = actor.root
       var shown = u
       let start = previousDistances[u.id] ?? u.distance
       shown.distance = start + (u.distance - start) * interpolation
       let p = b.position(shown)
       node.position = p.sk
-      if u.kind.flies { node.position.y += 70 + 8 * sin(CGFloat(u.distance) / 30) }
+      if u.kind.flies { node.position.y += 70 + (reduced ? 0 : 8 * sin(CGFloat(u.distance) / 30)) }
       node.zPosition = 5 + p.y / 1500
-      if let body = node.childNode(withName: "body") as? SKSpriteNode {
+      let body = actor.body
+      if u.kind != .wisp {
         var ahead = shown
         ahead.distance += 2
         body.xScale = b.position(ahead).x < p.x ? -1 : 1
@@ -436,24 +546,22 @@ final class Field: SKScene {
         let tint: UIColor =
           u.stun > 0 ? .yellow : u.burn > 0 ? .orange : u.shock > 0 ? .systemPurple
           : u.chill > 0 ? .cyan : u.sear > 0 ? UIColor(red: 1, green: 0.9, blue: 0.5, alpha: 1)
-          : u.kind == .warden ? UIColor(red: 0.85, green: 0.55, blue: 0.25, alpha: 1)
-          : u.kind == .mender ? UIColor(red: 0.45, green: 0.95, blue: 0.5, alpha: 1)
           : b.mission.delve ? .systemPurple : b.mission.land == .abbey ? .systemOrange : .systemIndigo
-        if u.kind != .wisp {
-          body.color = tint
-          let status = u.stun > 0 || u.burn > 0 || u.shock > 0 || u.chill > 0 || u.sear > 0
-          body.colorBlendFactor =
-            status ? 0.45 : boss ? 0.46 : u.kind == .warden || u.kind == .mender ? 0.55 : 0
-          if u.kind == .mender { body.alpha = 1 }
-        }
+        if body.color != tint { body.color = tint }
+        let status = u.stun > 0 || u.burn > 0 || u.shock > 0 || u.chill > 0 || u.sear > 0
+        body.colorBlendFactor = status ? 0.45 : boss ? 0.46 : 0
       }
-      node.childNode(withName: "shield")?.isHidden = u.shield <= 0
-      node.childNode(withName: "bar/hp")?.xScale = max(0, u.hp / u.maxHP)
+      if let shield = actor.shield, u.shield <= 0, !shield.isHidden {
+        shield.isHidden = true
+        body.texture = emblem("guard")
+      }
+      actor.life.xScale = max(0, u.hp / u.maxHP)
     }
-    for (i, node) in actors where !b.units.contains(where: { $0.id == i }) {
-      node.removeFromParent()
+    for (i, actor) in actors where !liveIDs.contains(i) {
+      actor.root.removeFromParent()
       actors[i] = nil
     }
+    numbers.flush(tick: game?.ticks ?? 0, alive: liveIDs, still: reduced)
     // Burning ground, blizzards and static fields.
     while hazardNodes.count < b.hazards.count {
       let fire = SKSpriteNode(texture: glow("mote", .orange))
@@ -470,10 +578,10 @@ final class Field: SKScene {
         node.texture = glow(h.kind == 1 ? "frost" : "mote", colour)
         node.userData = ["kind": h.kind]
       }
-      if h.kind == 1 { node.zRotation += 0.05 }
+      if !reduced && h.kind == 1 { node.zRotation += 0.05 } else { node.zRotation = 0 }
       node.position = h.at.sk
       node.size = CGSize(width: h.radius * 2.2, height: h.radius * 1.6)
-      node.alpha = min(0.8, h.time) * (0.85 + 0.15 * sin(CACurrentMediaTime() * 20))
+      node.alpha = min(0.8, h.time) * (reduced ? 1 : 0.85 + 0.15 * sin(CACurrentMediaTime() * 20))
     }
   }
 
@@ -488,7 +596,8 @@ final class Field: SKScene {
     let spark = SKSpriteNode(texture: glow(texture, color))
     spark.size = CGSize(width: radius * 2.1, height: radius * 2.1 * 0.78)
     spark.position = p
-    spark.setScale(0.3)
+    let still = game?.reducedMotion == true
+    spark.setScale(still ? 1 : 0.3)
     spark.zPosition = 9
     spark.alpha = delay > 0 ? 0 : 1
     addChild(spark)
@@ -564,9 +673,24 @@ final class Field: SKScene {
   }
 
   func effects(_ effects: [Effect]) {
-    let lite = game?.run.profile.economy == true
+    guard !effects.isEmpty else { return }
+    let lite = game?.reducedMotion == true
+    var landing: TimeInterval? = nil
+    var flight: TimeInterval = 0
+    let emberFlight = 0.34
     for effect in effects {
       switch effect {
+      case .damage(let hit):
+        guard let game, game.run.profile.damageNumbers else { continue }
+        let delay: TimeInterval
+        switch hit.delivery {
+        case .arrow: delay = flight
+        case .ember: delay = emberFlight
+        case .meteor: delay = 0.4
+        case .arrowstorm: delay = 0.3
+        case .ongoing, .instant: delay = 0
+        }
+        numbers.receive(hit, tick: game.ticks, delay: delay, still: lite)
       case .shot(let fort, let from, let to, let t, let heavy):
         recoil(fort)
         var a = from.sk
@@ -575,6 +699,11 @@ final class Field: SKScene {
         var z = to.sk
         z.y += 30
         let distance = hypot(z.x - a.x, z.y - a.y)
+        if lite {
+          if t == .kiln { landing = 0 }
+          else { flash(z, t.tint, heavy ? 48 : 30, 0.22, texture: t == .sun ? "rune" : "ring") }
+          continue
+        }
         switch t {
         case .archer:
           let arrow = SKSpriteNode(texture: glow("arrow", heavy ? .systemYellow : .white))
@@ -583,9 +712,9 @@ final class Field: SKScene {
           arrow.zRotation = atan2(z.y - a.y, z.x - a.x)
           arrow.zPosition = 9
           addChild(arrow)
-          let time = TimeInterval(distance / 1900)
-          arrow.run(.sequence([.move(to: z, duration: time), .removeFromParent()]))
-          if heavy { flash(z, .systemYellow, 50, 0.25, delay: time) }
+          flight = TimeInterval(distance / 1900)
+          arrow.run(.sequence([.move(to: z, duration: flight), .removeFromParent()]))
+          if heavy { flash(z, .systemYellow, 50, 0.25, delay: flight) }
         case .kiln:
           // A lobbed fireball on an arc. The blast effect that follows waits for it to land.
           let ball = SKSpriteNode(texture: glow("mote", .orange))
@@ -597,8 +726,8 @@ final class Field: SKScene {
           let arc = CGMutablePath()
           arc.move(to: a)
           arc.addQuadCurve(to: z, control: CGPoint(x: (a.x + z.x) / 2, y: max(a.y, z.y) + 140))
-          ball.run(.sequence([.follow(arc, asOffset: false, orientToPath: false, duration: 0.34), .removeFromParent()]))
-          landing = 0.34
+          ball.run(.sequence([.follow(arc, asOffset: false, orientToPath: false, duration: emberFlight), .removeFromParent()]))
+          landing = emberFlight
         case .sun:
           let pillar = SKSpriteNode(texture: glow("pillar", Tower.sun.tint))
           pillar.size = CGSize(width: heavy ? 70 : 48, height: 360)
@@ -624,10 +753,9 @@ final class Field: SKScene {
         flash(at.sk, .cyan, radius, 0.45, texture: "frost")
         if !lite { embers(at.sk, .white, count: 6, spread: CGFloat(radius) * 0.7, texture: "shard") }
       case .blast(let at, let radius):
-        let delay = landing
-        landing = 0
-        flash(at.sk, delay > 0 ? .systemOrange : Tower.sun.tint, radius, 0.32, delay: delay)
-        if delay > 0 && !lite { embers(at.sk, .orange, count: 7, spread: CGFloat(radius) * 0.8, delay: delay) }
+        flash(at.sk, landing == nil ? Tower.sun.tint : .systemOrange, radius, 0.32, delay: landing ?? 0)
+        if let landing { embers(at.sk, .orange, count: 7, spread: CGFloat(radius) * 0.8, delay: landing) }
+        landing = nil
       case .strike(let at, let radius, let kind):
         strike(at.sk, radius, kind)
       case .shatter(let at):
@@ -648,16 +776,20 @@ final class Field: SKScene {
       case .mercy(let at):
         popup("+1 ♥", at.sk, UIColor(red: 1, green: 0.5, blue: 0.55, alpha: 1))
         flash(at.sk, Tower.sun.tint, 60, 0.4)
+      case .arrival: break
       case .fall(let p, _): flash(p.sk, .yellow, 34, 0.25)
       case .breach(let p): flash(p.sk, .red, 110)
       case .cast:
-        for n in actors.values { flash(n.position, .cyan, 70) }
+        for n in actors.values { flash(n.root.position, .cyan, 70) }
       }
     }
   }
-  private var landing: TimeInterval = 0
 
   private func strike(_ p: CGPoint, _ radius: Double, _ kind: Strike) {
+    if game?.reducedMotion == true && (kind == .arrows || kind == .meteor) {
+      flash(p, kind == .arrows ? .white : .systemOrange, radius)
+      return
+    }
     switch kind {
     case .arrows:
       for k in 0..<12 {
@@ -735,17 +867,29 @@ final class Field: SKScene {
 
   // MARK: Reactions and legendary effects
 
+  private let callouts = SKNode()
   private var lastPopup = [String: TimeInterval]()
   private func popup(_ text: String, _ p: CGPoint, _ color: UIColor) {
     let now = CACurrentMediaTime()
-    if let last = lastPopup[text], now - last < 0.35 { return }
+    if let last = lastPopup[text], now - last < 0.95 { return }
     lastPopup[text] = now
     let label = SKLabelNode(fontNamed: "Georgia-Bold")
     label.text = text
     label.fontSize = 30
     label.fontColor = color
-    label.position = CGPoint(x: p.x, y: p.y + 90)
-    label.zPosition = 40
+    // Keep reaction names to one side of the impact column, clear of health and damage.
+    let side: CGFloat = p.x < size.width / 2 ? 1 : -1
+    let x = game?.run.profile.damageNumbers == true ? p.x + 212 * side : p.x
+    let center = min(size.width - 145, max(145, x))
+    for lift: CGFloat in [100, 160, 220, 40] {
+      let y = min(size.height - 80, p.y + lift)
+      label.position = CGPoint(x: center, y: y)
+      if !callouts.children.contains(where: {
+        abs($0.position.y - y) < 52 && abs($0.position.x - center) < 275
+      }) && !numbers.layer.children.contains(where: {
+        abs($0.position.y - y) < 55 && abs($0.position.x - center) < 175
+      }) { break }
+    }
     label.setScale(0.6)
     let shadow = SKLabelNode(fontNamed: "Georgia-Bold")
     shadow.text = text
@@ -754,7 +898,12 @@ final class Field: SKScene {
     shadow.position = CGPoint(x: 2, y: -2)
     shadow.zPosition = -0.1
     label.addChild(shadow)
-    addChild(label)
+    callouts.addChild(label)
+    if game?.reducedMotion == true {
+      label.setScale(1)
+      fade(label, after: 1)
+      return
+    }
     label.run(
       .sequence([
         .scale(to: 1.1, duration: 0.12), .scale(to: 1, duration: 0.08),
@@ -795,6 +944,16 @@ final class Field: SKScene {
     let length = hypot(z.x - from.x, z.y - from.y)
     let angle = atan2(z.y - from.y, z.x - from.x)
     let mid = CGPoint(x: (from.x + z.x) / 2, y: (from.y + z.y) / 2)
+    if game?.reducedMotion == true {
+      let band = SKSpriteNode(texture: glow("beam", kind == .beam ? Tower.sun.tint : .cyan))
+      band.size = CGSize(width: length, height: kind == .beam ? 70 : 25)
+      band.position = mid
+      band.zRotation = angle
+      band.zPosition = 11
+      addChild(band)
+      fade(band, after: 0.45)
+      return
+    }
     switch kind {
     case .beam:
       // A wide band of dawn light that swells, then fades.

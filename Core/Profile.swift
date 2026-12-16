@@ -40,7 +40,7 @@ enum Quest: String, CaseIterable, Codable {
     case .trial: return p.diverse
     case .pilgrim: return p.clears.contains(2)
     case .craft: return p.crafts > 0
-    case .delve: return p.slots == 2
+    case .delve: return p.clears.contains { (9...11).contains($0) }
     case .hoard: return p.owned.count >= 9
     case .elements: return Reaction.allCases.allSatisfy { p.book.seen.contains("reaction." + $0.rawValue) }
     case .socket: return !p.book.sockets.isEmpty
@@ -69,6 +69,11 @@ struct Profile: Codable {
   var trade = Trade.mining
   var music = true
   var diverse = false, auto = false, sound = true, haptics = true, economy = false
+  var showDamage: Bool?
+  var damageNumbers: Bool {
+    get { showDamage ?? true }
+    set { showDamage = newValue }
+  }
   var ledger: Ledger?
   var book: Ledger {
     get { ledger ?? Ledger() }
@@ -165,7 +170,13 @@ struct Campaign: Codable {
     reward = try c.decode(String.self, forKey: .reward)
     haul = try c.decodeIfPresent(Haul.self, forKey: .haul)
     let stored = try c.decodeIfPresent(Int.self, forKey: .version) ?? 1
-    if stored >= 2, let b = try? c.decode(Battle.self, forKey: .battle) {
+    guard stored <= 2 else {
+      throw DecodingError.dataCorruptedError(forKey: .version, in: c, debugDescription: "Newer save format")
+    }
+    if stored == 2, let b = try? c.decode(Battle.self, forKey: .battle),
+      b.forts.allSatisfy({ $0.ranks.count == 2 && $0.ranks.allSatisfy { (0...3).contains($0) } }),
+      b.units.allSatisfy({ $0.lane >= 0 }), b.hazards.allSatisfy({ (0...2).contains($0.kind) })
+    {
       battle = b
     } else {
       struct Old: Decodable { var mission: Mission }
@@ -173,12 +184,14 @@ struct Campaign: Codable {
       battle = Battle(mission: mission)
       battle.gold += profile.startGold
       reward = ""
+      haul = nil
     }
     version = 2
   }
 
   // Only settle a finished encounter once, including when restoring from disk.
-  mutating func settle(roll: Int) {
+  // Independent percentiles for a rune drop and its rarity, plus a separate pool index.
+  mutating func settle(roll: Int, chance: Int, pick: Int) {
     guard battle.finished, reward.isEmpty else { return }
     var haul = Haul()
     haul.before = profile.renown
@@ -186,7 +199,7 @@ struct Campaign: Codable {
     let id = battle.mission.id
     let win = battle.phase == .won
     let flawless = win && battle.lives == 12
-    let second = (roll * 31 + 7) % 100
+    let dustBefore = profile.book.dust
     profile.kills += battle.kills
     if battle.mission.vigil {
       let land = battle.mission.land
@@ -198,20 +211,20 @@ struct Campaign: Codable {
       profile.renown += payment
       reward = "\(waves) waves held  •  Best \(best)"
       // Holding ten waves earns a rune roll.
-      if waves >= 10, let drop = findRune(roll) { haul.drops.append(drop) }
+      if waves >= 10, let drop = findRune(roll, pick: pick) { haul.drops.append(drop) }
     } else if battle.mission.hard {
       let first = win && profile.book.heroics.insert(id).inserted
       reward = win ? "Heroic victory" : "The heroic road holds"
       profile.renown += win ? (first ? 30 : 12) : min(8, battle.kills / 4)
       profile.ore += win ? (first ? 15 : 8) : min(5, battle.kills / 6)
       if win && flawless { profile.perfect.insert(id) }
-      if win && (first || second < 60) {
+      if win && (first || profile.level >= 10 || chance < 60) {
         let floor: Rarity = first || profile.level >= 10 ? .epic : .rare
-        if let drop = findRune(roll, floor: floor, boost: first) { haul.drops.append(drop) }
+        if let drop = findRune(roll, pick: pick, floor: floor, boost: first) { haul.drops.append(drop) }
       }
     } else if battle.mission.delve {
       settleDelve(win, &haul)
-      if win && second < 50, let drop = findRune(roll) { haul.drops.append(drop) }
+      if win && chance < 50, let drop = findRune(roll, pick: pick) { haul.drops.append(drop) }
     } else {
       let first = win && profile.clears.insert(id).inserted
       profile.ore += win ? (first ? 12 : 6) : min(5, battle.kills / 6)
@@ -224,7 +237,7 @@ struct Campaign: Codable {
           haul.notes.append(id == 0 ? "Orrin & Storm unlocked" : "Nima & Dawn unlocked")
         }
         // First clears always find a rune. Replays sometimes do, more often when flawless.
-        if first || second < (flawless ? 50 : 35), let drop = findRune(roll) {
+        if first || chance < (flawless ? 50 : 35), let drop = findRune(roll, pick: pick) {
           haul.drops.append(drop)
         }
         profile.misses += 1
@@ -237,6 +250,8 @@ struct Campaign: Codable {
         }
       }
     }
+    let dust = profile.book.dust - dustBefore
+    if dust > 0 { haul.notes.append("Rune dust • \(dust) ore included") }
     haul.after = profile.renown
     haul.ore = profile.ore - ore
     let from = Level.of(haul.before), to = Level.of(haul.after)
@@ -252,17 +267,16 @@ struct Campaign: Codable {
   }
 
   /// Finds an unowned rune. Rolls are deterministic so tests can pin outcomes. Epics are guaranteed
-  /// after four dry drops and legendaries after twelve. Once all are found, drops become rune dust.
-  mutating func findRune(_ roll: Int, floor: Rarity = .rare, boost: Bool = false) -> Drop? {
+  /// by the fourth find and legendaries by the ninth. Once all are found, drops become rune dust.
+  mutating func findRune(_ roll: Int, pick: Int, floor: Rarity = .rare, boost: Bool = false) -> Drop? {
     var book = profile.book
     book.dry += 1
     book.sinceLegend += 1
-    let r = Double((roll * 7919 + 13) % 1000) / 10
-    let legend = (profile.level >= 8 ? 8.0 : 4.0) + (boost ? 30 : 0)
-    var rarity: Rarity = r < legend ? .legendary : r < legend + 22 ? .epic : .rare
-    if book.sinceLegend >= 12 {
+    let legend = (profile.level >= 8 ? 8 : 4) + (boost ? 30 : 0)
+    var rarity: Rarity = roll < legend ? .legendary : roll < legend + 22 ? .epic : .rare
+    if book.sinceLegend >= Ledger.legendLimit {
       rarity = .legendary
-    } else if rarity == .rare && book.dry >= 4 {
+    } else if rarity == .rare && book.dry >= Ledger.epicLimit {
       rarity = .epic
     }
     rarity = max(rarity, floor)
@@ -274,7 +288,7 @@ struct Campaign: Codable {
       let usable = unowned.filter { profile.has($0.tower) }
       let pool = usable.isEmpty ? unowned : usable
       guard !pool.isEmpty else { continue }
-      let rune = pool[roll % pool.count]
+      let rune = pool[pick % pool.count]
       book.runes.insert(rune)
       if tier >= .epic { book.dry = 0 }
       if tier == .legendary { book.sinceLegend = 0 }

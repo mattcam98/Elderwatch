@@ -48,7 +48,7 @@ import Foundation
     c.profile.auto = true
     for _ in 0..<10000 { _ = c.battle.advance(c.profile) }
     precondition(c.battle.phase == .lost)
-    c.settle(roll: 0)
+    c.settle(roll: 0, chance: 99, pick: 0)
     precondition(c.profile.clears.isEmpty)
     c = Campaign()
     let now = c.lastSeen
@@ -64,9 +64,9 @@ import Foundation
       c.depart(id)
       c.battle.phase = .won
       c.battle.kills = 20
-      c.settle(roll: 99)
+      c.settle(roll: 99, chance: 99, pick: 99)
       let ore = c.profile.ore
-      c.settle(roll: 99)
+      c.settle(roll: 99, chance: 99, pick: 99)
       precondition(c.profile.ore == ore && c.profile.clears.count == id + 1)
     }
     precondition(c.profile.owned.count == 2 && c.profile.has(.sun) && c.profile.has(.mage))
@@ -106,7 +106,7 @@ import Foundation
     c.battle.start()
     for _ in 0..<16000 where !c.battle.finished { _ = c.battle.advance(c.profile) }
     precondition(c.battle.phase == .lost)
-    c.settle(roll: 5)
+    c.settle(roll: 5, chance: 99, pick: 5)
     precondition(c.profile.records[.abbey] == c.battle.wave - 1)
     // Delves: locked until that road's Night watch, two guaranteed epics, then a second slot.
     c = Campaign()
@@ -122,11 +122,11 @@ import Foundation
     c.profile.equip(.lantern)
     precondition(c.profile.item == .compass)
     c.battle.phase = .won
-    c.settle(roll: 99)
+    c.settle(roll: 99, chance: 99, pick: 99)
     precondition(c.profile.owned.contains(.lantern) && c.profile.slots == 2 && c.profile.claimed.isEmpty)
     c.depart(9)
     c.battle.phase = .won
-    c.settle(roll: 99)
+    c.settle(roll: 99, chance: 99, pick: 99)
     precondition(c.profile.owned.isSuperset(of: [.lantern, .ossuary]))
     c.profile.equip(.lantern)
     c.profile.equip(.ossuary)
@@ -155,6 +155,7 @@ import Foundation
       var p = Profile()
       p.clears = [0, 1]
       var b = Battle()
+      b.attackState = 1  // Ordinary hits for the fixed-damage comparisons.
       let road = b.layout.paths[0]
       let along = 700.0
       let spot = Point(road.at(along).x + 110, road.at(along).y)
@@ -240,7 +241,7 @@ import Foundation
       looter.depart(id)
       looter.battle.phase = .won
       looter.battle.lives = 5
-      looter.settle(roll: 50)
+      looter.settle(roll: 50, chance: 99, pick: 50)
       let drops = looter.haul!.drops.filter { $0.detail.contains("rune") }
       precondition(drops.count == 1, "mission \(id)")
       precondition(found.insert(Rune.allCases.first { $0.name == drops[0].name }!).inserted)
@@ -248,17 +249,17 @@ import Foundation
     precondition(found.contains { $0.rarity == .epic })
     var lucky = Campaign()
     lucky.profile.book.sinceLegend = 11
-    precondition(lucky.findRune(50)?.rarity == .legendary && lucky.profile.book.sinceLegend == 0)
+    precondition(lucky.findRune(50, pick: 0)?.rarity == .legendary && lucky.profile.book.sinceLegend == 0)
     lucky.profile.book.runes = Set(Rune.allCases)
     let purse = lucky.profile.ore
-    precondition(lucky.findRune(3) == nil && lucky.profile.ore == purse + 10 && lucky.profile.book.dust == 10)
+    precondition(lucky.findRune(3, pick: 0) == nil && lucky.profile.ore == purse + 10 && lucky.profile.book.dust == 10)
     // The haul records renown before and after, and the levels gained.
     precondition(looter.haul!.after > looter.haul!.before)
     var climber = Campaign()
     climber.profile.renown = 20
     climber.depart(0)
     climber.battle.phase = .won
-    climber.settle(roll: 50)
+    climber.settle(roll: 50, chance: 99, pick: 50)
     precondition(climber.haul!.notes.contains { $0.hasPrefix("Level 2") })
     // Heroic roads: need the clear and level 4; the first win guarantees an epic or better.
     var hero = Campaign()
@@ -271,7 +272,7 @@ import Foundation
     precondition(hero.battle.mission.lineup(3).filter { $0 == .warden }.count
       > Mission(id: 0, vigil: true).lineup(3).filter { $0 == .warden }.count)
     hero.battle.phase = .won
-    hero.settle(roll: 50)
+    hero.settle(roll: 50, chance: 99, pick: 50)
     precondition(hero.profile.book.heroics == [0])
     precondition(hero.haul!.drops.contains { $0.rarity >= .epic })
     // New foes arrive in campaign order.
@@ -289,6 +290,7 @@ import Foundation
       var p = profile ?? Profile()
       p.clears.formUnion([0, 1])
       var b = Battle(mission: mission)
+      b.attackState = 1  // Ordinary hits for the fixed-damage comparisons.
       let road = b.layout.paths[0]
       let along = 700.0
       let spot = Point(road.at(along).x + 110, road.at(along).y)
@@ -310,6 +312,68 @@ import Foundation
     }
     func reacted(_ effects: [Effect], _ r: Reaction) -> Bool {
       effects.contains { if case .reaction(let x, _) = $0 { x == r } else { false } }
+    }
+    // All percentile pairs, including boundaries. Crit chance is conditional on a successful hit.
+    for kind in Tower.allCases {
+      var tower = Fort(kind: kind, at: open)
+      for ranks in [[0, 0], [1, 0], [1, 3], [3, 1]] {
+        tower.ranks = ranks
+        let results = (0..<10_000).map { tower.result(roll: $0) }
+        precondition(tower.critChance == kind.critChance + ranks.reduce(0, +))
+        precondition(results.filter { $0 == .miss }.count == (100 - kind.hitChance) * 100)
+        precondition(results.filter { $0 == .critical }.count == kind.hitChance * tower.critChance)
+      }
+    }
+    func damage(_ effects: [Effect]) -> [Damage] {
+      effects.compactMap { if case .damage(let hit) = $0 { return hit }; return nil }
+    }
+    // Known SplitMix64 states force a crit, a miss and an ordinary hit on consecutive test runs.
+    var crit = duel(.archer, kinds: [.goblin], steps: 0)
+    crit.attackState = 29
+    let yellow = damage(crit.advance(starter))
+    precondition(yellow.count == 1 && yellow[0].result == .critical && yellow[0].delivery == .arrow)
+    precondition(yellow[0].amount == 18 && crit.units[0].hp == 482)
+    var missed = duel(.archer, kinds: [.warden], steps: 0)
+    missed.units[0].shield = 100
+    missed.attackState = 33
+    var brand = Profile()
+    brand.item = .brand
+    let miss = damage(missed.advance(brand))
+    precondition(miss.count == 1 && miss[0].result == .miss && miss[0].amount == 0)
+    precondition(missed.units[0].burn == 0 && missed.units[0].last == nil && missed.units[0].shield == 100)
+    precondition(missed.forts[0].timer > 0 && missed.forts[0].shots == 1)
+    var fourth = duel(.archer, [3, 1], steps: 0)
+    fourth.forts[0].shots = 3
+    fourth.attackState = 33
+    let guaranteed = damage(fourth.advance(starter))
+    precondition(guaranteed.count == 2 && guaranteed.allSatisfy { $0.result == .deadshot && $0.amount == 96 })
+    precondition(!fourth.forts[0].deadshotReady)
+    // Each target rolls independently. Death caps the number at the loss of remaining health.
+    var blast = duel(.kiln, steps: 0)
+    blast.attackState = 0
+    blast.units[0].hp = 3
+    let comets = damage(blast.advance(starter))
+    precondition(comets.map(\.amount) == [3, 39] && comets.map(\.result) == [.hit, .critical])
+    precondition(comets.allSatisfy { $0.delivery == .ember })
+    let shieldHit = damage(arena(.archer, kinds: [.warden]) { $0.shield = 100 }.1)
+    precondition(shieldHit.first?.amount == 6)
+    let overflow = damage(arena(.storm, kinds: [.warden]) { $0.shield = 10 }.1)
+    precondition(overflow.first?.amount == 24) // 10 shield and 14 health.
+    let armour = damage(arena(.archer, kinds: [.golem]).1)
+    precondition(abs(armour[0].amount - 12 * Foe.golem.armour) < 0.001)
+    let periodic = damage(arena(.kiln, [1, 0], steps: 2).1).filter { $0.delivery == .ongoing }
+    precondition(periodic.count == 2 && periodic.allSatisfy { $0.result == .hit })
+    var skill = duel(.archer, steps: 0)
+    let castHits = damage(skill.cast(starter))
+    precondition(castHits.count == 2 && castHits.allSatisfy { $0.result == .hit && $0.amount == 30 })
+    precondition(skill.attackState == 1)
+    var resumedHits = try JSONDecoder().decode(Battle.self, from: JSONEncoder().encode(crit))
+    var hidden = Profile()
+    hidden.damageNumbers = false
+    for _ in 0..<120 {
+      let a = damage(crit.advance(starter))
+      let b = damage(resumedHits.advance(hidden))
+      precondition(a == b && crit.attackState == resumedHits.attackState)
     }
     // Ember on a chilled foe: Thermal Shock consumes both and bursts.
     let (thermal, steam) = arena(.kiln, [1, 0]) { $0.chill = 2 }
@@ -374,10 +438,126 @@ import Foundation
     let (pyre, wings) = arena(.kiln, profile: rune, steps: 2) { $0.burn = 3; $0.burnDPS = 5; $0.hp = 1 }
     precondition(wings.contains { if case .strike(_, _, .phoenix) = $0 { true } else { false } })
     _ = pyre
+    // Bronze is separate from golem armour. Seared targets take full, amplified arrow damage.
+    let bronze = arena(.archer, [1, 0], kinds: [.warden]) { $0.shield = 100 }
+    precondition(bronze.0.units[0].shield == 92)
+    let marked = arena(.archer, [1, 0], kinds: [.warden]) { $0.shield = 100; $0.sear = 2 }
+    precondition(abs(marked.0.units[0].shield - 79.2) < 0.001)
+    // Galeheart fires once across the whole field, survives saving and rearms after eight seconds.
+    var gale = duel(.archer, kinds: [.goblin], hp: 10000)
+    var quiver = Profile()
+    quiver.renown = 25
+    quiver.book.runes = [.galeheart]
+    quiver.socket(.galeheart)
+    gale.forts[0].charge = 0
+    gale.forts.append(gale.forts[0])
+    gale.units[0].stun = 20
+    func lances(_ events: [Effect]) -> Int {
+      events.filter { if case .line(_, _, .gale) = $0 { return true }; return false }.count
+    }
+    precondition(lances(gale.advance(quiver)) == 1)
+    gale = try JSONDecoder().decode(Battle.self, from: JSONEncoder().encode(gale))
+    precondition(gale.galeCooldown == 8)
+    for _ in 0..<239 { precondition(lances(gale.advance(quiver)) == 0) }
+    precondition(lances(gale.advance(quiver)) + lances(gale.advance(quiver)) == 1)
+    // A fatal burn on the last step cannot heal the pack or damage the gate.
+    var gate = Battle()
+    gate.phase = .fighting
+    gate.wave = 1
+    gate.units = [Unit(id: 1, kind: .mender, maxHP: 100, hp: 1,
+      distance: gate.layout.paths[0].length - 0.01, burn: 1, burnDPS: 60)]
+    let lastStep = gate.advance(starter)
+    precondition(gate.kills == 1 && gate.lives == 12)
+    precondition(!lastStep.contains { if case .heal = $0 { true } else { false } })
+    gate.phase = .fighting
+    gate.pending = [.golem]
+    precondition(gate.advance(starter).contains { if case .arrival(.golem) = $0 { true } else { false } })
+    gate.units[0].hp = 0
+    precondition(gate.advance(starter).contains { if case .arrival(.golemling) = $0 { true } else { false } })
+    let silent = Battle(mission: Mission(id: 5, heroic: true))
+    precondition(silent.silenced && silent.mission.hpScale == Mission(id: 5).hpScale * 1.08)
+    precondition(!Quest.delve.met(veteran))
+    for (i, threshold) in Level.thresholds.enumerated() where i > 0 {
+      precondition(Level.of(threshold - 1) == i && Level.of(threshold) == i + 1)
+    }
+    precondition(Level.of(690) == 15)
+    var streak = Campaign()
+    for i in 1...9 {
+      if i == 9 { precondition(streak.profile.book.nextFind.contains("Next find")) }
+      let tier = streak.findRune(99, pick: 0)!.rarity
+      if i <= 3 { precondition(tier == .rare) }
+      if i == 4 { precondition(tier == .epic) }
+      if i == 9 { precondition(tier == .legendary) }
+    }
+    for level in [1, 8] {
+      var totals = [0, 0, 0]
+      for roll in 0..<100 {
+        var test = Campaign()
+        test.profile.renown = Level.thresholds[level - 1]
+        totals[test.findRune(roll, pick: 0)!.rarity.rawValue] += 1
+      }
+      precondition(totals == (level == 1 ? [74, 22, 4] : [70, 22, 8]))
+    }
+    hero.depart(0, heroic: true)
+    hero.battle.phase = .won
+    hero.settle(roll: 99, chance: 60, pick: 0)
+    precondition(hero.haul!.drops.isEmpty)
+    hero.profile.renown = 350
+    hero.depart(0, heroic: true)
+    hero.battle.phase = .won
+    hero.settle(roll: 99, chance: 99, pick: 0)
+    precondition(hero.haul!.drops.first?.rarity == .epic)
+    hero.profile.book.runes = Set(Rune.allCases)
+    hero.profile.renown = 545
+    hero.depart(0, heroic: true)
+    hero.battle.phase = .won
+    hero.settle(roll: 99, chance: 99, pick: 0)
+    precondition(hero.haul!.ore == 28 && hero.profile.book.dust == 20)
+    precondition(hero.haul!.notes.contains { $0.contains("dust") })
+    // A save from before the shared charge can resume in combat without any optional keys.
+    var prior = try JSONSerialization.jsonObject(with: JSONEncoder().encode(gale)) as! [String: Any]
+    prior["galeCooldown"] = nil
+    prior["attackState"] = nil
+    let resumed = try JSONDecoder().decode(Battle.self, from: JSONSerialization.data(withJSONObject: prior))
+    precondition(resumed.phase == .fighting && resumed.galeCooldown == nil && resumed.attackState == nil && resumed.forts.count == 2)
+    // Each collection forecast tightens as tiers run out, then becomes ore.
+    var book = Ledger()
+    book.runes = Set(Rune.allCases.filter { $0.rarity != .legendary })
+    precondition(book.nextFind.contains("Next find"))
+    book.runes = Set(Rune.allCases.filter { $0.rarity == .legendary })
+    precondition(book.nextFind.contains("All legendary"))
+    book.runes = Set(Rune.allCases)
+    precondition(book.nextFind.contains("complete"))
+    // Check replay chance independently of rarity, including the flawless bonus.
+    for (lives, limit) in [(12, 50), (8, 35)] {
+      for chance in [limit - 1, limit] {
+        var replay = Campaign()
+        replay.profile.clears = [0]
+        replay.battle.phase = .won
+        replay.battle.lives = lives
+        replay.settle(roll: 0, chance: chance, pick: 0)
+        precondition(replay.profile.book.runes.contains(.galeheart) == (chance < limit))
+      }
+    }
+    // Malformed rank arrays must restart just the battle and discard its stale report.
+    var invalid = try JSONSerialization.jsonObject(with: JSONEncoder().encode(hero)) as! [String: Any]
+    var brokenBattle = invalid["battle"] as! [String: Any]
+    var malformed = try JSONSerialization.jsonObject(with: JSONEncoder().encode(gale.forts[0])) as! [String: Any]
+    malformed["ranks"] = [0]
+    brokenBattle["forts"] = [malformed]
+    invalid["battle"] = brokenBattle
+    let reset = try JSONDecoder().decode(Campaign.self, from: JSONSerialization.data(withJSONObject: invalid))
+    precondition(reset.battle.mission.hard && reset.battle.forts.isEmpty && reset.profile.ore == hero.profile.ore)
+    precondition(reset.haul == nil && reset.reward.isEmpty)
+    invalid["version"] = 3
+    let future = try JSONSerialization.data(withJSONObject: invalid)
+    precondition((try? JSONDecoder().decode(Campaign.self, from: future)) == nil)
     // Profiles written before the ledger existed still decode.
     var bare = try JSONSerialization.jsonObject(with: JSONEncoder().encode(Profile())) as! [String: Any]
     bare["ledger"] = nil
+    bare["showDamage"] = nil
     let restoredProfile = try JSONDecoder().decode(Profile.self, from: JSONSerialization.data(withJSONObject: bare))
+    precondition(restoredProfile.damageNumbers)
     precondition(restoredProfile.book.runes.isEmpty && restoredProfile.level == 1)
 
     // A version 1 save keeps its profile and mission but restarts the battle on the new map.

@@ -113,6 +113,14 @@ import Foundation
     table("Heroic", only.filter { $0 < 9 }, minimum: 2, missions: 0..<9) {
       play($0, $1, geared: true, heroic: true)
     }
+    // Keep this separate so the original seven must still meet every route minimum.
+    if only.isEmpty {
+      let firelight = Style(name: "Firelight", deck: [.kiln, .sun, .kiln, .storm],
+        plan: [(.kiln, 0), (.sun, 1), (.storm, 1)], hero: .knight)
+      let wins = (0..<12).filter { play($0, firelight, geared: true).won }
+      print("Firelight (geared Ember with Dawn and Storm) wins", wins)
+      precondition(wins.count >= 6, "Ember-led mixed build lost its campaign role")
+    }
   }
 
   static func table(
@@ -143,6 +151,9 @@ import Foundation
     print("wins     " + wins.map { String($0).padding(toLength: 12, withPad: " ", startingAt: 0) }.joined())
     print("flawless " + flawless.map { String($0).padding(toLength: 12, withPad: " ", startingAt: 0) }.joined())
     precondition(thin.isEmpty, "\(title): missions \(thin) have fewer than \(minimum) winning builds")
+    if title == "Geared" && only.isEmpty, let archer = styles.firstIndex(where: { $0.name == "Archers" }) {
+      precondition((6..<missions.count).contains(wins[archer]), "Check geared Archer viability or dominance")
+    }
     // No build should win everything with gate health to spare.
     precondition(!flawless.contains(missions.count), "\(title): one build is flawless everywhere")
   }

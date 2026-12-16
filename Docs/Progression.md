@@ -14,7 +14,7 @@ How Elderwatch keeps a player moving from the first road to the last level. Prog
 
 ## Levels
 
-Renown sets the level. Early levels come quickly (25 renown apart), later ones slowly (110 apart). Every level unlocks something you can see. The Heroes panel shows the bar, the next unlock and the full track.
+Renown sets the level. Early levels come quickly (25 renown apart), with up to 75 renown between late levels. Every level unlocks something you can see. The Heroes panel shows the bar, the next unlock and the full track.
 
 | Level | Renown | Unlock |
 |---|---|---|
@@ -26,12 +26,12 @@ Renown sets the level. Early levels come quickly (25 renown apart), later ones s
 | 7 | 185 | Second relic slot |
 | 8 | 235 | +5 starting gold, legendary runes twice as often |
 | 9 | 290 | Rune socket III |
-| 10 | 350 | Epic or better rune on every Heroic win |
-| 11 | 420 | +5 starting gold |
-| 12 | 500 | Rune socket IV |
-| 13 | 590 | Rune dust doubles |
-| 14 | 690 | +5 starting gold |
-| 15 | 800 | Rune socket V, the title Elder of the Watch |
+| 10 | 350 | A find on every Heroic win, epic or better while available |
+| 11 | 410 | +5 starting gold |
+| 12 | 475 | Rune socket IV |
+| 13 | 545 | Rune dust doubles |
+| 14 | 615 | +5 starting gold |
+| 15 | 690 | Rune socket V, the title Elder of the Watch |
 
 Renown sources: wins (first clears pay most), Heroic wins (30 first, 12 again), contracts (10 each), discoveries (5 each), Inscription and vigils. Losses pay a little, scaled by kills, so a failed attempt still moves the bar.
 
@@ -41,7 +41,7 @@ Fifteen unique runes, three per tower. Rare runes refine a tower. Epic runes cha
 
 | Tower | Rare | Epic | Legendary |
 |---|---|---|---|
-| Archer | Ricochet Fletching: arrows bounce for 35% | Seeker’s Mark: every 6th arrow sears | Galeheart Quiver: every 8 s, a gale lance through the lane for 50, with knockback |
+| Archer | Ricochet Fletching: arrows bounce for 35% | Seeker’s Mark: every 6th arrow sears | Galeheart Quiver shares one lance across all Archers every 8 s, dealing 50 in a line with knockback |
 | Ember | Searing Pitch: blasts ignite, +4 burn | Twin Comet: a second comet for 60% | Phoenix Cinder: burning deaths erupt and spread fire |
 | Frost | Glacial Heart: +15% reach | Rimeshackle: every 3rd pulse roots | Winter’s Crown: every 9 s, a 4 s blizzard on the thickest crowd |
 | Storm | Copper Coil: +1 hop, 15% farther | Static Field: strikes leave a shocking field | Skyforge Rod: every 5th strike triples, stuns and leaps to every shocked foe |
@@ -50,10 +50,59 @@ Fifteen unique runes, three per tower. Rare runes refine a tower. Epic runes cha
 ### Drops
 
 - The first clear of each road always drops a rune. Replays drop one 35% of the time, or 50% when flawless.
-- A first Heroic win drops an epic or better, with a strong legendary chance. Repeat Heroic wins drop 60% of the time. From level 10 every Heroic drop is epic or better.
+- A first Heroic win drops an epic or better, with a strong legendary chance. Repeat Heroic wins drop 60% of the time until level 10, then 100%. First clears and level 10+ wins prioritise epic or better. If both tiers are exhausted, the player receives a missing rare, then dust when complete.
 - Delves still give their epic relics, then a rune 50% of the time. Vigils that hold 10 waves roll once.
-- The base roll is 4% legendary (8% from level 8) and 22% epic. Bad-luck protection guarantees an epic after four rare finds in a row and a legendary within 12 finds.
+- The base roll is 4% legendary (8% from level 8) and 22% epic. The chance to find a rune, its rarity and the choice within its tier use separate draws. A first Heroic clear adds 30 percentage points to the legendary roll. Bad-luck protection guarantees epic or better by find four since the last epic or better and a legendary by find nine since the last legendary, while available. The Runes forecast counts finds, so a replay without a drop leaves it unchanged.
 - Runes never duplicate. Drops favour towers you have unlocked. Once all 15 are found, finds become rune dust: 10 ore, or 20 from level 13.
+
+## Estimated watch counts
+
+[Tests/Pacing.swift](../Tests/Pacing.swift) settles 5,000 seeded routes using the game’s reward rules. Each plays nine roads, three delves, nine Heroics, then repeats Heroics in order. All watches win without a flawless bonus. The active route discovers each foe, sees one new reaction per watch for four watches, fields three tower types, sockets the first rune, forges on wins 2 and 9 if possible and claims contracts promptly. It assumes 30 kills per win and no time away. The wins-only column counts just settlement renown. This isolates the level curve from contracts and discoveries.
+
+| Level | Active median before | Active median now | Wins only now |
+|---|---:|---:|---:|
+| 1 | 0 | 0 | 0 |
+| 2 | 1 | 1 | 2 |
+| 3 | 1 | 1 | 3 |
+| 4 | 1 | 1 | 4 |
+| 5 | 2 | 2 | 5 |
+| 6 | 3 | 3 | 7 |
+| 7 | 4 | 4 | 10 |
+| 8 | 5 | 6 | 12 |
+| 9 | 8 | 9 | 14 |
+| 10 | 11 | 10 | 16 |
+| 11 | 13 | 12 | 18 |
+| 12 | 15 | 14 | 20 |
+| 13 | 18 | 17 | 23 |
+| 14 | 21 | 19 | 29 |
+| 15 | 31 | 21 | 35 |
+
+The active route earns 180 + 75 + 270 = 525 renown from first wins, 65 from 13 discoveries and 100 from ten contracts. This puts the fifth socket at the last unique clear. The prior 800 threshold left 110 renown after that, or ten more 12-renown Heroic wins. A player who skips the side goals can still face seven wins between the last two levels. The earlier level 8 in the old model partly reflects a bug that paid the delve contract for reaching level 7.
+
+| First rune of tier | Mean before → now | Median before → now | 90th percentile before → now |
+|---|---:|---:|---:|
+| Epic only | 2.91 → 2.98 | 3 → 3 | 4 → 4 |
+| Legendary | 9.36 → 7.55 | 11 → 9 | 13 → 9 |
+
+The first three ordinary finds each have a 74% chance to be rare if no higher tier has appeared. The chance of at least one epic **or better** by the third is 1 − 0.74³, about 59.5%. Find four closes the gap. A legendary can precede the first exact epic. With nine guaranteed road finds, every such route reaches a legendary before entering a delve. Human play, failed watches, idle renown and taking a Heroic earlier will change the timing.
+
+## Hits and critical strikes
+
+Tap a tower for its next attack’s hit chance, critical chance **given a hit**, and critical damage. Each purchased rank on either path adds one percentage point to crit chance. A standard critical deals 150% damage before resistances and shields. A missed attack consumes the shot and applies no damage or on-hit effects. For example, an unranked Archer has a 96% × 8% = 7.68% chance to fire a critical per attempt.
+
+| Tower | Hit chance | Base crit on hit | Crit on hit with four ranks |
+|---|---:|---:|---:|
+| Archer | 96% | 8% | 12% |
+| Ember | 100% | 8% | 12% |
+| Frost | 100% | 5% | 9% |
+| Storm | 100% | 7% | 11% |
+| Dawn | 98% | 10% | 14% |
+
+Each direct target rolls separately, including both Twin String arrows, foes in an Ember blast, Frost pulses, Storm hops and both Tuning Fork targets. Deadshot replaces the roll on every fourth volley with a guaranteed hit for 600% damage. The ordinary multiplier never stacks with it. Attack modifiers such as Thunderhead still affect the basic strike. Additional damage from hero skills, reactions, standalone abilities, ricochets, Radiance splash and hazards has no extra hit or critical roll.
+
+White numbers show ordinary damage. A yellow number is slightly larger and rises farther. The amount is the combined loss of shield and health after mitigation, rounded to the nearest whole point with a minimum of one for positive damage. Overkill is excluded. Misses display “Miss”. Ongoing damage accumulates per foe for up to 0.6 seconds. A crowded field gives criticals priority. Reduce Motion and battery saver replace the rise and scale animation with a fade.
+
+The simulation uses a deterministic SplitMix64 sequence starting from the road ID. The current state travels with the battle save. Replaying the same road with identical inputs gives the same results. Hiding numbers in Pause changes only the presentation.
 
 ## Reactions
 
@@ -64,7 +113,7 @@ Elements on the same foe react. Each reaction is announced on the field, plays a
 | Thermal Shock | Ember + Frost | Consumes burn and chill for a burst: 20 + 6% max health (2% on bosses), half to neighbours |
 | Superconduct | Storm + Frost | Brittle for 3 s and 12 damage around the target |
 | Overload | Storm + Ember | 30 damage around the target and knockback on non-bosses |
-| Pinpoint | Dawn + Archer | Arrows on seared foes deal 30% more and pierce armour |
+| Pinpoint | Dawn + Archer | Arrows on seared foes deal 30% more, pierce armour and hit shields at full strength |
 
 ## Foes that change strategy
 
@@ -72,13 +121,13 @@ New foes arrive in campaign order, so each one asks a new question when the play
 
 | Foe | First seen | Question it asks | Answer |
 |---|---|---|---|
-| Warden | Cinder Abbey | A bronze shield worth 110% of its health. Arrows deal half to it | Storm deals double to shields |
-| Wisp | Deep Choir | Flies straight from entry to gate, skipping the lane. Ember and Frost can’t reach it | Archers, Storm, Dawn and towers near the gate |
-| Mender | Fifth road | Heals nearby foes 6% every 2.5 s | Strong or First aim, burst, Dawn |
+| Warden | Cinder Abbey | A bronze shield worth 110% of its health. Arrows deal half to it even with Bodkin, unless seared | Storm deals double to shields |
+| Wisp | Deep Choir | Flies straight from entry to gate, skipping the lane. Ember and Frost can’t target it | Archers, Storm, Dawn and towers near the gate |
+| Mender | Fifth road | Heals nearby foes 6% every 2.5 s (1.5% for bosses) | Strong or First aim, burst, Dawn |
 
 ## Heroic roads
 
-From level 4, any cleared road can be replayed as Heroic: health ×1.2, every foe type on every road, and a land rule that bans a familiar answer.
+From level 4, any cleared road can be replayed as Heroic: health ×1.2 (×1.08 in the Deep Choir, which also removes casting), special foes on every road, and a land rule that bans a familiar answer.
 
 | Land | Rule |
 |---|---|
@@ -86,7 +135,7 @@ From level 4, any cleared road can be replayed as Heroic: health ×1.2, every fo
 | Cinder Abbey | Ashfall: foes can’t burn, Menders doubled |
 | Deep Choir | Silent choir: no hero skills, Wisps doubled |
 
-The first Heroic win on a road pays 30 renown, 15 ore and an epic or better rune. The Atlas marks each road's Heroic entry and whether it is won.
+The first Heroic win on a road pays 30 renown, 15 ore and a find, epic or better while available. The Atlas marks each road's Heroic entry and whether it is won.
 
 ## Contracts
 
@@ -94,8 +143,8 @@ Twelve one-time contracts each pay 10 ore and 10 renown. The new six point at th
 
 ## Feedback
 
-- **Haul screen.** The renown bar fills, then a level-up banner lists what opened, then each find reveals one at a time: rare (blue, chime), epic (violet, rising triad), legendary (orange, rays, brass call and bell cascade). Respects Reduce Motion.
-- **Field.** Each reaction has its own burst and label. Galeheart flies as a spearhead with wind ribbons. Dawnbreaker is a swelling band of light with a screen shake. Phoenix fire rises in two wings. Blizzards and static fields tint their ground. Wardens show a shield ring that breaks into shards. Wisps are glowing orbs with orbiting motes. Menders glow green and pulse.
+- **Haul screen.** The renown bar fills, then a level-up banner lists what opened, then each find reveals one at a time: rare (blue, chime), epic (violet, rising triad), legendary (orange, rays, brass call and bell cascade). Reduce Motion skips the reveal delays and springs. Haptics follow the in-game setting.
+- **Field.** Each reaction has its own burst and label. Galeheart flies as a spearhead with wind ribbons. Dawnbreaker is a swelling band of light with a screen shake. Phoenix fire rises in two wings. Blizzards and static fields tint their ground. A bronze Warden drops its kite shield when the shield ring breaks. Wisps have swept wings and a diamond core. Menders carry a jade staff with a pale cross. Two shapes of tower pennant show path choice even without colour.
 - **Navigation.** The Runes tab shows a dot when a free socket fits a rune you own. Quests shows a dot for claimable contracts.
 - **Sound.** `Tools/Cues.py` renders the rarity, level-up and reaction cues in pure Python.
 
@@ -105,8 +154,8 @@ Twelve one-time contracts each pay 10 ore and 10 renown. The new six point at th
 
 | Table | Winning builds per mission |
 |---|---|
-| Fresh | 2–6 |
-| Geared | 3–6 |
+| Fresh | 3–6 |
+| Geared | 4–6 |
 | Heroic | 2–6 |
 
-Geared mono-Archers win all 12 missions, 10 flawlessly. That is acceptable for a fully geared player, but it is the first place to look if Archers dominate real play.
+[Full before and after results](Balance.md#critical-strikes). With critical strikes, geared mono-Archers win 10 missions and finish 7 flawlessly. Heroic mono-Archers still win just 1. This is the main risk to check with players. The additional Firelight check pairs two Embers with Dawn and Storm, prioritises Pyre, Beacon and Conduit, and uses Mara. It won all 12 geared encounters. Ember alone still struggles against Wisps and shades. The seven reference builds must pass independently of Firelight.

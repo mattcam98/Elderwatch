@@ -14,6 +14,9 @@ enum Tower: String, Codable, CaseIterable {
   var range: Double { [290, 250, 205, 265, 320][index] }
   var delay: Double { [0.55, 1.6, 1.25, 1.3, 1.75][index] }
   var damage: Double { [12, 26, 7, 19, 32][index] }
+  /// Percentages apply to each direct target of the basic attack.
+  var hitChance: Int { [96, 100, 100, 100, 98][index] }
+  var critChance: Int { [8, 8, 5, 7, 10][index] }
   /// Frost pulses around itself and never aims.
   var aims: Bool { self != .rime }
   var hint: String {
@@ -37,7 +40,7 @@ enum Tower: String, Codable, CaseIterable {
         [
           Upgrade(name: "Bodkin", perk: "Arrows pierce golem armour and deal 4 more.", cost: 40),
           Upgrade(name: "Hawkeye", perk: "+30% reach. Sees veiled foes.", cost: 90),
-          Upgrade(name: "Deadshot", perk: "Every fourth arrow strikes for 6× damage.", cost: 210),
+          Upgrade(name: "Deadshot", perk: "Every fourth volley always hits for a 6× critical strike.", cost: 210),
         ],
         [
           Upgrade(name: "Twin String", perk: "Looses a second arrow at another foe.", cost: 60),
@@ -106,6 +109,21 @@ enum Aim: Int, Codable, CaseIterable {
   var name: String { ["First", "Last", "Strong", "Close"][rawValue] }
 }
 
+enum AttackResult: Equatable {
+  case miss, hit, critical, deadshot
+
+  static let criticalPercent = 150
+  var critical: Bool { self == .critical || self == .deadshot }
+  var multiplier: Double {
+    switch self {
+    case .miss: return 0
+    case .hit: return 1
+    case .critical: return Double(Self.criticalPercent) / 100
+    case .deadshot: return 6
+    }
+  }
+}
+
 struct Fort: Codable {
   var kind: Tower
   var at: Point
@@ -131,4 +149,15 @@ struct Fort: Codable {
     return kind.upgrades[path][r]
   }
   var level: Int { ranks[0] + ranks[1] }
+  var critChance: Int { kind.critChance + level }
+
+  var deadshotReady: Bool { kind == .archer && has(0, 3) && shots % 4 == 3 }
+
+  /// Each of the 10,000 equally likely rolls encodes a hit percentile and a crit percentile.
+  /// shots counts completed volleys here, before the next tower attack starts.
+  func result(roll: Int) -> AttackResult {
+    if deadshotReady { return .deadshot }
+    guard roll / 100 < kind.hitChance else { return .miss }
+    return roll % 100 < critChance ? .critical : .hit
+  }
 }

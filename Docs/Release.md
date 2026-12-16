@@ -26,13 +26,21 @@ Your guild mines ore or studies inscriptions while you're away. Play offline, wi
 
 Elderwatch saves your progress, preferences and the time you last left the game locally on your device. It uses this information to restore play and calculate offline rewards. The game has no account, analytics service, ads or third-party tracking. It does not transmit this data to the developer. Deleting the app removes its on-device save. Device backups are controlled by your Apple settings. No cloud synchronisation is provided by the game.
 
+## Local release review • 16 December 2026
+
+Xcode 27.3 built the unsigned arm64 app for iOS 17 and later. The packaged Info.plist contains the iPhone family, portrait orientation, a generated launch screen and a dark appearance. The source icon is 1024 × 1024 without alpha. The compiled bundle includes the icon, local score, cues and privacy manifest. Both plists passed syntax checks. The manifest declares no tracking, tracking domains, collected data or required-reason APIs.
+
+Source review and inspection of linked libraries found local file saves and bundled resources, with no network client, analytics, tracking, advertising or purchase integration. This review covers the app code and direct dependencies. It does not include packet capture or a final privacy report from a signed archive.
+
+The pause menu contains local data-handling text. A published policy and links inside the app and in store metadata remain outstanding under [App Review Guideline 5.1.1(i)](https://developer.apple.com/app-store/review/guidelines/#data-collection-and-storage). The support site, signing identity and review metadata also remain open.
+
 ## Release gates
 
 - Confirm the commercial name, artwork rights, developer identity, bundle identifier and age-rating questionnaire including fantasy violence. Decide storefronts, localisations, support contact and price. No external listing or paid product has been created.
 - Publish operator-specific support and privacy pages. Include contact details, retention and deletion practices. Add the final policy link to the app’s privacy section and App Store Connect. The app currently includes offline privacy text only. Review [Apple’s privacy and review requirements](https://developer.apple.com/app-store/review/guidelines/) against the final binary, manifest and data disclosures.
 - Configure a signing team and provisioning. Archive the Release scheme for iOS, validate with Organizer and distribute to TestFlight when authorised. The local unsigned build cannot be installed on a retail iPhone or submitted. Recheck [submission requirements](https://developer.apple.com/app-store/submitting/) at release time.
 - Capture final screenshots on required iPhone display classes using [Apple’s current specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications). The included QA previews are for review.
-- Playtest the oldest supported iPhone and a current Pro device. Measure CPU, GPU, frame pacing, memory, heat and energy in Instruments for an extended 2× vigil. Compare 30 fps against 60 fps. Verify idle suspension, Low Power Mode, silent switch, Bluetooth, audio interruptions, calls, lock, background kill, time-zone changes, full storage, corruption and upgrades from previous saves. Test touch sizes, VoiceOver order, large text, colour contrast and Reduce Motion. The fixed battle HUD currently caps Dynamic Type.
+- Playtest the oldest supported iPhone and a current Pro device. Measure CPU, GPU, frame pacing, memory, heat and energy in Instruments for an extended 2× vigil. Compare 30 fps against 60 fps. Verify idle suspension, Low Power Mode, silent switch, Bluetooth, audio interruptions, calls, lock, background kill, time-zone changes, full storage, corruption and upgrades from previous saves. Test touch sizes, VoiceOver order, large text, colour contrast and Reduce Motion. The fixed battle HUD caps Dynamic Type at Large and scrollable panels at Accessibility 2. Verify larger layouts, accessible placement and spoken order on device.
 - Have new players finish a road and identify counters without coaching. Retune drop pacing and the final two tiers using real results. Check the mix with headphones and speakers, and assess longer music variety. Inspect each art edge, facing change and overlap in a crowded fight.
 - Do a production readiness review after device and TestFlight testing. A successful local archive alone does not establish App Review acceptance, product-market fit or commercial viability.
 

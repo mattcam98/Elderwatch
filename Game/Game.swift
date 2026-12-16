@@ -25,7 +25,7 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
   }
   fileprivate let audio = Soundscape()
   private var notice: Task<Void, Never>?
-  fileprivate var ticks = 0
+  private(set) var ticks = 0
   private var lastSound = -10
   fileprivate var lastReact = -30
   private var blocked = false
@@ -51,19 +51,48 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
         }
         run.battle.start()
       }
+      if ProcessInfo.processInfo.arguments.contains("-showcase") {
+        // A reproducible encounter for reviewing silhouettes and status effects on a phone.
+        file = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        run.profile.clears = [0, 1, 2]
+        run.profile.renown = 300
+        run.profile.book.runes = [.galeheart, .crown]
+        run.profile.socket(.galeheart)
+        run.profile.socket(.crown)
+        run.depart(0, heroic: true)
+        run.battle.gold = 3000
+        for (t, at, path, ranks) in [
+          (Tower.archer, Point(330, 520), 0, 3), (.rime, Point(700, 665), 1, 2),
+          (.kiln, Point(520, 1000), 0, 1), (.storm, Point(800, 450), 1, 3),
+        ] {
+          if run.battle.build(t, at: at, profile: run.profile) {
+            for _ in 0..<ranks { run.battle.upgrade(run.battle.forts.count - 1, path) }
+          }
+        }
+        run.battle.wave = 2
+        run.battle.start()
+        for (kind, distance, lane) in [
+          (Foe.warden, 320.0, 0), (.mender, 280, 1), (.wisp, 760, 0),
+          (.warden, 875, 0), (.mender, 650, 1), (.wisp, 1050, 1),
+        ] {
+          run.battle.serial += 1
+          run.battle.units.append(Unit(id: run.battle.serial, kind: kind, maxHP: 650, hp: 650,
+            lane: lane, distance: distance, shield: 650 * kind.shield, tick: 2))
+        }
+      }
       if ProcessInfo.processInfo.arguments.contains("-haul") {
         // A disposable save that has just won Thornvale's Night watch for the first time.
         file = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         run.profile.clears = [0, 1, 2]
         run.profile.renown = 70
         run.profile.book.runes = [.ricochet, .glacial]
-        run.profile.book.sinceLegend = 11
+        run.profile.book.sinceLegend = Ledger.legendLimit - 1
         run.depart(3)
         run.battle.wave = 4
         run.battle.lives = 12
         run.battle.kills = 40
         run.battle.phase = .won
-        run.settle(roll: 42)
+        run.settle(roll: 42, chance: 0, pick: 2)
       }
       if ProcessInfo.processInfo.arguments.contains("-veteran") {
         // A disposable level 10 save with runes to socket and Heroic roads open.
@@ -314,6 +343,7 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
     let effects = run.battle.cast(profile)
     guard !effects.isEmpty else { return }
     field.effects(effects)
+    discover(effects)
     field.sync()
     feedback("glass_001", haptic: true)
     changed()
@@ -336,7 +366,7 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
     }
     if before != run.battle.phase {
       if run.battle.finished {
-        run.settle(roll: .random(in: 0..<100))
+        run.settle(roll: .random(in: 0..<100), chance: .random(in: 0..<100), pick: .random(in: 0..<60))
         page = .report
         feedback(run.battle.phase == .won ? "reward" : "error_002", haptic: true)
       } else if run.battle.phase == .ready {
@@ -360,6 +390,10 @@ extension Game {
   /// First sightings of reactions and foes are announced and pay a little renown.
   fileprivate func discover(_ events: [Effect]) {
     for event in events {
+      if case .arrival(let kind) = event, run.profile.discover("foe." + kind.rawValue) {
+        tell("New foe • " + kind.hint, for: 4.5)
+        feedback("rare")
+      }
       guard case .reaction(let r, _) = event else { continue }
       if run.profile.sound, ticks - lastReact >= 10 {
         lastReact = ticks
@@ -369,11 +403,6 @@ extension Game {
         tell("Discovered • \(r.name) • +5 renown", for: 4)
         feedback("epic", haptic: true)
       }
-    }
-    guard ticks % 15 == 0 else { return }
-    for kind in Set(run.battle.units.map(\.kind)) where run.profile.discover("foe." + kind.rawValue) {
-      tell("New foe • " + kind.hint, for: 4.5)
-      feedback("rare")
     }
   }
 }

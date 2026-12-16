@@ -24,7 +24,7 @@ struct Panels: View {
 
   var body: some View {
     ZStack {
-      Color.black.opacity(0.65).ignoresSafeArea().onTapGesture { close() }
+      Color.black.opacity(0.65).ignoresSafeArea().onTapGesture { close() }.accessibilityHidden(true)
       VStack(spacing: 10) {
         HStack {
           Text(title).font(.system(size: 25, weight: .bold, design: .serif)).foregroundStyle(
@@ -68,11 +68,12 @@ struct Panels: View {
               secondary("Keep defending") { game.show(nil) }
             }
           }.frame(maxWidth: .infinity, alignment: .leading).padding(2)
-        }.scrollBounceBehavior(.basedOnSize)
+        }.id(page).scrollBounceBehavior(.basedOnSize)
       }.padding(17).plaque(radius: 20).padding(.horizontal, 16).padding(.vertical, 24)
     }
     .foregroundStyle(Color.paper)
     .font(.subheadline)
+    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
   }
 
   func close() { game.show(page == .help ? .options : nil) }
@@ -86,7 +87,8 @@ struct Panels: View {
     Text(text).foregroundStyle(Color.mist).fixedSize(horizontal: false, vertical: true)
   }
   func section(_ text: String) -> some View {
-    Text(text).font(.system(size: 19, weight: .bold, design: .serif)).foregroundStyle(Color.gold)
+    Text(text).font(.system(.title3, design: .serif, weight: .bold)).foregroundStyle(Color.gold)
+      .accessibilityAddTraits(.isHeader)
   }
   func update() {
     game.feedback()
@@ -172,7 +174,8 @@ struct Panels: View {
                 Text("Epic rune").font(.caption.bold()).foregroundStyle(Color.epic)
               }
             }.padding(.horizontal, 10).padding(.vertical, 7).plaque(current)
-          }.allowsHitTesting(p.heroic(i)).opacity(p.heroic(i) ? 1 : 0.7)
+          }.disabled(!p.heroic(i)).opacity(p.heroic(i) ? 1 : 0.7)
+            .accessibilityLabel("Heroic \(mission.place), \(mission.name). " + (p.heroic(i) ? land.heroic : "Opens at level 4") + (won ? ". Cleared" : ""))
             .accessibilityIdentifier("heroic-\(i)")
         }
       }
@@ -249,6 +252,8 @@ struct Panels: View {
           Image(systemName: p.level >= level ? "checkmark.seal.fill" : "lock")
             .foregroundStyle(p.level >= level ? Color.gold : Color.mist)
         }.font(.footnote)
+          .accessibilityElement(children: .ignore)
+          .accessibilityLabel("Level \(level), \(Level.thresholds[level - 1]) renown. " + Level.unlocks(level).joined(separator: ", ") + (p.level >= level ? ". Unlocked" : ". Locked"))
       }
     }
   }
@@ -335,7 +340,7 @@ struct Panels: View {
             Spacer()
             Text(done ? "Claimed" : q.met(p) ? "Claim" : "Open").foregroundStyle(Color.gold)
           }.padding(12).plaque(!done && q.met(p))
-        }.allowsHitTesting(!done && q.met(p))
+        }.disabled(done || !q.met(p))
       }
       section("Codex • \(p.book.seen.count) discoveries")
       detail("First sightings of foes and reactions are recorded here, each worth 5 renown.")
@@ -348,7 +353,7 @@ struct Panels: View {
             Text(found ? r.name : "Unknown reaction").bold()
             detail(found ? r.recipe : "Two elements have yet to meet on the same foe.")
           }
-        }
+        }.accessibilityElement(children: .combine)
       }
       let foes = Foe.allCases.filter { p.book.seen.contains("foe." + $0.rawValue) }
       detail("Foes met • " + (foes.isEmpty ? "none yet" : foes.map(\.name).joined(separator: ", "))
@@ -403,6 +408,9 @@ struct Panels: View {
 
   var runes: some View {
     Group {
+      Label(p.book.nextFind, systemImage: "sparkles")
+        .font(.footnote.bold()).foregroundStyle(Color.gold)
+        .padding(10).frame(maxWidth: .infinity, alignment: .leading).plaque()
       section("Sockets • \(p.book.sockets.count) of \(p.sockets)")
       detail(
         p.sockets == 0
@@ -423,21 +431,22 @@ struct Panels: View {
           Spacer()
           if let r = p.rune(t) { Image(systemName: r.symbol).foregroundStyle(r.rarity.colour) }
         }.padding(8).plaque(p.rune(t) != nil)
+          .accessibilityElement(children: .combine)
       }
       section("Collection • \(p.book.runes.count) / \(Rune.allCases.count)")
       detail(
         "Rare runes refine a tower. Epics change how it fights. Legendaries add an ability. Every rune is unique: once all are found, finds become rune dust worth ore."
           + (p.book.dust > 0 ? " Dust gathered: \(p.book.dust) ore." : ""))
       if !canChange { detail("Finish the wave to swap runes.") }
+      else if p.sockets > 0 && p.book.sockets.count == p.sockets {
+        detail("Tap a socketed rune below to free its slot.")
+      }
       ForEach(Rune.allCases, id: \.self) { r in
         let owned = p.book.runes.contains(r)
         let set = p.socketed(r)
         let room = p.rune(r.tower) != nil || p.book.sockets.count < p.sockets
+        let action = set ? "Socketed" : p.rune(r.tower) != nil ? "Swap" : room ? "Socket" : "Full"
         Button {
-          guard owned, canChange, room || set else {
-            if owned && !room { game.tell("All sockets are full. Free one or level up.") }
-            return
-          }
           game.run.profile.socket(r)
           game.feedback(set ? "click_001" : "confirmation_001", haptic: !set)
           game.changed()
@@ -453,14 +462,17 @@ struct Panels: View {
             }
             Spacer()
             if owned {
-              Text(set ? "Socketed" : p.rune(r.tower) != nil ? "Swap" : room ? "Socket" : "Full").font(.caption.bold())
+              Text(action).font(.caption.bold())
                 .foregroundStyle(set ? Color.gold : Color.mist)
             }
           }.padding(10).plaque(set)
             .overlay(
               RoundedRectangle(cornerRadius: 11).stroke(
                 owned && r.rarity == .legendary ? Color.legend.opacity(0.8) : .clear, lineWidth: 2))
-        }.accessibilityIdentifier("rune-" + r.rawValue)
+        }.disabled(!owned || !canChange || !room)
+          .accessibilityLabel(owned ? "\(r.name), \(r.rarity.name) \(r.tower.name) rune. \(action). \(r.perk)" : "Undiscovered \(r.rarity.name) \(r.tower.name) rune")
+          .accessibilityHint(set ? "Remove this rune" : !room ? "Remove a socketed rune to make room" : "")
+          .accessibilityIdentifier("rune-" + r.rawValue)
       }
     }
   }
@@ -471,10 +483,11 @@ struct Panels: View {
       detail(b.mission.rule)
       main("Resume") { game.show(nil) }
       secondary("How to play") { game.show(.help) }
-      secondary("Restart this road") { game.travel(b.mission.id, vigil: b.mission.vigil) }
+      secondary("Restart this road") { game.travel(b.mission.id, vigil: b.mission.vigil, heroic: b.mission.hard) }
       setting("Music", \.music)
       setting("Sound effects", \.sound)
       setting("Haptics", \.haptics)
+      setting("Damage numbers", \.damageNumbers)
       setting("Automatic waves", \.auto)
       setting("Battery saver", \.economy)
       detail(
@@ -498,6 +511,7 @@ struct Panels: View {
         set: { value in
           game.run.profile[keyPath: key] = value
           if key == \.music { game.soundtrack() }
+          if key == \.damageNumbers && !value { game.field.numbers.clear() }
           if key == \.economy { game.field.loadMap() }
           update()
         })
@@ -519,10 +533,14 @@ struct Panels: View {
         HStack {
           Art(t.rawValue).frame(width: 46, height: 54)
           detail(
-            t.name + " • " + t.hint + "\n" + t.pathNames[0] + " → " + t.upgrades[0][2].name + "  •  "
+            "\(t.name) • \(t.hitChance)% hit • \(t.critChance)% crit\n" + t.hint + "\n" + t.pathNames[0] + " → " + t.upgrades[0][2].name + "  •  "
               + t.pathNames[1] + " → " + t.upgrades[1][2].name)
         }
       }
+      section("Hits and critical strikes")
+      detail("White numbers show health and shield damage. Larger yellow numbers mark critical strikes for \(AttackResult.criticalPercent)% damage. Burns and hazards add up into small totals.")
+      detail("Each direct target rolls separately. A miss deals no damage and applies no status. Each upgrade adds 1 percentage point to crit chance on hits. Deadshot guarantees a 6× critical every fourth volley.")
+      detail("Hero skills, reactions and separate ability hits always land and never roll a critical. Turn damage numbers off in Pause.")
       section("Upgrades")
       detail(
         "Every tower has two paths of three ranks. Only one path can go past rank 1, so choose a role. Tap an upgrade once to read it and again to buy. Rank 3 unlocks a signature ability."

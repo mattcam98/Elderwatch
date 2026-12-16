@@ -12,6 +12,7 @@
 		1406E9E15E07198AC09759BC /* Profile.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7FD7F8F96AC65E3879875E /* Profile.swift */; };
 		1ED8159EDC0EEC3580CCE8DE /* World.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C1705D3B46E6E25EECC461 /* World.swift */; };
 		37B0B644E492CC5CA064681D /* wolf.png in Resources */ = {isa = PBXBuildFile; fileRef = 1C76074B939F421E029FA516 /* wolf.png */; };
+		3CC25FC92F3987D5E9D44812 /* DamageNumbers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 563F27BA88E26255848BBEB6 /* DamageNumbers.swift */; };
 		3EF01494DCC45BFA6BD162C7 /* legendary.wav in Resources */ = {isa = PBXBuildFile; fileRef = 4505774DA26EF33878F571C7 /* legendary.wav */; };
 		4074B00312CF5405B9AF3AC3 /* kiln.png in Resources */ = {isa = PBXBuildFile; fileRef = 0118883690A1F340B5D76FE9 /* kiln.png */; };
 		461840FC5C04ACC3D5722462 /* spark.wav in Resources */ = {isa = PBXBuildFile; fileRef = 41C71CD88BF0343137643D92 /* spark.wav */; };
@@ -82,6 +83,7 @@
 		4C22C5A068451916D6BDD7F3 /* click_001.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = click_001.wav; sourceTree = "<group>"; };
 		4CB883B25B4522EA05CECD6D /* golem.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = golem.png; sourceTree = "<group>"; };
 		52B615C496540B53C13F5F3D /* Field.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Field.swift; sourceTree = "<group>"; };
+		563F27BA88E26255848BBEB6 /* DamageNumbers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DamageNumbers.swift; sourceTree = "<group>"; };
 		5DABA4B60758DFE813D23496 /* ElderwatchUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ElderwatchUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		5DFC5AE3F186E0F09E201465 /* Soundscape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Soundscape.swift; sourceTree = "<group>"; };
 		6D3873D1D9B3C5E40B37F289 /* error_002.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = error_002.wav; sourceTree = "<group>"; };
@@ -187,6 +189,7 @@
 			isa = PBXGroup;
 			children = (
 				B209C5CBF9C20B380543933F /* Assets.xcassets */,
+				563F27BA88E26255848BBEB6 /* DamageNumbers.swift */,
 				52B615C496540B53C13F5F3D /* Field.swift */,
 				C32A9DEF5E7E64929291E511 /* Game.swift */,
 				9A15B2770884AF58B7BC4449 /* Painter.swift */,
@@ -337,6 +340,7 @@
 			files = (
 				C3D874894EA35117E8FCCD4C /* Arsenal.swift in Sources */,
 				C88D041DA327BF61C9A2ABD9 /* Battle.swift in Sources */,
+				3CC25FC92F3987D5E9D44812 /* DamageNumbers.swift in Sources */,
 				E4C28960105D7F049D79FCAA /* Field.swift in Sources */,
 				E4FA1ED3EC8B46BF429EE2F7 /* Game.swift in Sources */,
 				10C6B469F94B91E3460B7322 /* Loot.swift in Sources */,
@@ -373,6 +377,7 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UIStatusBarHidden = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -394,6 +399,7 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UIStatusBarHidden = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
