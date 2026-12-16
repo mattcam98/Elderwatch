@@ -19,9 +19,17 @@ final class Field: SKScene {
     let root, life: SKNode
     let body: SKSpriteNode
     var shield: SKNode?
+    /// An additive copy of the body, shown for a few frames when a blow lands.
+    let glint: SKSpriteNode?
   }
   private var actors = [Int: Actor]()
   private var liveIDs = Set<Int>()
+  private let impacts = SKNode()
+  private var lastGlint = -1.0
+  /// Foes that died this frame, so their removal plays a death pop rather than a leak.
+  private var fallen = Set<Int>()
+  /// Remaining impact freeze after a boss falls. The simulation pauses; effects run slowly.
+  private var hitstop: TimeInterval = 0
   private var towers = [SKNode]()
   private var hazardNodes = [SKSpriteNode]()
   private var textures = [String: SKTexture]()
@@ -50,6 +58,8 @@ final class Field: SKScene {
   func resetClock() {
     previous = 0
     elapsed = 0
+    hitstop = 0
+    speed = 1
   }
   static func texture(_ land: Land) -> SKTexture {
     if let t = terrain[land] { return t }
@@ -64,7 +74,14 @@ final class Field: SKScene {
     guard let game else { return }
     let b = game.run.battle
     removeAllChildren()
+    impacts.removeAllActions()
+    impacts.removeAllChildren()
+    impacts.zPosition = 12
+    lastGlint = -1
+    fallen.removeAll(keepingCapacity: true)
+    addChild(impacts)
     numbers.clear()
+    DamageNumbers.prepare()
     lastPopup.removeAll()
     callouts.removeAllChildren()
     callouts.zPosition = 40
@@ -516,7 +533,18 @@ final class Field: SKScene {
     bar.addChild(life)
     bar.zPosition = 0.2
     root.addChild(bar)
-    let actor = Actor(root: root, life: life, body: art, shield: shieldNode)
+    var glint: SKSpriteNode?
+    if u.kind != .wisp {
+      let copy = SKSpriteNode(texture: art.texture)
+      copy.size = art.size
+      copy.anchorPoint = art.anchorPoint
+      copy.blendMode = .add
+      copy.zPosition = 0.01
+      copy.alpha = 0
+      art.addChild(copy)
+      glint = copy
+    }
+    let actor = Actor(root: root, life: life, body: art, shield: shieldNode, glint: glint)
     actors[u.id] = actor
     addChild(root)
     return actor
@@ -555,12 +583,15 @@ final class Field: SKScene {
         shield.isHidden = true
         body.texture = emblem("guard")
       }
+      if let glint = actor.glint, glint.texture !== body.texture { glint.texture = body.texture }
       actor.life.xScale = max(0, u.hp / u.maxHP)
     }
     for (i, actor) in actors where !liveIDs.contains(i) {
       actor.root.removeFromParent()
       actors[i] = nil
+      if fallen.remove(i) != nil && !reduced { pop(actor) }
     }
+    fallen.removeAll(keepingCapacity: true)
     numbers.flush(tick: game?.ticks ?? 0, alive: liveIDs, still: reduced)
     // Burning ground, blizzards and static fields.
     while hazardNodes.count < b.hazards.count {
@@ -672,6 +703,41 @@ final class Field: SKScene {
     }
   }
 
+  // Use the projectile’s scene clock for the flash, the number and the chime. In particular,
+  // doubling the simulation rate does not halve SpriteKit flight durations. Map changes cancel waits.
+  private func contact(_ hit: Damage, delay: TimeInterval, lite: Bool) {
+    guard hit.delivery != .ongoing && hit.result != .miss else { return }
+    if !lite, let glint = actors[hit.id]?.glint {
+      let pulse = SKAction.sequence([
+        .wait(forDuration: delay), .fadeAlpha(to: hit.result.critical ? 0.83 : 0.48, duration: 0),
+        .fadeOut(withDuration: hit.result.critical ? 0.14 : 0.08),
+      ])
+      glint.run(pulse)
+    }
+    guard hit.result.critical else { return }
+    let at = hit.at.sk
+    let lift: CGFloat = hit.foe.flies ? 82 : hit.foe == .boss ? 79 : 41
+    let accent = SKAction.run { [weak self] in
+      guard let self, let game = self.game, game.active else { return }
+      let now = CACurrentMediaTime()
+      game.critical(at: now)
+      // One four-point glint per cluster, below the bar and clear of the damage text.
+      guard !game.reducedMotion, now - self.lastGlint >= 0.15 else { return }
+      self.lastGlint = now
+      let mark = self.sprite("mark-crit", width: 73)
+      mark.position = CGPoint(x: at.x, y: at.y + lift)
+      mark.zRotation = 0.24
+      mark.setScale(0.42)
+      self.impacts.addChild(mark)
+      mark.run(.sequence([
+        .scale(to: 1, duration: 0.045),
+        .group([.scale(to: 0.37, duration: 0.14), .fadeOut(withDuration: 0.14)]),
+        .removeFromParent(),
+      ]))
+    }
+    impacts.run(.sequence([.wait(forDuration: lite ? 0 : delay), accent]))
+  }
+
   func effects(_ effects: [Effect]) {
     guard !effects.isEmpty else { return }
     let lite = game?.reducedMotion == true
@@ -681,7 +747,7 @@ final class Field: SKScene {
     for effect in effects {
       switch effect {
       case .damage(let hit):
-        guard let game, game.run.profile.damageNumbers else { continue }
+        guard let game else { continue }
         let delay: TimeInterval
         switch hit.delivery {
         case .arrow: delay = flight
@@ -690,6 +756,8 @@ final class Field: SKScene {
         case .arrowstorm: delay = 0.3
         case .ongoing, .instant: delay = 0
         }
+        contact(hit, delay: delay, lite: lite)
+        guard game.run.profile.damageNumbers else { continue }
         numbers.receive(hit, tick: game.ticks, delay: delay, still: lite)
       case .shot(let fort, let from, let to, let t, let heavy):
         recoil(fort)
@@ -714,7 +782,6 @@ final class Field: SKScene {
           addChild(arrow)
           flight = TimeInterval(distance / 1900)
           arrow.run(.sequence([.move(to: z, duration: flight), .removeFromParent()]))
-          if heavy { flash(z, .systemYellow, 50, 0.25, delay: flight) }
         case .kiln:
           // A lobbed fireball on an arc. The blast effect that follows waits for it to land.
           let ball = SKSpriteNode(texture: glow("mote", .orange))
@@ -776,8 +843,23 @@ final class Field: SKScene {
       case .mercy(let at):
         popup("+1 ♥", at.sk, UIColor(red: 1, green: 0.5, blue: 0.55, alpha: 1))
         flash(at.sk, Tower.sun.tint, 60, 0.4)
-      case .arrival: break
-      case .fall(let p, _): flash(p.sk, .yellow, 34, 0.25)
+      case .arrival(let kind):
+        guard kind == .boss, let b = game?.run.battle, let boss = b.units.last(where: { $0.kind == .boss })
+        else { continue }
+        // Telegraph the boss where it enters, with a horn and a warning pulse.
+        let at = b.position(boss).sk
+        flash(at, .red, 150, 0.8)
+        popup(b.mission.delve && b.wave == 7 ? "The delve lord wakes" : "Boss approaches", at, UIColor(red: 1, green: 0.45, blue: 0.4, alpha: 1))
+        game?.alarm()
+      case .fall(let id, let p, let foe):
+        fallen.insert(id)
+        flash(p.sk, .yellow, foe == .boss ? 140 : 34, foe == .boss ? 0.5 : 0.25)
+        if foe == .boss {
+          embers(p.sk, .yellow, count: lite ? 6 : 16, spread: 160)
+          shake(delay: 0)
+          if !lite { hitstop = 0.14 }
+          game?.impact()
+        }
       case .breach(let p): flash(p.sk, .red, 110)
       case .cast:
         for n in actors.values { flash(n.root.position, .cyan, 70) }
@@ -869,35 +951,51 @@ final class Field: SKScene {
 
   private let callouts = SKNode()
   private var lastPopup = [String: TimeInterval]()
+  /// Callout text with a heavy ink outline, matching the damage numbers. Callouts come from a
+  /// small fixed set (reactions, shields, mercy, bosses), so each renders once and is reused.
+  private func banner(_ text: String, _ color: UIColor) -> SKTexture {
+    let key = "banner:" + text
+    if let cached = textures[key] { return cached }
+    let font = UIFont(name: "AlegreyaSans-Black", size: 38) ?? .boldSystemFont(ofSize: 38)
+    let ink = UIColor(red: 0.06, green: 0.04, blue: 0.09, alpha: 0.96)
+    let label = text as NSString
+    let bounds = label.size(withAttributes: [.font: font])
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1.5
+    let image = UIGraphicsImageRenderer(
+      size: CGSize(width: ceil(bounds.width) + 16, height: ceil(bounds.height) + 14), format: format
+    ).image { context in
+      context.cgContext.setLineJoin(.round)
+      label.draw(at: CGPoint(x: 8, y: 9), withAttributes: [
+        .font: font, .strokeColor: ink, .strokeWidth: 15, .foregroundColor: ink,
+      ])
+      label.draw(at: CGPoint(x: 8, y: 7), withAttributes: [.font: font, .foregroundColor: color])
+    }
+    let texture = SKTexture(image: image)
+    textures[key] = texture
+    return texture
+  }
+
   private func popup(_ text: String, _ p: CGPoint, _ color: UIColor) {
     let now = CACurrentMediaTime()
     if let last = lastPopup[text], now - last < 0.95 { return }
     lastPopup[text] = now
-    let label = SKLabelNode(fontNamed: "Georgia-Bold")
-    label.text = text
-    label.fontSize = 30
-    label.fontColor = color
+    let label = SKSpriteNode(texture: banner(text, color))
     // Keep reaction names to one side of the impact column, clear of health and damage.
     let side: CGFloat = p.x < size.width / 2 ? 1 : -1
     let x = game?.run.profile.damageNumbers == true ? p.x + 212 * side : p.x
-    let center = min(size.width - 145, max(145, x))
+    let half = label.size.width * 0.55 + 7
+    let center = min(size.width - half, max(half, x))
     for lift: CGFloat in [100, 160, 220, 40] {
       let y = min(size.height - 80, p.y + lift)
       label.position = CGPoint(x: center, y: y)
       if !callouts.children.contains(where: {
-        abs($0.position.y - y) < 52 && abs($0.position.x - center) < 275
+        abs($0.position.y - y) < 52 && abs($0.position.x - center) < half + $0.frame.width / 2
       }) && !numbers.layer.children.contains(where: {
-        abs($0.position.y - y) < 55 && abs($0.position.x - center) < 175
+        abs($0.position.y - y) < 55 && abs($0.position.x - center) < half + 45
       }) { break }
     }
     label.setScale(0.6)
-    let shadow = SKLabelNode(fontNamed: "Georgia-Bold")
-    shadow.text = text
-    shadow.fontSize = 30
-    shadow.fontColor = UIColor.black.withAlphaComponent(0.7)
-    shadow.position = CGPoint(x: 2, y: -2)
-    shadow.zPosition = -0.1
-    label.addChild(shadow)
     callouts.addChild(label)
     if game?.reducedMotion == true {
       label.setScale(1)
@@ -991,6 +1089,24 @@ final class Field: SKScene {
     }
   }
 
+  /// A death pop: the body squashes flat and fades, then a few motes rise. One node, 0.2 s.
+  private func pop(_ actor: Actor) {
+    let body = actor.body
+    body.removeAllActions()
+    body.removeFromParent()
+    actor.glint?.removeAllActions()
+    actor.glint?.alpha = 0.48
+    body.position = CGPoint(x: actor.root.position.x, y: actor.root.position.y + body.position.y)
+    body.zPosition = actor.root.zPosition
+    addChild(body)
+    let sx = body.xScale
+    let squash = SKAction.group([
+      .scaleX(to: sx * 1.35, y: 0.25, duration: 0.16), .fadeOut(withDuration: 0.18),
+    ])
+    squash.timingMode = .easeIn
+    body.run(.sequence([.scaleX(to: sx * 0.85, y: 1.2, duration: 0.05), squash, .removeFromParent()]))
+  }
+
   private func shake(delay: TimeInterval) {
     guard game?.reducedMotion == false else { return }
     let jolt = SKAction.sequence([
@@ -1014,8 +1130,15 @@ final class Field: SKScene {
       resetClock()
       return
     }
-    if previous != 0 { elapsed += min(0.2, currentTime - previous) * Double(game.speed) }
+    let frame = previous == 0 ? 0 : min(0.2, currentTime - previous)
     previous = currentTime
+    if hitstop > 0 {
+      // Hold the simulation for an impact frame. Effects keep moving at a crawl.
+      hitstop -= frame
+      speed = hitstop > 0 ? 0.25 : 1
+      return
+    }
+    elapsed += frame * Double(game.speed)
     while elapsed >= Battle.step && game.active {
       elapsed -= Battle.step
       if elapsed < Battle.step {

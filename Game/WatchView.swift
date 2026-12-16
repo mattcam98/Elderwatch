@@ -1,39 +1,6 @@
 import SpriteKit
 import SwiftUI
 
-extension Color {
-  static let ink = Color(red: 0.045, green: 0.068, blue: 0.105)
-  static let slate = Color(red: 0.115, green: 0.165, blue: 0.216)
-  static let brass = Color(red: 0.72, green: 0.49, blue: 0.23)
-  static let gold = Color(red: 1, green: 0.83, blue: 0.49)
-  static let paper = Color(red: 1, green: 0.946, blue: 0.82)
-  static let mist = Color(red: 0.73, green: 0.8, blue: 0.84)
-  static let epic = Color(red: 0.78, green: 0.56, blue: 1)
-}
-extension View {
-  func plaque(_ selected: Bool = false, radius: CGFloat = 11) -> some View {
-    let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-    return background(
-      LinearGradient(
-        colors: selected ? [Color(red: 0.12, green: 0.40, blue: 0.34), .slate] : [.slate, .ink],
-        startPoint: .top, endPoint: .bottom), in: shape
-    )
-    .overlay(
-      shape.stroke(selected ? Color.gold : Color.brass.opacity(0.7), lineWidth: selected ? 2 : 1))
-  }
-  func primaryStyle() -> some View {
-    self.font(.system(size: 18, weight: .bold, design: .serif))
-      .foregroundStyle(Color.ink)
-      .lineLimit(1).minimumScaleFactor(0.75)
-      .frame(maxWidth: .infinity, minHeight: 46)
-      .background(
-        LinearGradient(colors: [.paper, .gold, .brass], startPoint: .top, endPoint: .bottom),
-        in: .rect(cornerRadius: 11)
-      )
-      .overlay(RoundedRectangle(cornerRadius: 11).stroke(Color.gold))
-  }
-}
-
 private struct Battlefield: UIViewRepresentable {
   let field: Field
   let paused: Bool
@@ -62,7 +29,10 @@ struct Art: View {
     }
     guard let path = Bundle.main.path(forResource: name, ofType: "png"),
       let art = UIImage(contentsOfFile: path)
-    else { return Image(systemName: "diamond") }
+    else {
+      assertionFailure("Missing artwork " + name)
+      return Image(systemName: "diamond")
+    }
     cache.setObject(art, forKey: name as NSString)
     return Image(uiImage: art)
   }
@@ -87,12 +57,16 @@ struct WatchView: View {
   private var selected: Fort? {
     game.selected.flatMap { b.forts.indices.contains($0) ? b.forts[$0] : nil }
   }
+  private var showingDiscovery: Bool {
+    game.isAnnouncement && game.pick == nil && selected == nil
+  }
   private var info: String {
-    if !game.note.isEmpty { return game.note }
+    if !game.note.isEmpty && !game.isAnnouncement { return game.note }
     if let t = game.pick { return t.hint + "  •  Tap or drag on open ground" }
     if let (i, path) = game.armed, b.forts.indices.contains(i), let u = b.forts[i].next(path) {
       return u.name + " • " + u.perk
     }
+    if showingDiscovery { return game.note }
     if b.forts.isEmpty { return "Choose a tower, then tap open ground" }
     if b.phase == .ready && b.wave == 0 && b.gold >= 45 {
       return "Build, upgrade or start the wave"
@@ -109,17 +83,20 @@ struct WatchView: View {
         field
         VStack(spacing: 6) {
           HStack(spacing: 6) {
-            if b.phase == .ready && !b.forts.isEmpty && game.selected == nil && game.pick == nil {
+            if b.phase == .ready && !b.forts.isEmpty && game.selected == nil && game.pick == nil && game.note.isEmpty {
               Art(b.incoming.art).frame(width: 22, height: 20)
             }
-            if let fort = selected, game.armed == nil, game.note.isEmpty {
+            if let fort = selected, game.armed == nil, game.note.isEmpty || game.isAnnouncement {
               attackStats(fort)
             } else {
-              Text(info).lineLimit(1).minimumScaleFactor(0.72)
-                .font(.system(size: 14, weight: .semibold, design: .rounded))
-                .foregroundStyle(Color.paper)
+              if showingDiscovery { Mark("level", 17) }
+              Text(info).lineLimit(1).minimumScaleFactor(0.72).font(.hud)
+                .foregroundStyle(showingDiscovery ? Color.gold : Color.paper)
+                .id(info)
+                .transition(game.reducedMotion ? .identity : .opacity)
             }
           }.frame(height: 20)
+          .animation(game.reducedMotion ? nil : .easeOut(duration: 0.16), value: showingDiscovery)
           Group {
             if let i = game.selected, let fort = selected { management(i, fort) } else { shop(compact) }
           }.frame(height: deck)
@@ -132,6 +109,7 @@ struct WatchView: View {
           LinearGradient(
             colors: [Color.slate, Color.ink, Color.ink], startPoint: .top, endPoint: .bottom))
       }
+      .font(.hud)
       .foregroundStyle(Color.paper)
       .allowsHitTesting(game.page == nil)
       .accessibilityHidden(game.page != nil)
@@ -155,20 +133,20 @@ struct WatchView: View {
       } label: {
         VStack(alignment: .leading, spacing: 2) {
           HStack(spacing: 6) {
-            Text(b.mission.place).font(.system(size: 22, weight: .bold, design: .serif))
-            Image(systemName: "chevron.down").font(.caption.bold()).foregroundStyle(Color.gold)
+            Text(b.mission.place).font(.watchHeading).shadow(color: .black, radius: 1, y: 1)
+            Mark("down", 12)
           }
           Text(b.mission.hard ? "HEROIC  •  \(b.next) / \(b.mission.waves)" : b.mission.vigil ? "VIGIL  •  \(b.next)" : "WAVE  \(b.next) / \(b.mission.waves)")
-            .font(.system(size: 11, weight: .heavy)).tracking(1.4)
+            .font(.tag).tracking(1.2)
             .foregroundStyle(Color.gold)
         }.frame(maxWidth: .infinity, alignment: .leading).frame(minHeight: 44)
       }
       HStack(spacing: 4) {
-        Image(systemName: "heart.fill").foregroundStyle(.red)
+        Mark("heart", 21)
         Text("\(b.lives)")
-        Art("coin").frame(width: 23, height: 23).padding(.leading, 4)
+        Mark("coin", 21).padding(.leading, 4)
         Text("\(b.gold)").foregroundStyle(Color.gold)
-      }.font(.system(size: 17, weight: .bold, design: .rounded)).monospacedDigit()
+      }.font(.counter)
         .accessibilityElement(children: .ignore).accessibilityLabel(
           "\(b.lives) health, \(b.gold) gold")
       Button {
@@ -176,13 +154,13 @@ struct WatchView: View {
         game.feedback()
         game.refresh()
       } label: {
-        Text("\(game.speed)×").font(.headline.bold()).frame(width: 42, height: 42).plaque(
+        Text("\(game.speed)×").font(.counter).frame(width: 44, height: 44).plaque(
           game.speed == 2)
       }.accessibilityLabel("Speed \(game.speed) times")
       Button {
         game.show(.options)
       } label: {
-        Image(systemName: "pause.fill").frame(width: 42, height: 42).plaque()
+        Mark("pause", 21).frame(width: 44, height: 44).plaque()
       }.accessibilityLabel("Pause and settings")
     }.lineLimit(1).minimumScaleFactor(0.65)
       .padding(.horizontal, 12).padding(.vertical, compact ? 3 : 7)
@@ -240,16 +218,19 @@ struct WatchView: View {
           game.choose(t)
         } label: {
           VStack(spacing: 0) {
-            Art(t.rawValue).frame(height: compact ? 34 : 45).opacity(open ? 1 : 0.4)
-            Text(t.name).font(.system(size: 12, weight: .bold, design: .serif))
+            Art(t.rawValue).frame(height: compact ? 32 : 44)
+              .background(RadialGradient(colors: [Color(uiColor: t.tint).opacity(0.32), .clear],
+                center: .center, startRadius: 1, endRadius: compact ? 20 : 29))
+              .opacity(open ? 1 : 0.48)
+            Text(t.name).font(.towerName).lineLimit(1).minimumScaleFactor(0.8)
             HStack(spacing: 3) {
               if open {
-                Art("coin").frame(width: 14, height: 14)
-                Text("\(t.cost)").foregroundStyle(b.gold >= t.cost ? Color.gold : .red)
+                Mark("coin", 13)
+                Text("\(t.cost)").foregroundStyle(b.gold >= t.cost ? Color.gold : .emberRed)
               } else {
-                Image(systemName: "lock.fill").foregroundStyle(Color.mist)
+                Mark("lock", 13)
               }
-            }.font(.system(size: 12, weight: .bold)).frame(height: 15)
+            }.font(.hud).frame(height: 15)
           }.frame(maxWidth: .infinity, maxHeight: .infinity).plaque(game.pick == t)
         }.accessibilityIdentifier(t.rawValue).accessibilityLabel(
           open ? "\(t.name), \(t.cost) gold. \(t.hint)" : "\(t.name), locked")
@@ -263,12 +244,12 @@ struct WatchView: View {
     let crit = guaranteed ? 100 : fort.critChance
     let power = guaranteed ? Int(AttackResult.deadshot.multiplier * 100) : AttackResult.criticalPercent
     return HStack(spacing: 10) {
-      Text(fort.kind.name).foregroundStyle(Color.paper)
-      Label("\(hit)% hit", systemImage: "scope").foregroundStyle(Color.mist)
-      Label("\(crit)% crit", systemImage: "sparkle").foregroundStyle(Color.gold)
+      Text(fort.kind.name).font(.towerName).foregroundStyle(Color.paper)
+      HStack(spacing: 3) { Mark("target", 14); Text("\(hit)% hit") }.foregroundStyle(Color.mist)
+      HStack(spacing: 3) { Mark("crit", 15); Text("\(crit)% crit") }.foregroundStyle(Color.gold)
       Text("\(power)% dmg").foregroundStyle(Color.gold)
     }
-    .font(.system(size: 13, weight: .bold, design: .rounded).monospacedDigit())
+    .font(.hud.monospacedDigit())
     .lineLimit(1).minimumScaleFactor(0.8)
     .accessibilityElement(children: .ignore)
     .accessibilityIdentifier("attack-stats")
@@ -304,31 +285,32 @@ struct WatchView: View {
       Button {
         game.select(nil)
       } label: {
-        Image(systemName: "xmark").frame(width: 40).frame(maxHeight: .infinity).plaque()
+        Mark("close").frame(width: 44).frame(maxHeight: .infinity).plaque()
       }.accessibilityLabel("Close tower")
-    }.font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+    }.font(.hud).lineLimit(1).minimumScaleFactor(0.7)
   }
   func pathButton(_ i: Int, _ f: Fort, _ path: Int) -> some View {
     let next = f.next(path)
     let armed = game.armed?.0 == i && game.armed?.1 == path
-    let colour = path == 0 ? Color.gold : Color.teal
+    let colour = path == 0 ? Color.gold : Color.seaGlass
     return Button {
       game.upgrade(i, path)
     } label: {
       VStack(spacing: 3) {
         HStack(spacing: 3) {
           ForEach(0..<3, id: \.self) { r in
-            Image(systemName: r < f.ranks[path] ? "diamond.fill" : "diamond")
-              .font(.system(size: 8)).foregroundStyle(colour)
+            Rectangle().fill(r < f.ranks[path] ? colour : Color.ink)
+              .overlay(Rectangle().stroke(colour, lineWidth: 1)).frame(width: 6, height: 6)
+              .rotationEffect(.degrees(45)).padding(1)
           }
         }
         Text(next?.name ?? (f.ranks[path] == 3 ? f.kind.upgrades[path][2].name : "Locked"))
           .foregroundStyle(next == nil ? Color.mist : Color.paper)
         if let next {
           HStack(spacing: 2) {
-            Art("coin").frame(width: 14)
+            Mark("coin", 14)
             Text(armed ? "Buy \(next.cost)" : "\(next.cost)")
-              .foregroundStyle(b.gold >= next.cost ? Color.gold : .red)
+              .foregroundStyle(b.gold >= next.cost ? Color.gold : .emberRed)
           }.frame(height: 16)
         } else {
           Text(f.ranks[path] == 3 ? "Mastered" : f.kind.pathNames[path])
@@ -353,7 +335,7 @@ struct WatchView: View {
         HStack(spacing: 3) {
           Art(p.hero.rawValue).frame(width: 42, height: 45)
           Text(b.silenced && b.phase == .fighting ? "Silenced" : b.cooldown > 0 && b.phase == .fighting ? "\(Int(ceil(b.cooldown)))s" : p.hero.spell)
-            .font(.system(size: 14, weight: .bold, design: .serif))
+            .font(.hud)
         }.padding(.horizontal, 5).frame(minWidth: 112, minHeight: 46).plaque(
           !b.silenced && b.cooldown <= 0 && b.phase == .fighting)
       }.disabled(b.silenced && b.phase == .fighting)
@@ -363,7 +345,7 @@ struct WatchView: View {
         } label: {
           HStack {
             Art(b.incoming.art).frame(width: 31, height: 32)
-            Text("\(b.pending.count+b.units.count) left").monospacedDigit().bold()
+            Text("\(b.pending.count+b.units.count) left").font(.action.monospacedDigit())
           }.frame(maxWidth: .infinity, minHeight: 46).plaque()
         }
       } else {
@@ -371,7 +353,7 @@ struct WatchView: View {
           game.start()
         } label: {
           HStack(spacing: 6) {
-            Image(systemName: "play.fill").font(.callout)
+            Mark("play", 16)
             Text(p.auto && b.wave > 0 ? "Start in \(Int(ceil(b.rest)))s" : "Start wave \(b.next)")
           }.primaryStyle()
         }
@@ -382,18 +364,18 @@ struct WatchView: View {
         game.changed()
       } label: {
         VStack(spacing: 2) {
-          Image(systemName: "arrow.triangle.2.circlepath")
-          Text(p.auto ? "Auto on" : "Auto").font(.caption2.bold())
+          Mark("auto", 20)
+          Text(p.auto ? "Auto on" : "Auto").font(.hud)
         }.frame(width: 59, height: 46).plaque(p.auto)
       }.accessibilityLabel("Automatic waves \(p.auto ? "on" : "off")")
     }.lineLimit(1).minimumScaleFactor(0.7)
   }
   var nav: some View {
     HStack(spacing: 0) {
-      tab(.atlas, "map.fill", "Atlas")
-      tab(.guild, "person.2.fill", "Heroes")
-      tab(.forge, "hammer.fill", "Forge")
-      tab(.runes, "seal.fill", "Runes")
+      tab(.atlas, "atlas", "Atlas")
+      tab(.guild, "heroes", "Heroes")
+      tab(.forge, "forge", "Forge")
+      tab(.runes, "runes", "Runes")
         .overlay(alignment: .topTrailing) {
           // A free socket and an unsocketed rune that would fit it.
           if p.book.sockets.count < p.sockets
@@ -402,7 +384,7 @@ struct WatchView: View {
             Circle().fill(Color.legend).frame(width: 8).padding(.trailing, 18)
           }
         }
-      tab(.journal, "book.closed.fill", "Quests")
+      tab(.journal, "quests", "Quests")
         .overlay(alignment: .topTrailing) {
           if Quest.allCases.contains(where: { $0.met(p) && !p.claimed.contains($0) }) {
             Circle().fill(Color.gold).frame(width: 8).padding(.trailing, 22)
@@ -414,9 +396,9 @@ struct WatchView: View {
     Button {
       game.show(page)
     } label: {
-      VStack(spacing: 3) {
-        Image(systemName: icon).font(.system(size: 18)).foregroundStyle(Color.gold)
-        Text(title).font(.system(size: 12, weight: .medium))
+      VStack(spacing: 1) {
+        Mark(icon, 25)
+        Text(title).font(.hud).foregroundStyle(Color.paper)
       }.frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
     }
   }

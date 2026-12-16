@@ -1,4 +1,4 @@
-"""Render the reward cues: rune finds by rarity, level-ups and elemental reactions.
+"""Render the reward and combat cues: rune finds by rarity, level-ups, reactions, criticals and bosses.
 
 Run from the repository root: python3 Tools/Cues.py
 Writes 32 kHz mono WAV files into Game/Audio. Pure Python, no dependencies.
@@ -26,7 +26,13 @@ def render(name, length, voices):
                 break
             t = i / rate
             phase = tau * f * t
-            if kind == "bell":
+            if kind == "strike":
+                # A soft low transient under a quick pair of inharmonic brass partials.
+                v = 0.72 * math.sin(tau * (245 * t - 650 * t * t)) * math.exp(-t * 58)
+                v += (0.46 * math.sin(phase) + 0.18 * math.sin(phase * 2.67)) * math.exp(-t * 19)
+                v += 0.26 * math.sin(phase * 1.5) * math.exp(-t * 25)
+                v *= min(1, t * 850, (duration - t) * 90)
+            elif kind == "bell":
                 v = math.sin(phase) + 0.5 * math.sin(phase * 2.76) + 0.25 * math.sin(phase * 5.4)
                 v *= min(1, t * 400) * math.exp(-t * 3.2)
             elif kind == "glass":
@@ -68,4 +74,13 @@ render("levelup", 2.2, [
 ])
 # Reaction: a crackle under a short bell.
 render("react", 0.7, [(0, 40, 0.3, 0.5, "noise"), (0.02, 88, 0.6, 0.35, "glass"), (0.05, 81, 0.5, 0.3, "bell")])
-print("Wrote rare, epic, legendary, levelup and react to", root)
+# Two layers sharing a single short voice. Keep the attack clear and the tail below the next hit.
+render("crit", 0.25, [(0, 81, 0.25, 0.85, "strike"), (0, 20, 0.04, 0.13, "noise")])
+# Boss arrival: a low two-note horn over a drum-like thud.
+render("horn", 2.0, [
+    (0, 43, 1.0, 0.6, "brass"), (0.45, 46, 1.4, 0.6, "brass"), (0, 31, 1.8, 0.35, "pad"),
+    (0, 10, 0.3, 0.5, "noise"),
+])
+# Boss defeated: a heavy impact with a falling bell.
+render("slam", 1.2, [(0, 5, 0.4, 0.9, "noise"), (0, 36, 0.6, 0.6, "brass"), (0.05, 60, 1.0, 0.35, "bell")])
+print("Wrote rare, epic, legendary, levelup, react, crit, horn and slam to", root)

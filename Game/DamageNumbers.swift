@@ -3,12 +3,10 @@ import SpriteKit
 /// A field-space layer. Cached, outlined numerals stay legible on snow, fire and bright terrain.
 @MainActor final class DamageNumbers {
   let layer = SKNode()
-  private let textures = NSCache<NSString, SKTexture>()
   private var ongoing = [Int: (first: Int, last: Int, hit: Damage, total: Double)]()
 
   init() {
     layer.zPosition = 35
-    textures.countLimit = 128
   }
 
   func clear() {
@@ -34,30 +32,54 @@ import SpriteKit
     }
   }
 
-  private func texture(_ text: String, critical: Bool) -> SKTexture {
-    let key = (critical ? "*" + text : text) as NSString
-    if let cached = textures.object(forKey: key) { return cached }
-    let size: CGFloat = critical ? 44 : 36
-    let font = UIFont.systemFont(ofSize: size, weight: .black)
-    let rounded = UIFont(descriptor: font.fontDescriptor.withDesign(.rounded) ?? font.fontDescriptor, size: size)
-    let label = text as NSString
-    let bounds = label.size(withAttributes: [.font: rounded])
-    let format = UIGraphicsImageRendererFormat()
-    format.scale = 1.5
-    let canvas = CGSize(width: ceil(bounds.width) + 12, height: ceil(bounds.height) + 12)
-    let image = UIGraphicsImageRenderer(size: canvas, format: format).image { context in
-      let shadow = UIColor(red: 0.06, green: 0.04, blue: 0.09, alpha: 0.96)
-      let color: UIColor = critical ? UIColor(red: 1, green: 0.89, blue: 0.12, alpha: 1) : .white
-      context.cgContext.setLineJoin(.round)
-      label.draw(at: CGPoint(x: 6, y: 7), withAttributes: [
-        .font: rounded, .strokeColor: shadow, .strokeWidth: 17, .foregroundColor: shadow,
-      ])
-      label.draw(at: CGPoint(x: 6, y: 5), withAttributes: [.font: rounded, .foregroundColor: color])
+  // Tools/Type.swift bakes one 832 × 96 distance field. Alpha encodes ±8 texels from the edge.
+  private static let glyphs: [SKTexture] = {
+    let atlas = SKTexture(imageNamed: "Combat.png")
+    assert(atlas.size() == CGSize(width: 832, height: 96), "Rebuild Combat.png with Tools/Type.swift")
+    atlas.filteringMode = .linear
+    return (0...10).map { i in
+      SKTexture(rect: CGRect(x: CGFloat(i) / 13, y: 0, width: CGFloat(i == 10 ? 3 : 1) / 13, height: 1), in: atlas)
     }
-    let result = SKTexture(image: image)
-    textures.setObject(result, forKey: key)
-    return result
+  }()
+  private static let ink = SKShader(source: """
+    void main() {
+      float d = texture2D(u_texture, v_tex_coord).a;
+      float aa = clamp(fwidth(d) * 0.55, 0.035, 0.16);
+      float fill = smoothstep(0.5 - aa, 0.5 + aa, d);
+      float edge = smoothstep(0.16 - aa, 0.16 + aa, d);
+      vec3 rim = vec3(0.055, 0.03, 0.08) * v_color_mix.a;
+      gl_FragColor = vec4(mix(rim, v_color_mix.rgb, fill), v_color_mix.a) * edge;
+    }
+    """)
+  private final class Number: SKNode {
+    var width: CGFloat = 0
   }
+
+  private func number(_ text: String, critical: Bool, scale: CGFloat) -> Number {
+    let node = Number()
+    let colour: UIColor = critical ? UIColor(red: 1, green: 0.89, blue: 0.12, alpha: 1) : .white
+    let cells = text == "Miss" ? [10] : text.compactMap(\.wholeNumberValue)
+    let factor = (critical ? 0.53 : 0.43) * scale
+    let advance = 50 * factor
+    node.width = text == "Miss" ? 192 * factor : CGFloat(cells.count) * advance + 6 * factor
+    for (index, cell) in cells.enumerated() {
+      let glyph = SKSpriteNode(texture: Self.glyphs[cell])
+      glyph.shader = Self.ink
+      glyph.color = colour
+      glyph.colorBlendFactor = 1
+      glyph.size = CGSize(width: (cell == 10 ? 192 : 64) * factor, height: 96 * factor)
+      glyph.position.x = (CGFloat(index) - CGFloat(cells.count - 1) / 2) * advance
+      node.addChild(glyph)
+    }
+    return node
+  }
+
+  static func prepare() {
+    _ = glyphs
+    _ = ink
+  }
+
+  private func width(_ node: SKNode) -> CGFloat { ((node as? Number)?.width ?? 0) / 2 }
 
   private func show(_ hit: Damage, amount: Double, delay: TimeInterval, still: Bool) {
     let crit = hit.result.critical
@@ -66,10 +88,9 @@ import SpriteKit
     // Reserve room for criticals even during a crowded spell or a 2× boss fight.
     guard active.count < (crit ? 24 : 18) else { return }
     let text = miss ? "Miss" : String(max(1, Int(amount.rounded())))
-    let number = SKSpriteNode(texture: texture(text, critical: crit))
-    if miss { number.size = CGSize(width: number.size.width * 0.8, height: number.size.height * 0.8) }
+    let number = number(text, critical: crit, scale: miss ? 0.8 : 1)
     number.zPosition = crit ? 1 : 0
-    let half = number.size.width / 2 + 5
+    let half = number.width / 2 + 5
     let origin = hit.at.sk
     let lift: CGFloat = hit.foe == .boss ? 218 : hit.foe.flies ? 174 : hit.foe == .golemling ? 99 : 134
     let ceiling = Layout.height - (still ? 30 : 95)
@@ -82,7 +103,7 @@ import SpriteKit
       let x = min(Layout.width - half, max(half, origin.x + direction * dx))
       let y = min(ceiling, base + dy)
       guard !active.contains(where: {
-        abs($0.position.y - y) < 46 && abs($0.position.x - x) < half + $0.frame.width / 2
+        abs($0.position.y - y) < 46 && abs($0.position.x - x) < half + width($0)
       }) else { continue }
       number.position = CGPoint(x: x, y: y)
       placed = true
@@ -92,7 +113,7 @@ import SpriteKit
     if !placed {
       // A crit wins the centre slot over an older number in a dense pack.
       let center = min(Layout.width - half, max(half, origin.x))
-      for old in active where abs(old.position.y - base) < 45 && abs(old.position.x - center) < half + old.frame.width / 2 {
+      for old in active where abs(old.position.y - base) < 45 && abs(old.position.x - center) < half + width(old) {
         old.removeFromParent()
       }
       number.position = CGPoint(x: center, y: base)

@@ -50,6 +50,8 @@ final class WatchTests: XCTestCase {
     let numbers = app.switches["Damage numbers"]
     XCTAssertTrue(numbers.waitForExistence(timeout: 3))
     numbers.tap()
+    app.switches["Sound effects"].tap()
+    app.switches["Battery saver"].tap()
     buttons["Resume"].tap()
     buttons["Heroes"].tap()
     shot("Heroes")
@@ -60,6 +62,10 @@ final class WatchTests: XCTestCase {
     buttons["Atlas"].tap()
     shot("Atlas")
     buttons["Close"].tap()
+    buttons["Quests"].tap()
+    XCTAssertTrue(app.staticTexts["Quest log"].waitForExistence(timeout: 4))
+    shot("Quests")
+    buttons["Close"].tap()
     app.terminate()
     app.launch()
     XCTAssertTrue(buttons["tower-0"].waitForExistence(timeout: 10))
@@ -67,6 +73,8 @@ final class WatchTests: XCTestCase {
     XCTAssertTrue(buttons["tower-1"].label.contains("Ember"))
     buttons["Pause and settings"].tap()
     XCTAssertEqual(numbers.value as? String, "0")
+    XCTAssertEqual(app.switches["Sound effects"].value as? String, "0")
+    XCTAssertEqual(app.switches["Battery saver"].value as? String, "1")
   }
 
   @MainActor

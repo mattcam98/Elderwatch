@@ -56,7 +56,7 @@ enum Effect {
   case shieldBreak(Point)
   case mercy(Point)
   case arrival(Foe)
-  case fall(Point, Foe)
+  case fall(Int, Point, Foe)  // unit, where, kind
   case breach(Point)
   case cast
 }
@@ -386,7 +386,7 @@ struct Battle: Codable {
     var flames = [Point]()
     for u in units where u.hp <= 0 {
       let at = position(u)
-      events.append(.fall(at, u.kind))
+      events.append(.fall(u.id, at, u.kind))
       kills += 1
       gold += mission.tier == 2 ? max(1, u.kind.bounty - 1) : u.kind.bounty
       if tithes.contains(where: { forts[$0].at.distance(at) <= reach($0, p) }) { gold += 1 }

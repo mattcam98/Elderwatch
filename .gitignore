@@ -5,3 +5,5 @@ xcuserdata/
 .DS_Store
 *.xcarchive
 *.ipa
+# iCloud Drive conflict copies, such as "Elderwatch 2.xcodeproj"
+* [0-9].xcodeproj/

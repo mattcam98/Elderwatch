@@ -6,13 +6,21 @@ An offline, portrait iPhone tower defence RPG set on the bell roads. Built in Sw
 
 Open [Elderwatch.xcodeproj](Elderwatch.xcodeproj) in Xcode. Select the Elderwatch scheme, select an iPhone simulator and press **⌘R**. For a physical device, configure an Apple development team and a unique bundle identifier. The checked-in project is sufficient to play. If you change the target structure, update [project.yml](project.yml) and regenerate with XcodeGen 2.49 or later.
 
+## Art and type
+
+[Crest and icons](Docs/Preview/Insignia.png) · [Combat](Docs/Preview/Impact.png) · [Road rewards](Docs/Preview/Rewards.png) · [Quest log](Docs/Preview/Contracts.png) · [App icon](Game/Assets.xcassets/AppIcon.appiconset/Icon.png)
+
+[Style.swift](Game/Style.swift) defines the type scale, colours, controls and icon sizing. Cinzel sets titles, tower names and achievements. Alegreya Sans handles prose, actions and statistics. The fonts and their licences ship in the app. SpriteKit renders damage with a single signed-distance-field atlas and a shared shader. The interface uses native Dynamic Type with the existing HUD and panel limits.
+
+All generated assets are checked in. To rebuild them on macOS, run `swift Tools/Icon.swift` for the crest and icons, `swift Tools/Type.swift` for the combat atlas and `python3 Tools/Cues.py` for the sound effects. [Asset register](Docs/Research.md#asset-register-and-shortlist).
+
 ## First watch
 
 Choose a tower in the shop, then tap open ground, or drag to aim the ghost and its reach circle. Ground you can't build on is shaded while placing: roads, obstacles, the gate approach and, except for Frost, water. High ground adds 15% reach. Try an Archer where Thornvale's two lanes merge and Ember beside the bridge. Start wave 1. Tap Bellstrike while enemies are clustered.
 
 Tap a tower to see its reach, cycle its aim (First, Last, Strong, Close), upgrade it or sell it. Each tower has two paths of three ranks, and only one path can go past rank 1. Tap an upgrade once to read it and again to buy it. A pointed gold pennant marks the first path and a forked cyan one marks the second. Larger pennants and the pips show rank. Rank 3 adds an ability, such as Arrowstorm, Meteor, Hoarfrost, Solar Flare or Stormcaller. Selling is free before wave one. Each watch has its own gold balance.
 
-Hits show small white damage numbers. Critical strikes show larger yellow numbers and deal 150% damage. Tap a tower to see its hit chance, critical chance on a hit and critical damage. Each upgrade adds one percentage point of crit chance. Deadshot guarantees a 6× critical every fourth volley. The pause menu lets you hide the numbers. See [combat odds](Docs/Progression.md#hits-and-critical-strikes).
+Hits show small white damage numbers. Critical strikes show larger yellow numbers and deal 150% damage. A four-point glint and a short chime mark impact. Nearby crits share the effects. Sound effects and damage numbers can be switched off independently. Reduce Motion and battery saver keep the fading text and skip the glint. Tap a tower to see its hit chance, critical chance on a hit and critical damage. Each upgrade adds one percentage point of crit chance. Deadshot guarantees a 6× critical every fourth volley. The pause menu lets you hide the numbers. See [combat odds](Docs/Progression.md#hits-and-critical-strikes).
 
 Auto starts subsequent waves after four seconds. Use 2× to speed up combat. Opening a menu pauses the field. The pause menu contains the field guide and settings. A boss reaching the gate ends the run.
 

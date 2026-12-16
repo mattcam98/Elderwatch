@@ -16,6 +16,14 @@ targets:
     sources:
       - Core
       - Game
+    info:
+      path: Game/Info.plist
+      properties:
+        UIAppFonts:
+          - Cinzel.ttf
+          - AlegreyaSans-Medium.ttf
+          - AlegreyaSans-Bold.ttf
+          - AlegreyaSans-Black.ttf
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1"

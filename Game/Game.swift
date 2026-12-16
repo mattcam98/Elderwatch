@@ -14,7 +14,8 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
   var destination = Mission()
   var speed = 1
   var campText = ""
-  var note = ""
+  private(set) var isAnnouncement = false
+  var note = "" { didSet { if note.isEmpty { isAnnouncement = false } } }
   var foreground = true
   private var wasAway = false
   var reducedMotion: Bool { UIAccessibility.isReduceMotionEnabled || run.profile.economy }
@@ -28,6 +29,7 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
   private(set) var ticks = 0
   private var lastSound = -10
   fileprivate var lastReact = -30
+  private var lastCrit = -1.0
   private var blocked = false
   private var file = URL.applicationSupportDirectory.appendingPathComponent("Watch-v1.json")
   private var backup: URL { file.appendingPathExtension("backup") }
@@ -35,6 +37,9 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
   init() {
     run = Campaign()
     #if DEBUG
+      for face in ["CinzelRoman-Bold", "AlegreyaSans-Medium", "AlegreyaSans-Bold", "AlegreyaSans-Black"] {
+        assert(UIFont(name: face, size: 16) != nil, "Unregistered font: " + face)
+      }
       if let token = ProcessInfo.processInfo.environment["WATCH_TEST_SAVE"] {
         file = URL.temporaryDirectory.appendingPathComponent("test-" + token)
       }
@@ -79,6 +84,9 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
           run.battle.units.append(Unit(id: run.battle.serial, kind: kind, maxHP: 650, hp: 650,
             lane: lane, distance: distance, shield: 650 * kind.shield, tick: 2))
         }
+        // A boss arrives shortly after, to review its telegraph and the hit stop when it falls.
+        run.battle.pending.insert(.boss, at: 0)
+        run.battle.spawnIn = 1.5
       }
       if ProcessInfo.processInfo.arguments.contains("-haul") {
         // A disposable save that has just won Thornvale's Night watch for the first time.
@@ -183,15 +191,54 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
     if run.profile.sound { Task { await audio.play(key) } }
     if haptic && run.profile.haptics { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
   }
-  func tell(_ message: String, for seconds: Double = 2.6) {
+  // A real-time limit keeps the same headroom at 1× and 2× and coalesces multi-target crits.
+  func critical(at now: TimeInterval) {
+    guard run.profile.sound, now - lastCrit >= 0.34 else { return }
+    lastCrit = now
+    Task { await audio.play("crit") }
+  }
+
+  /// A boss arrives: a horn and a warning tap.
+  func alarm() {
+    if run.profile.sound { Task { await audio.play("horn") } }
+    if run.profile.haptics { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
+  }
+  /// A boss falls: a heavy thud under the hit stop.
+  func impact() {
+    if run.profile.sound { Task { await audio.play("slam") } }
+    if run.profile.haptics { UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: 1) }
+  }
+  /// Discoveries wait their turn, so several at once each get read.
+  private var announcements = [(String, Double)]()
+  func announce(_ message: String, for seconds: Double) {
+    if note.isEmpty {
+      tell(message, for: seconds, discovery: true)
+    } else {
+      announcements.append((message, seconds))
+    }
+  }
+  func tell(_ message: String, for seconds: Double = 2.6, discovery: Bool = false) {
+    isAnnouncement = discovery
     notice?.cancel()
     note = message
     refresh()
     notice = Task { [weak self] in
-      try? await Task.sleep(for: .seconds(seconds))
-      guard !Task.isCancelled else { return }
-      self?.note = ""
-      self?.refresh()
+      // Discoveries wait while a menu, tower selection or placement hint covers the ticker.
+      var remaining = seconds
+      while remaining > 0 && !Task.isCancelled {
+        let slice = discovery ? min(remaining, 0.25) : remaining
+        try? await Task.sleep(for: .seconds(slice))
+        guard let self else { return }
+        if !discovery || (self.active && self.selected == nil && self.pick == nil) { remaining -= slice }
+      }
+      guard !Task.isCancelled, let self else { return }
+      if !self.announcements.isEmpty {
+        let (next, time) = self.announcements.removeFirst()
+        self.tell(next, for: time, discovery: true)
+        return
+      }
+      self.note = ""
+      self.refresh()
     }
   }
   func changed() {
@@ -220,6 +267,8 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
     page = nil
     speed = 1
     note = ""
+    notice?.cancel()
+    announcements.removeAll()
     field.loadMap()
     field.resetClock()
     changed()
@@ -292,7 +341,7 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
       return
     }
     pick = nil
-    note = ""
+    if !isAnnouncement { note = "" }
     feedback("confirmation_001", haptic: true)
     changed()
   }
@@ -330,7 +379,7 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
     selected = nil
     armed = nil
     pick = nil
-    note = ""
+    if !isAnnouncement { note = "" }
     feedback("glass_001", haptic: true)
     changed()
   }
@@ -367,6 +416,8 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
     if before != run.battle.phase {
       if run.battle.finished {
         run.settle(roll: .random(in: 0..<100), chance: .random(in: 0..<100), pick: .random(in: 0..<60))
+        notice?.cancel()
+        announcements.removeAll()
         page = .report
         feedback(run.battle.phase == .won ? "reward" : "error_002", haptic: true)
       } else if run.battle.phase == .ready {
@@ -389,10 +440,11 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
 extension Game {
   /// First sightings of reactions and foes are announced and pay a little renown.
   fileprivate func discover(_ events: [Effect]) {
+    let previousLevel = run.profile.level
     for event in events {
       if case .arrival(let kind) = event, run.profile.discover("foe." + kind.rawValue) {
-        tell("New foe • " + kind.hint, for: 4.5)
-        feedback("rare")
+        announce("New foe • " + kind.hint, for: 3.5)
+        if kind != .boss { feedback("rare") }
       }
       guard case .reaction(let r, _) = event else { continue }
       if run.profile.sound, ticks - lastReact >= 10 {
@@ -400,9 +452,14 @@ extension Game {
         Task { await audio.play("react") }
       }
       if run.profile.discover("reaction." + r.rawValue) {
-        tell("Discovered • \(r.name) • +5 renown", for: 4)
+        announce("Discovered • \(r.name) • +5 renown", for: 3.5)
         feedback("epic", haptic: true)
       }
+    }
+    let level = run.profile.level
+    if level > previousLevel {
+      announce("Level \(level) • " + Level.unlocks(level).joined(separator: " • "), for: 4)
+      feedback("levelup", haptic: true)
     }
   }
 }

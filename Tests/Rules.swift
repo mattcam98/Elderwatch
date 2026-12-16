@@ -468,6 +468,7 @@ import Foundation
       distance: gate.layout.paths[0].length - 0.01, burn: 1, burnDPS: 60)]
     let lastStep = gate.advance(starter)
     precondition(gate.kills == 1 && gate.lives == 12)
+    precondition(lastStep.contains { if case .fall(1, _, .mender) = $0 { true } else { false } })
     precondition(!lastStep.contains { if case .heal = $0 { true } else { false } })
     gate.phase = .fighting
     gate.pending = [.golem]

@@ -3,6 +3,7 @@ import SwiftUI
 struct Panels: View {
   @ObservedObject var game: Game
   let page: Page
+  @State private var claimedLevel: Int?
   private var p: Profile { game.run.profile }
   private var b: Battle { game.run.battle }
   private var canChange: Bool { b.phase != .fighting }
@@ -22,24 +23,37 @@ struct Panels: View {
     }
   }
 
+  private var badge: String {
+    switch page {
+    case .guild: return "heroes"
+    case .journal, .help: return "quests"
+    case .atlas: return "atlas"
+    case .forge: return "forge"
+    case .runes: return "runes"
+    case .report: return b.phase == .won ? "victory" : "shield"
+    default: return "crest"
+    }
+  }
+
   var body: some View {
     ZStack {
       Color.black.opacity(0.65).ignoresSafeArea().onTapGesture { close() }.accessibilityHidden(true)
       VStack(spacing: 10) {
         HStack {
-          Text(title).font(.system(size: 25, weight: .bold, design: .serif)).foregroundStyle(
-            Color.gold)
+          Mark(badge, 36)
+          Text(title).inscription(.watchTitle).lineLimit(2).minimumScaleFactor(0.78)
           Spacer()
           if page != .report {
             Button {
               close()
             } label: {
-              Image(systemName: "xmark").frame(width: 44, height: 44).plaque()
+              Mark("close").frame(width: 44, height: 44).plaque()
             }
             .accessibilityLabel("Close")
           }
         }
-        Divider()
+        LinearGradient(colors: [.brass, .gold, .brass.opacity(0.12)], startPoint: .leading, endPoint: .trailing)
+          .frame(height: 1)
         ScrollView {
           VStack(alignment: .leading, spacing: 13) {
             switch page {
@@ -53,7 +67,7 @@ struct Panels: View {
             case .help: help
             case .camp:
               Art("loot").frame(height: 120).frame(maxWidth: .infinity)
-              Text(game.campText).font(.headline)
+              Text(game.campText).font(.action)
               detail(
                 "Your guild worked while you were away. The next watch starts when you’re ready.")
               main("Collect & return") { game.show(nil) }
@@ -72,7 +86,8 @@ struct Panels: View {
       }.padding(17).plaque(radius: 20).padding(.horizontal, 16).padding(.vertical, 24)
     }
     .foregroundStyle(Color.paper)
-    .font(.subheadline)
+    .font(.prose)
+    .buttonStyle(PanelButton())
     .dynamicTypeSize(...DynamicTypeSize.accessibility2)
   }
 
@@ -81,14 +96,13 @@ struct Panels: View {
     Button(action: action) { Text(text).primaryStyle() }
   }
   func secondary(_ text: String, _ action: @escaping () -> Void) -> some View {
-    Button(action: action) { Text(text).bold().frame(maxWidth: .infinity, minHeight: 45).plaque() }
+    Button(action: action) { Text(text).font(.action).frame(maxWidth: .infinity, minHeight: 45).plaque() }
   }
   func detail(_ text: String) -> some View {
-    Text(text).foregroundStyle(Color.mist).fixedSize(horizontal: false, vertical: true)
+    Text(text).font(.prose).lineSpacing(1).foregroundStyle(Color.mist).fixedSize(horizontal: false, vertical: true)
   }
   func section(_ text: String) -> some View {
-    Text(text).font(.system(.title3, design: .serif, weight: .bold)).foregroundStyle(Color.gold)
-      .accessibilityAddTraits(.isHeader)
+    Text(text).inscription()
   }
   func update() {
     game.feedback()
@@ -134,24 +148,24 @@ struct Panels: View {
               .colorMultiply(mission.delve ? Color(red: 0.42, green: 0.36, blue: 0.66) : .white)
               .clipShape(.rect(cornerRadius: 8))
             VStack(alignment: .leading, spacing: 3) {
-              Text(mission.place).font(.headline)
+              Text(mission.place).font(.watchName)
               detail(
                 "\(mission.waves) waves • \(mission == b.mission && !b.finished ? "Current" : mission.lord)"
               )
               if mission.delve {
-                Text(land.hazard).font(.caption).foregroundStyle(Color.epic)
+                Text(land.hazard).font(.detail).foregroundStyle(Color.epic)
               }
             }
             Spacer()
-            Image(
-              systemName: !open
-                ? "lock.fill"
+            Mark(
+              !open
+                ? "lock"
                 : p.perfect.contains(i)
-                  ? "star.fill" : p.clears.contains(i) ? "checkmark.seal.fill" : "chevron.right"
+                  ? "level" : p.clears.contains(i) ? "checked" : "right"
             )
             .foregroundStyle(Color.gold)
           }.padding(8).plaque(mission == b.mission)
-        }.allowsHitTesting(open).opacity(open ? 1 : 0.78)
+        }.disabled(!open).opacity(open ? 1 : 0.86)
         if mission == b.mission && !b.mission.hard { detail(mission.delve ? land.depths : land.story) }
         if i < 9 && p.clears.contains(i) {
           let hero = Mission(id: i, heroic: true)
@@ -161,17 +175,17 @@ struct Panels: View {
             if current { game.show(nil) } else { game.travel(i, heroic: true) }
           } label: {
             HStack(spacing: 8) {
-              Image(systemName: won ? "shield.lefthalf.filled" : "shield")
+              Mark(won ? "victory" : "shield", 26)
                 .foregroundStyle(Color.legend)
               VStack(alignment: .leading, spacing: 2) {
-                Text(current ? "Heroic • Current" : "Heroic " + mission.place).bold()
+                Text(current ? "Heroic • Current" : "Heroic " + mission.place).font(.watchName)
                   .foregroundStyle(p.heroic(i) ? Color.legend : Color.mist)
-                Text(p.heroic(i) ? land.heroic : "Opens at level 4").font(.caption)
+                Text(p.heroic(i) ? land.heroic : "Opens at level 4").font(.detail)
                   .foregroundStyle(Color.mist)
               }
               Spacer()
               if p.heroic(i) && !won {
-                Text("Epic rune").font(.caption.bold()).foregroundStyle(Color.epic)
+                Text("Epic rune").font(.hud).foregroundStyle(Color.epic)
               }
             }.padding(.horizontal, 10).padding(.vertical, 7).plaque(current)
           }.disabled(!p.heroic(i)).opacity(p.heroic(i) ? 1 : 0.7)
@@ -197,14 +211,14 @@ struct Panels: View {
           } label: {
             VStack {
               Art(hero.rawValue).frame(height: 78)
-              Text(p.has(hero) ? hero.name : "Locked").bold()
+              Text(p.has(hero) ? hero.name : "Locked").font(.watchName)
             }.frame(maxWidth: .infinity).padding(.vertical, 9).plaque(p.hero == hero)
-          }.allowsHitTesting(p.has(hero) && canChange).opacity(p.has(hero) ? 1 : 0.66)
+          }.disabled(!p.has(hero) || !canChange).opacity(p.has(hero) ? 1 : 0.66)
         }
       }
       if !p.has(.mage) { detail("Rescue Orrin in Thornvale and Nima at Cinder Abbey.") }
       section(p.hero.name + " • " + p.hero.spell)
-      Text(p.hero.role).bold()
+      Text(p.hero.role).font(.action)
       detail(p.hero.effect)
       section("I   •   Class talent")
       ForEach(0..<2, id: \.self) { i in
@@ -212,7 +226,7 @@ struct Panels: View {
           guard canChange else { return }
           game.run.profile.talents[p.hero] = i
           update()
-        }.allowsHitTesting(canChange)
+        }.disabled(!canChange)
       }
       section("II   •   Guild training")
       if p.rank < 2 { detail("Opens at level 2 • 25 renown") }
@@ -225,7 +239,7 @@ struct Panels: View {
           guard canChange, p.rank >= 2 else { return }
           game.run.profile.training = i
           update()
-        }.allowsHitTesting(p.rank >= 2 && canChange).opacity(p.rank >= 2 ? 1 : 0.78)
+        }.disabled(p.rank < 2 || !canChange).opacity(p.rank >= 2 ? 1 : 0.78)
       }
       ForEach(1..<3, id: \.self) { tier in
         let rank = tier == 1 ? 3 : 5
@@ -238,20 +252,20 @@ struct Panels: View {
             guard canChange, open else { return }
             game.run.profile.choose(tier, i)
             update()
-          }.allowsHitTesting(open && canChange).opacity(open ? 1 : 0.78)
+          }.disabled(!open || !canChange).opacity(open ? 1 : 0.78)
         }
       }
       section("The road ahead")
       ForEach(2...Level.cap, id: \.self) { level in
         HStack(alignment: .top) {
-          Text("\(level)").font(.system(size: 15, weight: .bold, design: .serif)).frame(width: 26)
+          Text("\(level)").font(.counter).frame(width: 26)
             .foregroundStyle(p.level >= level ? Color.gold : Color.mist)
           Text(Level.unlocks(level).joined(separator: " • "))
             .foregroundStyle(p.level >= level ? Color.paper : Color.mist)
           Spacer()
-          Image(systemName: p.level >= level ? "checkmark.seal.fill" : "lock")
+          Mark(p.level >= level ? "checked" : "lock", 19)
             .foregroundStyle(p.level >= level ? Color.gold : Color.mist)
-        }.font(.footnote)
+        }.font(.detail)
           .accessibilityElement(children: .ignore)
           .accessibilityLabel("Level \(level), \(Level.thresholds[level - 1]) renown. " + Level.unlocks(level).joined(separator: ", ") + (p.level >= level ? ". Unlocked" : ". Locked"))
       }
@@ -262,14 +276,14 @@ struct Panels: View {
   {
     Button(action: action) {
       HStack {
-        Image(systemName: chosen ? "checkmark.circle.fill" : "circle").foregroundStyle(Color.gold)
+        Mark(chosen ? "checked" : "socket").foregroundStyle(Color.gold)
         VStack(alignment: .leading, spacing: 4) {
-          Text(name).bold()
+          Text(name).font(.watchName)
           detail(subtitle)
         }
         Spacer()
       }.padding(11).plaque(chosen)
-    }
+    }.accessibilityAddTraits(chosen ? .isSelected : [])
   }
 
   var forge: some View {
@@ -302,10 +316,9 @@ struct Panels: View {
           game.changed()
         } label: {
           HStack(spacing: 10) {
-            Image(systemName: r.symbol).font(.title2).frame(width: 29)
-              .foregroundStyle(r.epic ? Color.epic : Color.gold)
+            Mark("relic-" + r.rawValue, 34)
             VStack(alignment: .leading, spacing: 4) {
-              Text(r.name).bold().foregroundStyle(r.epic ? Color.epic : Color.paper)
+              Text(r.name).font(.watchName).foregroundStyle(r.epic ? Color.epic : Color.paper)
               detail(r.perk)
             }
             Spacer()
@@ -313,10 +326,10 @@ struct Panels: View {
               worn
                 ? (p.item == r ? "Worn" : "Worn II")
                 : owned ? "Equip" : r.epic ? "Delve" : "\(r.cost) ore"
-            ).font(.caption.bold())
+            ).font(.hud)
               .foregroundStyle(ready ? Color.gold : Color.mist)
           }.padding(10).plaque(worn)
-        }.allowsHitTesting(ready)
+        }.disabled(!ready)
       }
     }
   }
@@ -325,20 +338,37 @@ struct Panels: View {
     Group {
       section("Contracts • \(p.claimed.count) / \(Quest.allCases.count)")
       detail("\(p.kills) enemies defeated on completed runs. Each contract pays 10 ore and 10 renown.")
+      if let level = claimedLevel, level == p.level {
+        HStack {
+          Mark("level", 29)
+          VStack(alignment: .leading) {
+            Text("Level \(level)!").font(.watchName).foregroundStyle(Color.gold)
+            Text(Level.unlocks(level).joined(separator: " • ")).font(.hud)
+          }
+        }.accessibilityElement(children: .combine)
+      }
       ForEach(Quest.allCases, id: \.self) { q in
         let done = p.claimed.contains(q)
         Button {
+          let before = p.level
           game.run.profile.claim(q)
-          game.feedback("confirmation_001")
+          if p.level > before {
+            claimedLevel = p.level
+            game.feedback("levelup", haptic: true)
+          } else {
+            game.feedback("confirmation_001")
+          }
           game.changed()
         } label: {
           HStack {
             VStack(alignment: .leading, spacing: 3) {
-              Text(q.rawValue).bold()
+              Text(q.rawValue).font(.watchName)
               detail(q.goal)
             }
             Spacer()
-            Text(done ? "Claimed" : q.met(p) ? "Claim" : "Open").foregroundStyle(Color.gold)
+            Text(done ? "Claimed" : q.met(p) ? "Claim" : "Open")
+              .font(.hud).foregroundStyle(done ? Color.seaGlass : q.met(p) ? Color.gold : Color.mist)
+              .layoutPriority(1)
           }.padding(12).plaque(!done && q.met(p))
         }.disabled(done || !q.met(p))
       }
@@ -347,10 +377,10 @@ struct Panels: View {
       ForEach(Reaction.allCases, id: \.self) { r in
         let found = p.book.seen.contains("reaction." + r.rawValue)
         HStack(alignment: .top) {
-          Image(systemName: found ? "sparkles" : "questionmark.circle")
+          Mark(found ? "crit" : "unknown")
             .foregroundStyle(found ? Color.gold : Color.mist).frame(width: 24)
           VStack(alignment: .leading, spacing: 2) {
-            Text(found ? r.name : "Unknown reaction").bold()
+            Text(found ? r.name : "Unknown reaction").font(.watchName)
             detail(found ? r.recipe : "Two elements have yet to meet on the same foe.")
           }
         }.accessibilityElement(children: .combine)
@@ -361,11 +391,11 @@ struct Panels: View {
       section("The bell roads")
       ForEach(Land.allCases, id: \.self) { land in
         if p.open(land.index) {
-          Text(land.name).bold()
+          Text(land.name).font(.watchName)
           detail(land.story)
           if p.clears.contains(land.index) { detail(Mission(id: land.index).ending) }
           if p.clears.contains(land.index + 9) {
-            Text(land.delve).bold().foregroundStyle(Color.epic)
+            Text(land.delve).font(.watchName).foregroundStyle(Color.epic)
             detail(land.depths + " " + Mission(id: land.index + 9).ending)
           }
         }
@@ -376,18 +406,22 @@ struct Panels: View {
   var report: some View {
     let won = b.phase == .won
     return Group {
-      Art(won ? "loot" : "boss").frame(height: 112).frame(maxWidth: .infinity)
-      section(b.mission.place + (b.mission.hard ? " • Heroic" : "") + (won && b.lives == 12 ? " • Flawless" : ""))
+      HStack(spacing: 10) {
+        Art(won ? "loot" : "boss").frame(width: 68, height: 70)
+        VStack(alignment: .leading, spacing: 4) {
+          section(b.mission.place + (b.mission.hard ? " • Heroic" : "") + (won && b.lives == 12 ? " • Flawless" : ""))
+          Text("\(b.kills) defeated  •  \(b.lives) gate health").font(.hud)
+        }
+      }
       detail(
         won
           ? b.mission.ending
           : "Build where lanes meet or cross, so one tower covers both. Pair elements for reactions, and bring sight for veiled shades. Save a skill for the boss."
       )
-      Text("\(b.kills) defeated  •  \(b.lives) gate health").bold()
       if let haul = game.run.haul {
         HaulView(game: game, haul: haul).id(game.run.reward)
       } else {
-        Text(game.run.reward).font(.headline).foregroundStyle(Color.gold)
+        Text(game.run.reward).font(.action).foregroundStyle(Color.gold)
       }
       if won && b.mission.id < 8 && !b.mission.hard {
         let next = Mission(id: b.mission.id + 1)
@@ -408,8 +442,8 @@ struct Panels: View {
 
   var runes: some View {
     Group {
-      Label(p.book.nextFind, systemImage: "sparkles")
-        .font(.footnote.bold()).foregroundStyle(Color.gold)
+      Label { Text(p.book.nextFind) } icon: { Mark("crit", 20) }
+        .font(.hud).foregroundStyle(Color.gold)
         .padding(10).frame(maxWidth: .infinity, alignment: .leading).plaque()
       section("Sockets • \(p.book.sockets.count) of \(p.sockets)")
       detail(
@@ -421,15 +455,15 @@ struct Panels: View {
         HStack(spacing: 10) {
           Art(t.rawValue).frame(width: 40, height: 46)
           VStack(alignment: .leading, spacing: 2) {
-            Text(t.name).bold()
+            Text(t.name).font(.watchName)
             if let r = p.rune(t) {
-              Text(r.name).font(.footnote.bold()).foregroundStyle(r.rarity.colour)
+              Text(r.name).font(.hud).foregroundStyle(r.rarity.colour)
             } else {
-              Text(p.has(t) ? "Empty" : "Locked tower").font(.footnote).foregroundStyle(Color.mist)
+              Text(p.has(t) ? "Empty" : "Locked tower").font(.detail).foregroundStyle(Color.mist)
             }
           }
           Spacer()
-          if let r = p.rune(t) { Image(systemName: r.symbol).foregroundStyle(r.rarity.colour) }
+          if let r = p.rune(t) { Mark("rune-" + r.rawValue, 33) }
         }.padding(8).plaque(p.rune(t) != nil)
           .accessibilityElement(children: .combine)
       }
@@ -452,18 +486,19 @@ struct Panels: View {
           game.changed()
         } label: {
           HStack(spacing: 10) {
-            Image(systemName: owned ? r.symbol : "questionmark")
-              .font(.title3).frame(width: 30)
-              .foregroundStyle(owned ? r.rarity.colour : Color.mist.opacity(0.6))
+            Mark(owned ? "rune-" + r.rawValue : "unknown", 35)
             VStack(alignment: .leading, spacing: 3) {
-              Text(owned ? r.name : "Undiscovered \(r.rarity.name.lowercased()) • \(r.tower.name)").bold()
+              Text(owned ? r.name : "Undiscovered \(r.rarity.name.lowercased()) • \(r.tower.name)").font(owned ? .watchName : .hud)
                 .foregroundStyle(owned ? r.rarity.colour : Color.mist)
               if owned { detail(r.perk) }
             }
             Spacer()
             if owned {
-              Text(action).font(.caption.bold())
-                .foregroundStyle(set ? Color.gold : Color.mist)
+              // Size for the longest state, so socketing never reflows the description.
+              Text("Socketed").hidden()
+                .overlay(alignment: .trailing) { Text(action) }
+                .font(.hud).foregroundStyle(set ? Color.gold : Color.mist)
+                .layoutPriority(1)
             }
           }.padding(10).plaque(set)
             .overlay(
@@ -497,9 +532,12 @@ struct Panels: View {
       detail(
         "Elderwatch stores progress and settings locally. The game sends no data to the developer or third parties. Deleting the app removes its local save. Device backups are controlled by your iOS settings."
       )
-      section("Elderwatch")
+      HStack(spacing: 10) {
+        Mark("crest", 50)
+        Text("Elderwatch").inscription(.watchTitle)
+      }
       detail(
-        "Interface Sounds by Kenney • CC0\nOriginal fantasy illustrations created with AI assistance. No ads or purchases."
+        "Cinzel and Alegreya Sans • SIL Open Font License\nInterface Sounds by Kenney • CC0\nOriginal fantasy illustrations created with AI assistance. No ads or purchases."
       )
     }
   }
@@ -532,9 +570,12 @@ struct Panels: View {
       ForEach(Tower.allCases, id: \.self) { t in
         HStack {
           Art(t.rawValue).frame(width: 46, height: 54)
-          detail(
-            "\(t.name) • \(t.hitChance)% hit • \(t.critChance)% crit\n" + t.hint + "\n" + t.pathNames[0] + " → " + t.upgrades[0][2].name + "  •  "
+          VStack(alignment: .leading, spacing: 3) {
+            Text(t.name).font(.watchName)
+            Text("\(t.hitChance)% hit • \(t.critChance)% crit").font(.hud).foregroundStyle(Color.gold)
+            detail(t.hint + "\n" + t.pathNames[0] + " → " + t.upgrades[0][2].name + "  •  "
               + t.pathNames[1] + " → " + t.upgrades[1][2].name)
+          }
         }
       }
       section("Hits and critical strikes")

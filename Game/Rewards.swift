@@ -1,9 +1,5 @@
 import SwiftUI
 
-extension Color {
-  static let rare = Color(red: 0.38, green: 0.66, blue: 1)
-  static let legend = Color(red: 1, green: 0.58, blue: 0.18)
-}
 extension Rarity {
   var colour: Color { [Color.rare, Color.epic, Color.legend][rawValue] }
   var cue: String { ["rare", "epic", "legendary"][rawValue] }
@@ -19,17 +15,17 @@ struct LevelTrack: View {
     let share = level < Level.cap ? Double(profile.renown - floor) / Double(ceiling - floor) : 1
     return VStack(alignment: .leading, spacing: 6) {
       HStack {
-        Text("Level \(level)").font(.system(size: 22, weight: .bold, design: .serif))
+        Text("Level \(level)").font(.watchHeading)
           .foregroundStyle(Color.gold)
-        if level == Level.cap { Text("Elder of the Watch").font(.caption.bold()).foregroundStyle(Color.legend) }
+        if level == Level.cap { Text("Elder of the Watch").font(.towerName).foregroundStyle(Color.legend) }
         Spacer()
         Text(level < Level.cap ? "\(profile.renown) / \(ceiling) renown" : "\(profile.renown) renown")
-          .font(.caption.monospacedDigit()).foregroundStyle(Color.mist)
+          .font(.hud.monospacedDigit()).foregroundStyle(Color.mist)
       }
       Bar(share: share)
       if level < Level.cap {
         Text("Next • " + Level.unlocks(level + 1).joined(separator: " • "))
-          .font(.footnote).foregroundStyle(Color.paper)
+          .font(.detail).foregroundStyle(Color.paper)
       }
     }
     .accessibilityElement(children: .combine)
@@ -73,24 +69,27 @@ struct HaulView: View {
       HStack {
         Text("+\(haul.ore) ore  •  +\(haul.after - haul.before) renown").foregroundStyle(Color.gold)
         Spacer()
-        Text("Level \(level)").font(.system(size: 17, weight: .bold, design: .serif))
+        Text("Level \(level)").font(.watchName)
           .foregroundStyle(levelled ? Color.legend : Color.gold)
           .scaleEffect(levelled && !reduce ? 1.15 : 1)
-      }.font(.headline)
+      }.font(.action)
       Bar(share: level == Level.cap || (filling && !filled && before < after)
         ? 1 : Double(renown - floor) / Double(ceiling - floor))
         .animation(reduce ? nil : .easeOut(duration: 1.1), value: filling)
       if filled && after < Level.cap {
         Text("\(Level.thresholds[after] - haul.after) renown to level \(after + 1) • " + Level.unlocks(after + 1).joined(separator: " • "))
-          .font(.footnote).foregroundStyle(Color.mist)
+          .font(.detail).foregroundStyle(Color.mist)
       }
       if levelled {
         VStack(alignment: .leading, spacing: 4) {
-          Text(after - before > 1 ? "Levels \(before + 1)–\(after)!" : "Level \(after)!")
-            .font(.system(size: 20, weight: .heavy, design: .serif)).foregroundStyle(Color.legend)
+          HStack {
+            Mark("level", 27)
+            Text(after - before > 1 ? "Levels \(before + 1)–\(after)!" : "Level \(after)!")
+              .font(.watchHeading).foregroundStyle(Color.legend)
+          }
           ForEach(haul.notes.filter { $0.hasPrefix("Level") }, id: \.self) { note in
             Text(note.components(separatedBy: " • ").dropFirst().joined(separator: " • "))
-              .font(.footnote).foregroundStyle(Color.paper)
+              .font(.detail).foregroundStyle(Color.paper)
           }
         }
         .padding(10).frame(maxWidth: .infinity, alignment: .leading)
@@ -102,7 +101,7 @@ struct HaulView: View {
         .transition(reduce ? .identity : .scale(scale: 0.8).combined(with: .opacity))
       }
       ForEach(haul.notes.filter { !$0.hasPrefix("Level") }, id: \.self) { note in
-        Label(note, systemImage: "lock.open.fill").font(.footnote.bold()).foregroundStyle(Color.gold)
+        Label { Text(note) } icon: { Mark("unlock", 19) }.font(.hud).foregroundStyle(Color.gold)
       }
       ForEach(Array(haul.drops.enumerated()), id: \.offset) { k, drop in
         if k < shown { LootCard(drop: drop, reduce: reduce).transition(reduce ? .identity : .scale(scale: 0.6).combined(with: .opacity)) }
@@ -151,14 +150,14 @@ struct LootCard: View {
         }
         Circle().fill(RadialGradient(colors: [colour.opacity(0.65), .clear], center: .center, startRadius: 2, endRadius: 30))
           .frame(width: 58, height: 58).scaleEffect(glow ? 1.12 : 0.92)
-        Image(systemName: drop.symbol).font(.system(size: 24, weight: .bold)).foregroundStyle(.white)
+        Mark(drop.mark, 44)
           .shadow(color: colour, radius: 6)
       }.frame(width: 58, height: 58)
       VStack(alignment: .leading, spacing: 3) {
-        Text(drop.rarity.name.uppercased()).font(.caption2.weight(.heavy)).tracking(1.5)
+        Text(drop.rarity.name.uppercased()).font(.tag).tracking(1.5)
           .foregroundStyle(colour)
-        Text(drop.name).font(.system(.headline, design: .serif, weight: .bold)).foregroundStyle(colour)
-        Text(drop.detail).font(.footnote).foregroundStyle(Color.mist).fixedSize(horizontal: false, vertical: true)
+        Text(drop.name).font(.watchName).foregroundStyle(colour)
+        Text(drop.detail).font(.detail).foregroundStyle(Color.mist).fixedSize(horizontal: false, vertical: true)
       }
       Spacer(minLength: 0)
     }
