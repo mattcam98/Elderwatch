@@ -8,7 +8,9 @@ Open [Elderwatch.xcodeproj](Elderwatch.xcodeproj) in Xcode. Select the Elderwatc
 
 ## First watch
 
-Tap a stone **+** and choose a tower, or choose the tower first. Start with an Archer near the long upper bend and Ember in the middle. Start wave 1. Tap Bellstrike while enemies are clustered. Tap an existing tower to see its radius, change its target priority, specialise for fire rate or reach, or sell. A specialised tower can learn its signature for 80 gold: Pierce, Wildfire, Shatter, Arc or Radiance. Selling is free before wave one. Each watch has its own gold balance.
+Choose a tower in the shop, then tap open ground, or drag to aim the ghost and its reach circle. Ground you can't build on is shaded while placing: roads, obstacles, the gate approach and, except for Frost, water. High ground adds 15% reach. Try an Archer where Thornvale's two lanes merge and Ember beside the bridge. Start wave 1. Tap Bellstrike while enemies are clustered.
+
+Tap a tower to see its reach, cycle its aim (First, Last, Strong, Close), upgrade it or sell it. Each tower has two paths of three ranks, and only one path can go past rank 1. Tap an upgrade once to read it and again to buy it. Rank 3 adds an ability, such as Arrowstorm, Meteor, Hoarfrost, Solar Flare or Stormcaller. Selling is free before wave one. Each watch has its own gold balance.
 
 Auto starts subsequent waves after four seconds. Use 2× to speed up combat. Opening a menu pauses the field. The pause menu contains the field guide and settings. A boss reaching the gate ends the run.
 
@@ -20,21 +22,24 @@ Auto starts subsequent waves after four seconds. Use 2× to speed up combat. Ope
 
 ## Build and verification
 
-Run **⌘U** on the Elderwatch scheme with an iPhone simulator. [UITests](UITests/WatchTests.swift) covers tower placement in both orders, casting, pause, panels, termination and relaunch, a four-wave victory, travel, Storm unlocking and the late-game talent, relic, signature and delve screens. Tests use disposable saves. Debug builds also accept the launch arguments `-demo` for a disposable Deep Choir encounter and `-delve` for a disposable rank 5 save inside the Ashen Reliquary.
+Run **⌘U** on the Elderwatch scheme with an iPhone simulator. [UITests](UITests/WatchTests.swift) covers placement by map coordinates, a refused placement, upgrades and aim, casting, pause, panels, termination and relaunch, a four-wave victory, travel, Storm unlocking and the late-game talent, relic and delve screens. Tests use disposable saves. Debug builds also accept the launch arguments `-demo` for a disposable Deep Choir encounter and `-delve` for a disposable rank 5 save inside the Ashen Reliquary.
 
-Run `Tools/check.sh` from Terminal for the model tests and 60 full balance simulations across nine missions and three delves. The table shows remaining health after each wave. Columns are Archers, Ember, an unassisted mixed build and two mixed builds with skills. Every row must have a verified winning build. Values are scripted outcomes, not human win rates.
+Run `Tools/check.sh` from Terminal for the model tests and 84 full balance simulations: seven builds across nine missions and three delves. A greedy search places each tower where it covers the most lane. The table shows remaining hearts, or the wave lost. Every mission must have at least two winning builds, and no build may be flawless everywhere. Values are scripted outcomes, not human win rates. Run `Tools/maps.sh <folder> --grid` to render the maps with their buildable ground.
 
 | Area | Responsibility |
 |---|---|
-| [Core/World.swift](Core/World.swift) | Hand-traced roads, lore, encounters and catalogues |
-| [Core/Battle.swift](Core/Battle.swift) | Fixed 30 Hz combat, targeting, collision distances, casting, boss modifiers and rewards within a wave |
+| [Core/Map.swift](Core/Map.swift) | Lanes, water, chasms, high ground, obstacles and placement rules for each map |
+| [Core/Arsenal.swift](Core/Arsenal.swift) | Towers, upgrade paths, aims and placed towers |
+| [Core/World.swift](Core/World.swift) | Foes, lore, encounters and catalogues |
+| [Core/Battle.swift](Core/Battle.swift) | Fixed 30 Hz combat, statuses, abilities, targeting, casting, boss modifiers and rewards within a wave |
 | [Core/Profile.swift](Core/Profile.swift) | Unlocks, equipment, trades, ranks, quests, records and settlement |
 | [Game/Game.swift](Game/Game.swift) | Session lifecycle, local JSON and backup, input, menus and feedback |
-| [Game/Field.swift](Game/Field.swift) | SpriteKit terrain, actors, interpolated movement and attack effects |
+| [Game/Painter.swift](Game/Painter.swift) | Procedural low-poly map painting with CoreGraphics |
+| [Game/Field.swift](Game/Field.swift) | SpriteKit terrain, towers, placement ghost, actors, interpolated movement and attack effects |
 | [Game/WatchView.swift](Game/WatchView.swift) and [Panels](Game/Panels.swift) | SwiftUI controls and overlays |
 | [Game/Soundscape.swift](Game/Soundscape.swift) | Audio session and playback on an isolated actor |
 
-The scene requests 60 fps in combat, 30 fps in battery saver or Low Power Mode and 20 fps in preparation. Shots, bursts and motes are sprites with pre-rendered glow textures, not glowing shape nodes, and the view ignores sibling order so draws can be batched. Menus and backgrounding pause rendering. The simulator cannot establish device frame rate or battery life. The local save in Application Support is versioned. Preserve a matching decoder and add migrations before changing the release schema. The offline clock trusts the device. There is no competitive economy.
+The scene requests 60 fps in combat, 30 fps in battery saver or Low Power Mode and 20 fps in preparation. Shots, bursts and motes are sprites with pre-rendered glow textures, not glowing shape nodes, and the view ignores sibling order so draws can be batched. Menus and backgrounding pause rendering. The simulator cannot establish device frame rate or battery life. The local save in Application Support is versioned. Version 1 saves keep their profile and restart the current battle on the new maps. Preserve a matching decoder and add migrations before changing the release schema. The offline clock trusts the device. There is no competitive economy.
 
 ## Production notes
 

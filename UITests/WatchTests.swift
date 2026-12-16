@@ -1,6 +1,14 @@
 import XCTest
 
 final class WatchTests: XCTestCase {
+  /// Taps a map point, given in the 1086 × 1448 battlefield space.
+  @MainActor
+  func place(_ app: XCUIApplication, _ x: Double, _ y: Double) {
+    let field = app.descendants(matching: .any).matching(identifier: "field").firstMatch
+    XCTAssertTrue(field.waitForExistence(timeout: 4))
+    field.coordinate(withNormalizedOffset: CGVector(dx: x / 1086, dy: y / 1448)).tap()
+  }
+
   @MainActor
   func testDefense() {
     continueAfterFailure = false
@@ -14,12 +22,21 @@ final class WatchTests: XCTestCase {
       add(item)
     }
     let buttons = app.buttons
-    XCTAssertTrue(buttons["site-1"].waitForExistence(timeout: 10))
+    XCTAssertTrue(buttons["archer"].waitForExistence(timeout: 10))
     shot("Ready")
-    buttons["site-1"].tap()
     buttons["archer"].tap()
+    shot("Placing")
+    place(app, 376, 544)
+    // Roads refuse towers, and the tower stays picked for another try.
     buttons["kiln"].tap()
-    buttons["site-3"].tap()
+    place(app, 543, 1300)
+    XCTAssertFalse(buttons["tower-1"].exists)
+    place(app, 520, 1000)
+    XCTAssertTrue(buttons["tower-1"].waitForExistence(timeout: 4))
+    buttons["tower-0"].tap()
+    XCTAssertTrue(buttons["path-0"].waitForExistence(timeout: 4))
+    shot("Upgrades")
+    buttons["Close tower"].tap()
     buttons["Start wave 1"].tap()
     sleep(3)
     shot("Battle")
@@ -39,9 +56,9 @@ final class WatchTests: XCTestCase {
     buttons["Close"].tap()
     app.terminate()
     app.launch()
-    XCTAssertTrue(buttons["site-1"].waitForExistence(timeout: 10))
-    XCTAssertTrue(buttons["site-1"].label.contains("Archer"))
-    XCTAssertTrue(buttons["site-3"].label.contains("Ember"))
+    XCTAssertTrue(buttons["tower-0"].waitForExistence(timeout: 10))
+    XCTAssertTrue(buttons["tower-0"].label.contains("Archer"))
+    XCTAssertTrue(buttons["tower-1"].label.contains("Ember"))
   }
 
   @MainActor
@@ -51,19 +68,22 @@ final class WatchTests: XCTestCase {
     app.launchEnvironment["WATCH_TEST_SAVE"] = UUID().uuidString
     app.launch()
     let buttons = app.buttons
-    XCTAssertTrue(buttons["site-1"].waitForExistence(timeout: 10))
+    XCTAssertTrue(buttons["archer"].waitForExistence(timeout: 10))
     buttons["Speed 1 times"].tap()
-    for (i, site) in [1, 3, 6, 0, 4, 5, 2, 7].enumerated() {
+    let spots: [(Double, Double)] = [
+      (520, 1000), (376, 544), (616, 1000), (304, 592), (496, 904), (616, 904), (448, 592), (448, 1048),
+    ]
+    for (i, spot) in spots.enumerated() {
       if i % 2 == 0 {
         let start = buttons["Start wave " + String(i / 2 + 1)]
-        XCTAssertTrue(start.waitForExistence(timeout: 48))
+        XCTAssertTrue(start.waitForExistence(timeout: 90))
       }
-      buttons["site-" + String(site)].tap()
       buttons["archer"].tap()
+      place(app, spot.0, spot.1)
       if i % 2 == 1 { buttons["Start wave " + String(i / 2 + 1)].tap() }
     }
     let win = app.staticTexts["Road secured"]
-    XCTAssertTrue(win.waitForExistence(timeout: 60))
+    XCTAssertTrue(win.waitForExistence(timeout: 120))
     let image = XCTAttachment(screenshot: app.screenshot())
     image.name = "Victory"
     image.lifetime = .keepAlways
@@ -82,12 +102,20 @@ final class WatchTests: XCTestCase {
     let buttons = app.buttons
     XCTAssertTrue(app.staticTexts["Ashen Reliquary"].waitForExistence(timeout: 10))
     XCTAssertTrue(app.staticTexts["WAVE  1 / 7"].exists)
-    buttons["site-1"].tap()
     buttons["archer"].tap()
-    buttons["site-1"].tap()
-    buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reach'")).firstMatch.tap()
-    let pierce = buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pierce'")).firstMatch
-    XCTAssertTrue(pierce.waitForExistence(timeout: 4))
+    place(app, 100, 700)
+    XCTAssertTrue(buttons["tower-0"].waitForExistence(timeout: 4))
+    buttons["tower-0"].tap()
+    let marksman = buttons["path-0"]
+    XCTAssertTrue(marksman.waitForExistence(timeout: 4))
+    XCTAssertTrue(marksman.label.hasPrefix("Marksman rank 1, Bodkin"))
+    // The first tap explains the upgrade, the second buys it.
+    marksman.tap()
+    XCTAssertTrue(marksman.label.hasPrefix("Marksman rank 1"))
+    marksman.tap()
+    XCTAssertTrue(marksman.label.hasPrefix("Marksman rank 2, Hawkeye"))
+    buttons["Aim First"].tap()
+    XCTAssertTrue(buttons["Aim Last"].waitForExistence(timeout: 4))
     buttons["Close tower"].tap()
     buttons["Heroes"].tap()
     app.swipeUp()

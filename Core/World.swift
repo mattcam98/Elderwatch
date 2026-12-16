@@ -1,42 +1,5 @@
 import Foundation
 
-struct Point: Codable, Equatable {
-  var x, y: Double
-  init(_ x: Double, _ y: Double) {
-    self.x = x
-    self.y = y
-  }
-  func distance(_ p: Point) -> Double { hypot(x - p.x, y - p.y) }
-}
-
-// Map coordinates are pixels measured from the top left of each painting.
-struct Road {
-  let points: [Point]
-  let sites: [Point]
-  let lengths: [Double]
-  var length: Double { lengths.last! }
-  init(_ path: [Double], _ sites: [Double]) {
-    func pairs(_ p: [Double]) -> [Point] {
-      stride(from: 0, to: p.count, by: 2).map { Point(p[$0], p[$0 + 1]) }
-    }
-    let p = pairs(path)
-    self.points = p
-    self.sites = pairs(sites)
-    var cumulative = [0.0]
-    for (a, b) in zip(p, p.dropFirst()) { cumulative.append(cumulative.last! + a.distance(b)) }
-    lengths = cumulative
-  }
-  func at(_ distance: Double) -> Point {
-    let d = min(length, max(0, distance))
-    let i = lengths.firstIndex { $0 >= d } ?? lengths.count - 1
-    if i == 0 { return points[0] }
-    let a = points[i - 1]
-    let b = points[i]
-    let t = (d - lengths[i - 1]) / (lengths[i] - lengths[i - 1])
-    return Point(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
-  }
-}
-
 enum Land: String, Codable, CaseIterable {
   case vale, abbey, vault
   var index: Int { Self.allCases.firstIndex(of: self)! }
@@ -68,35 +31,6 @@ enum Land: String, Codable, CaseIterable {
       "The riverborn hear their ancestors in the crystals. Carry the last living note through the Choir and silence the echo that wears their voices.",
     ][index]
   }
-  var road: Road { Self.roads[index] }
-  static let roads = [
-    Road(
-      [
-        126, 140, 147, 198, 200, 238, 285, 258, 380, 252, 557, 219, 721, 191, 819, 191, 893, 214,
-        940, 258, 960, 312, 948, 366, 911, 410, 850, 449, 759, 480, 665, 494, 530, 492, 392, 485,
-        292, 497, 211, 520, 148, 562, 110, 616, 104, 660, 130, 710, 182, 755, 249, 783, 355, 797,
-        485, 796, 672, 780, 773, 787, 845, 811, 909, 854, 940, 910, 940, 962, 910, 1004, 864, 1039,
-        782, 1062, 644, 1065, 558, 1091, 505, 1135, 493, 1181, 503, 1245,
-      ],
-      [372, 390, 592, 370, 797, 344, 268, 654, 494, 646, 454, 944, 717, 932, 318, 1096, 684, 1195]),
-    Road(
-      [
-        963, 122, 938, 211, 892, 242, 816, 266, 693, 272, 477, 278, 328, 295, 231, 324, 169, 375,
-        144, 431, 157, 470, 213, 518, 303, 546, 451, 555, 655, 548, 785, 564, 878, 596, 936, 640,
-        961, 691, 950, 740, 907, 783, 830, 815, 724, 831, 554, 830, 385, 830, 259, 850, 166, 889,
-        117, 936, 108, 990, 130, 1031, 189, 1066, 286, 1095, 425, 1111, 512, 1139, 563, 1186, 592,
-        1245, 593, 1351,
-      ],
-      [311, 454, 523, 422, 728, 396, 406, 706, 649, 705, 827, 722, 277, 995, 487, 987, 704, 1040]),
-    Road(
-      [
-        543, 99, 556, 188, 590, 225, 658, 249, 822, 269, 902, 300, 946, 344, 958, 393, 936, 435,
-        883, 475, 809, 499, 705, 514, 450, 506, 325, 517, 231, 542, 158, 580, 114, 630, 99, 687,
-        117, 751, 183, 801, 264, 828, 388, 842, 631, 845, 746, 858, 842, 895, 914, 940, 950, 997,
-        946, 1056, 901, 1108, 816, 1140, 716, 1157, 432, 1157, 318, 1174, 239, 1207, 163, 1264,
-      ],
-      [438, 369, 617, 396, 798, 410, 292, 715, 485, 670, 631, 731, 343, 1021, 553, 1010, 771, 1026]),
-  ]
 }
 
 struct Mission: Codable, Equatable {
@@ -129,9 +63,10 @@ struct Mission: Codable, Equatable {
   }
   func lineup(_ wave: Int) -> [Foe] {
     let count = min(24, 6 + wave * 2 + min(tier, 2))
+    // Shades arrive from the fifth wave, so the first road teaches armour before veils.
     let patterns: [[Foe]] = [
       [.goblin], [.wolf, .goblin, .wolf], [.golem, .goblin, .goblin],
-      [.shade, .wolf, .shade], [.golem, .wolf, .goblin, .shade], [.shade, .golem, .wolf],
+      [.golem, .wolf, .goblin, .wolf], [.shade, .wolf, .shade, .goblin], [.shade, .golem, .wolf],
     ]
     let p = patterns[vigil && wave > 5 ? (wave % 4) + 2 : min(wave - 1, patterns.count - 1)]
     var foes = (0..<count).map { p[$0 % p.count] }
@@ -155,45 +90,25 @@ struct Mission: Codable, Equatable {
 }
 
 enum Foe: String, Codable, CaseIterable {
-  case goblin, wolf, golem, shade, boss
+  case goblin, wolf, golem, shade, boss, golemling
   var index: Int { Self.allCases.firstIndex(of: self)! }
-  var hp: Double { [48, 42, 155, 72, 670][index] }
-  var speed: Double { [128, 206, 94, 152, 79][index] }
+  var hp: Double { [41, 36, 110, 61, 570, 34][index] }
+  /// Points per second. Lanes are shorter and split, so foes walk slower than on the old road.
+  var speed: Double { [77, 122, 54, 90, 47, 89][index] }
   var hint: String {
     [
-      "Goblins • travel in packs", "Wolves • fast runners", "Golems • resist arrows",
-      "Shades • resist magic", "Boss • breaks the gate",
+      "Goblins • travel in packs", "Wolves • fast runners",
+      "Golems • armoured, break into two golemlings", "Shades • veiled, resist magic and fire",
+      "Boss • breaks the gate", "Golemlings • lightly armoured",
     ][index]
   }
-  var leak: Int { [1, 1, 2, 2, 12][index] }
-}
-
-enum Tower: String, Codable, CaseIterable {
-  case archer, kiln, rime, storm, sun
-  var index: Int { Self.allCases.firstIndex(of: self)! }
-  var name: String { ["Archer", "Ember", "Frost", "Storm", "Dawn"][index] }
-  var cost: Int { [45, 65, 50, 75, 60][index] }
-  var range: Double { [310, 246, 250, 265, 330][index] }
-  var delay: Double { [0.52, 1.58, 1.08, 1.26, 1.75][index] }
-  var damage: Double { [12, 26, 10, 19, 32][index] }
-  /// Signature upgrade: one per tower, bought after its first specialisation.
-  var signature: (name: String, short: String, perk: String) {
-    [
-      ("Pierce", "+1 target", "Each arrow also strikes the next enemy in reach."),
-      ("Wildfire", "+8 per foe", "Blasts deal 8 more per extra enemy, up to 24."),
-      ("Shatter", "Execute", "Chilled non-bosses under 15% health shatter."),
-      ("Arc", "Wide chain", "Lightning jumps to 2 more foes near its target."),
-      ("Radiance", "Splash", "Hits deal half damage to enemies nearby."),
-    ][index]
-  }
-  static let signatureCost = 80
-  var hint: String {
-    [
-      "Rapid arrows pierce shades", "Blasts a cluster for fire damage",
-      "Chills enemies to half speed", "Lightning jumps to two more foes",
-      "Hunts the strongest. Ignores armour",
-    ][index]
-  }
+  var leak: Int { [1, 1, 2, 2, 12, 1][index] }
+  var art: String { self == .golemling ? "golem" : rawValue }
+  /// Veiled foes can only be targeted by towers that see them. Pulses and blasts still hit them.
+  var veiled: Bool { self == .shade }
+  /// Damage taken from arrows.
+  var armour: Double { [1, 1, 0.42, 1, 1, 0.7][index] }
+  var bounty: Int { self == .golemling ? 1 : 3 }
 }
 
 enum Hero: String, Codable, CaseIterable {
@@ -266,7 +181,7 @@ enum Relic: String, CaseIterable, Codable {
       "Arrows deal 60% more damage to chilled targets.", "Dawn deals double damage to bosses.",
       "Storm jumps to two extra enemies.", "Skills recharge 5s sooner.",
       "Ember blasts chill for 1.5s.", "Towers sell for their full price.",
-      "Storm lightning stuns for 0.4s.", "Arrows ignore golem armour.",
+      "Storm lightning stuns for 0.4s.", "Arrows ignore armour and burn for 2s.",
       "Dawn strikes a second enemy.", "Casting a skill grants 15 gold.",
     ][index]
   }

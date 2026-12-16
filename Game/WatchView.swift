@@ -61,6 +61,15 @@ struct Art: View {
     cache.setObject(art, forKey: name as NSString)
     return Image(uiImage: art)
   }
+  /// Small paintings of each map for the Atlas, rendered once.
+  static func map(_ land: Land) -> Image {
+    let key = "map-" + land.rawValue as NSString
+    if let found = cache.object(forKey: key) { return Image(uiImage: found) }
+    guard let cg = Painter.paint(land, scale: 0.14) else { return Image(systemName: "map") }
+    let image = UIImage(cgImage: cg)
+    cache.setObject(image, forKey: key)
+    return Image(uiImage: image)
+  }
   let name: String
   init(_ name: String) { self.name = name }
   var body: some View { Self.image(name).resizable().scaledToFit().accessibilityHidden(true) }
@@ -70,18 +79,22 @@ struct WatchView: View {
   @ObservedObject var game: Game
   private var b: Battle { game.run.battle }
   private var p: Profile { game.run.profile }
-  private var selected: Fort? { game.site.flatMap { b.forts[$0] } }
+  private var selected: Fort? {
+    game.selected.flatMap { b.forts.indices.contains($0) ? b.forts[$0] : nil }
+  }
   private var info: String {
     if !game.note.isEmpty { return game.note }
-    if let t = game.pick { return t.hint + "  •  Tap +" }
-    if let f = selected {
-      if f.branch != 0 && f.mastered != true { return f.kind.signature.perk }
-      return f.kind.name + "  •  " + f.kind.hint
+    if let t = game.pick { return t.hint + "  •  Tap or drag on open ground" }
+    if let (i, path) = game.armed, b.forts.indices.contains(i), let u = b.forts[i].next(path) {
+      return u.name + " • " + u.perk
     }
-    if game.site != nil { return "Choose a tower to build here" }
-    if b.forts.isEmpty { return "Tap a + site, then choose a tower" }
+    if let f = selected {
+      return f.kind.name + "  •  " + f.kind.pathNames[0] + " \(f.ranks[0])  •  "
+        + f.kind.pathNames[1] + " \(f.ranks[1])"
+    }
+    if b.forts.isEmpty { return "Choose a tower, then tap open ground" }
     if b.phase == .ready && b.wave == 0 && b.gold >= 45 {
-      return "Build another tower or start the wave"
+      return "Build, upgrade or start the wave"
     }
     return b.preview
   }
@@ -95,15 +108,15 @@ struct WatchView: View {
         field
         VStack(spacing: 6) {
           HStack(spacing: 6) {
-            if b.phase == .ready && !b.forts.isEmpty && game.site == nil && game.pick == nil {
-              Art(b.incoming.rawValue).frame(width: 22, height: 20)
+            if b.phase == .ready && !b.forts.isEmpty && game.selected == nil && game.pick == nil {
+              Art(b.incoming.art).frame(width: 22, height: 20)
             }
             Text(info).lineLimit(1).minimumScaleFactor(0.72)
               .font(.system(size: 14, weight: .semibold, design: .rounded))
               .foregroundStyle(Color.paper)
           }.frame(height: 20)
           Group {
-            if let i = game.site, let fort = selected { management(i, fort) } else { shop(compact) }
+            if let i = game.selected, let fort = selected { management(i, fort) } else { shop(compact) }
           }.frame(height: deck)
           actions
           nav
@@ -168,24 +181,40 @@ struct WatchView: View {
 
   var field: some View {
     GeometryReader { area in
+      let sx = area.size.width / Layout.width
+      let sy = area.size.height / Layout.height
+      let map = { (p: CGPoint) in Point(p.x / sx, p.y / sy) }
       Battlefield(field: game.field, paused: !game.active, fps: game.fps)
         .allowsHitTesting(false)
-      ForEach(b.road.sites.indices, id: \.self) { i in
-        let pos = b.road.sites[i]
-        let fort = b.forts[i]
+      Color.clear.contentShape(Rectangle())
+        .gesture(
+          DragGesture(minimumDistance: 0)
+            .onChanged { v in
+              game.touch(
+                map(v.location), dragging: hypot(v.translation.width, v.translation.height) > 12,
+                ended: false)
+            }
+            .onEnded { v in
+              game.touch(
+                map(v.location), dragging: hypot(v.translation.width, v.translation.height) > 12,
+                ended: true)
+            }
+        )
+        .accessibilityIdentifier("field")
+        .accessibilityLabel(game.pick.map { "Battlefield, tap to build \($0.name)" } ?? "Battlefield")
+      // Invisible handles let VoiceOver and tests select towers. While placing, touches reach the field.
+      ForEach(b.forts.indices, id: \.self) { i in
+        let f = b.forts[i]
         Button {
           game.select(i)
         } label: {
-          Color.clear.frame(
-            width: max(46, area.size.width * 0.15), height: max(46, area.size.height * 0.12)
-          )
-          .contentShape(Rectangle())
+          Color.clear.frame(width: max(40, 80 * sx), height: max(40, 100 * sy))
+            .contentShape(Rectangle())
         }
-        .accessibilityIdentifier("site-\(i)")
-        .accessibilityLabel("Site \(i+1), \(fort?.kind.name ?? "empty")")
-        .position(
-          x: pos.x / 1086 * area.size.width,
-          y: (pos.y - (fort == nil ? 8 : 38)) / 1448 * area.size.height)
+        .accessibilityIdentifier("tower-\(i)")
+        .accessibilityLabel("\(f.kind.name), ranks \(f.ranks[0]) and \(f.ranks[1])")
+        .position(x: f.at.x * sx, y: (f.at.y - 30) * sy)
+        .allowsHitTesting(game.pick == nil)
       }
     }
     .clipped()
@@ -221,86 +250,72 @@ struct WatchView: View {
 
   func management(_ i: Int, _ f: Fort) -> some View {
     HStack(spacing: 6) {
-      if f.branch == 0 {
-        forBranch("Reach", "↗ 38%", i, 1)
-        forBranch("Haste", "+47%", i, 2)
-      } else if f.mastered != true {
-        let sig = f.kind.signature
+      ForEach(0..<2, id: \.self) { path in pathButton(i, f, path) }
+      if f.kind.aims {
         Button {
-          if b.gold < Tower.signatureCost {
-            game.tell("Need \(Tower.signatureCost) gold for \(sig.name)")
-            return
-          }
-          game.run.battle.master(i)
-          game.feedback("confirmation_001", haptic: true)
+          let next = (f.aim.rawValue + 1) % Aim.allCases.count
+          game.run.battle.forts[i].aim = Aim(rawValue: next)!
+          game.feedback()
           game.changed()
         } label: {
           VStack(spacing: 2) {
-            Text(sig.name).foregroundStyle(Color.epic)
-            Text(sig.short).foregroundStyle(Color.mist)
-            HStack(spacing: 2) {
-              Art("coin").frame(width: 16)
-              Text("\(Tower.signatureCost)").foregroundStyle(Color.gold)
-            }.frame(height: 18)
-          }.frame(maxWidth: .infinity, maxHeight: .infinity).plaque()
-        }.accessibilityLabel(
-          "\(sig.name), \(Tower.signatureCost) gold. \(sig.perk)")
-      } else {
-        VStack {
-          Art(f.kind.rawValue).frame(height: 39)
-          Text((f.branch == 1 ? "Reach" : "Haste") + " • " + f.kind.signature.name)
-        }.frame(maxWidth: .infinity)
-      }
-      if f.kind != .sun {
-        Button {
-          game.run.battle.forts[i]?.strong.toggle()
-          game.changed()
-        } label: {
-          VStack {
             Text("Aim")
-            Text(f.strong ? "Strong" : "First").foregroundStyle(Color.gold)
+            Text(f.aim.name).foregroundStyle(Color.gold)
           }
-          .frame(maxWidth: .infinity, maxHeight: .infinity).plaque()
-        }
+          .frame(width: 58).frame(maxHeight: .infinity).plaque()
+        }.accessibilityLabel("Aim \(f.aim.name)")
       }
       Button {
-        game.run.battle.sell(i, p)
-        game.select(nil)
-        game.changed()
+        game.sell(i)
       } label: {
-        VStack {
+        VStack(spacing: 2) {
           Text("Sell")
           Text("+\(b.refund(f, p))").foregroundStyle(Color.gold)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity).plaque()
+        .frame(width: 58).frame(maxHeight: .infinity).plaque()
       }
       Button {
         game.select(nil)
       } label: {
-        Image(systemName: "xmark").frame(width: 44, height: 56).plaque()
+        Image(systemName: "xmark").frame(width: 40).frame(maxHeight: .infinity).plaque()
       }.accessibilityLabel("Close tower")
     }.font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
   }
-  func forBranch(_ title: String, _ perk: String, _ i: Int, _ branch: Int) -> some View {
-    Button {
-      if b.gold < 50 {
-        game.tell("Need 50 gold to specialise")
-        return
-      }
-      game.run.battle.specialize(i, branch)
-      game.feedback("confirmation_001")
-      game.changed()
+  func pathButton(_ i: Int, _ f: Fort, _ path: Int) -> some View {
+    let next = f.next(path)
+    let armed = game.armed?.0 == i && game.armed?.1 == path
+    let colour = path == 0 ? Color.gold : Color.teal
+    return Button {
+      game.upgrade(i, path)
     } label: {
-      VStack(spacing: 2) {
-        Text(title)
-        Text(perk).foregroundStyle(Color.mist)
-        HStack(spacing: 2) {
-          Art("coin").frame(width: 16)
-          Text("50").foregroundStyle(Color.gold)
+      VStack(spacing: 3) {
+        HStack(spacing: 3) {
+          ForEach(0..<3, id: \.self) { r in
+            Image(systemName: r < f.ranks[path] ? "diamond.fill" : "diamond")
+              .font(.system(size: 8)).foregroundStyle(colour)
+          }
         }
-        .frame(height: 18)
-      }.frame(maxWidth: .infinity, maxHeight: .infinity).plaque()
+        Text(next?.name ?? (f.ranks[path] == 3 ? f.kind.upgrades[path][2].name : "Locked"))
+          .foregroundStyle(next == nil ? Color.mist : Color.paper)
+        if let next {
+          HStack(spacing: 2) {
+            Art("coin").frame(width: 14)
+            Text(armed ? "Buy \(next.cost)" : "\(next.cost)")
+              .foregroundStyle(b.gold >= next.cost ? Color.gold : .red)
+          }.frame(height: 16)
+        } else {
+          Text(f.ranks[path] == 3 ? "Mastered" : f.kind.pathNames[path])
+            .foregroundStyle(Color.mist).frame(height: 16)
+        }
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity).plaque(armed)
     }
+    .accessibilityIdentifier("path-\(path)")
+    .accessibilityLabel(
+      next.map {
+        "\(f.kind.pathNames[path]) rank \(f.ranks[path] + 1), \($0.name), \($0.cost) gold. \($0.perk)"
+      } ?? "\(f.kind.pathNames[path]) complete")
+    .allowsHitTesting(next != nil)
   }
 
   var actions: some View {
@@ -320,7 +335,7 @@ struct WatchView: View {
           game.show(.options)
         } label: {
           HStack {
-            Art(b.incoming.rawValue).frame(width: 31, height: 32)
+            Art(b.incoming.art).frame(width: 31, height: 32)
             Text("\(b.pending.count+b.units.count) left").monospacedDigit().bold()
           }.frame(maxWidth: .infinity, minHeight: 46).plaque()
         }

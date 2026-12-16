@@ -20,7 +20,7 @@ Cross Thornvale, walk the ruins of Cinder Abbey and enter the Deep Choir. Earn f
 
 Your guild mines ore or studies inscriptions while you're away. Play offline, with no ads, energy timers or in-app purchases. Progress is stored on your device.
 
-**Reviewer notes**  No account or network is required. Tap a stone + and choose a tower. Tap Start wave. Tap the hero during combat to cast. Hold the gate through four waves to unlock the second road, Ranger and Storm. Delves open after each road's Night watch. The pause menu contains a field guide, sound, haptics, performance and privacy information. Heroes and equipment can be changed between waves. Victory or defeat opens the report. Choose the next road, replay or visit the Atlas. The third map unlocks endless play.
+**Reviewer notes**  No account or network is required. Choose a tower, then tap open ground beside the road. Tap Start wave. Tap a tower to upgrade it, change its aim or sell it. Tap the hero during combat to cast. Hold the gate through four waves to unlock the second road, Ranger and Storm. Delves open after each road's Night watch. The pause menu contains a field guide, sound, haptics, performance and privacy information. Heroes and equipment can be changed between waves. Victory or defeat opens the report. Choose the next road, replay or visit the Atlas. The third map unlocks endless play.
 
 ## Data handling copy for review
 

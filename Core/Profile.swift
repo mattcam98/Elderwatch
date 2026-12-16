@@ -102,7 +102,29 @@ struct Campaign: Codable {
   var lastSeen = Date()
   var carriedTime = 0.0
   var reward = ""
-  var version = 1
+  var version = 2
+
+  init() {}
+  // Version 1 battles used fixed pedestals. Keep the profile and restart that road on migration.
+  enum CodingKeys: String, CodingKey { case profile, battle, lastSeen, carriedTime, reward, version }
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    profile = try c.decode(Profile.self, forKey: .profile)
+    lastSeen = try c.decode(Date.self, forKey: .lastSeen)
+    carriedTime = try c.decode(Double.self, forKey: .carriedTime)
+    reward = try c.decode(String.self, forKey: .reward)
+    let stored = try c.decodeIfPresent(Int.self, forKey: .version) ?? 1
+    if stored >= 2, let b = try? c.decode(Battle.self, forKey: .battle) {
+      battle = b
+    } else {
+      struct Old: Decodable { var mission: Mission }
+      let mission = (try? c.decode(Old.self, forKey: .battle))?.mission ?? Mission()
+      battle = Battle(mission: mission)
+      battle.gold += max(0, profile.rank - 2) * 5
+      reward = ""
+    }
+    version = 2
+  }
 
   // Only settle a finished encounter once, including when restoring from disk.
   mutating func settle(roll: Int) {
@@ -130,7 +152,7 @@ struct Campaign: Codable {
     reward = "+\(amount) ore   •   +\(xp) renown"
     guard win else { return }
     if battle.lives == 12 { profile.perfect.insert(id) }
-    if Set(battle.forts.values.map(\.kind)).count >= 3 { profile.diverse = true }
+    if Set(battle.forts.map(\.kind)).count >= 3 { profile.diverse = true }
     if first && id < 2 { reward += id == 0 ? "\nOrrin & Storm unlocked" : "\nNima & Dawn unlocked" }
     profile.misses += 1
     let pool = Relic.allCases.filter { !$0.epic && !profile.owned.contains($0) }

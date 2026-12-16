@@ -6,8 +6,10 @@ enum Page { case atlas, guild, forge, journal, options, report, camp, help, aban
 @MainActor final class Game: ObservableObject {
   var run: Campaign
   let field = Field()
-  var site: Int?
+  var selected: Int?
   var pick: Tower?
+  var ghost: Point?
+  var armed: (Int, Int)?
   var page: Page?
   var destination = Mission()
   var speed = 1
@@ -42,8 +44,9 @@ enum Page { case atlas, guild, forge, journal, options, report, camp, help, aban
         run.profile.hero = .mage
         run.profile.auto = true
         run.battle.gold = 260
-        for (i, t) in [Tower.archer, .kiln, .rime, .storm].enumerated() {
-          run.battle.build(t, at: i, profile: run.profile)
+        let spots = [Point(543, 300), Point(543, 545), Point(543, 700), Point(543, 1110)]
+        for (p, t) in zip(spots, [Tower.archer, .kiln, .rime, .storm]) {
+          run.battle.build(t, at: p, profile: run.profile)
         }
         run.battle.start()
       }
@@ -86,7 +89,7 @@ enum Page { case atlas, guild, forge, journal, options, report, camp, help, aban
   private func read(_ url: URL) -> Campaign? {
     guard let data = try? Data(contentsOf: url),
       let saved = try? JSONDecoder().decode(Campaign.self, from: data),
-      saved.version == 1, saved.profile.open(saved.battle.mission.id),
+      saved.version == 2, saved.profile.open(saved.battle.mission.id),
       (0...saved.battle.mission.waves).contains(saved.battle.wave)
     else { return nil }
     return saved
@@ -138,7 +141,7 @@ enum Page { case atlas, guild, forge, journal, options, report, camp, help, aban
     }
   }
   func changed() {
-    field.drawSites()
+    field.drawForts()
     refresh()
     save()
   }
@@ -156,7 +159,8 @@ enum Page { case atlas, guild, forge, journal, options, report, camp, help, aban
       return
     }
     run.depart(id, vigil: vigil)
-    site = nil
+    selected = nil
+    armed = nil
     pick = nil
     page = nil
     speed = 1
@@ -165,15 +169,54 @@ enum Page { case atlas, guild, forge, journal, options, report, camp, help, aban
     field.resetClock()
     changed()
   }
-  func select(_ i: Int?) {
-    if let i, let t = pick, run.battle.forts[i] == nil {
-      build(t, i)
+  /// Taps and drags on the field. While placing, the ghost follows the finger, lifted above it
+  /// during a drag so it stays visible. Releasing builds there if the ground allows it.
+  func touch(_ p: Point, dragging: Bool, ended: Bool) {
+    guard let t = pick else {
+      if ended { select(at: p) }
       return
     }
+    let spot = dragging ? Point(p.x, p.y - 110) : p
+    ghost = spot
+    if ended {
+      ghost = nil
+      if !run.battle.canPlace(t, at: spot) {
+        tell(placementProblem(t, spot))
+        field.drawForts()
+      } else {
+        build(t, spot)
+      }
+      return
+    }
+    field.drawForts()
+  }
+  private func placementProblem(_ t: Tower, _ p: Point) -> String {
+    let b = run.battle
+    if b.forts.contains(where: { $0.at.distance(p) < Layout.footprint * 2 }) {
+      return "Too close to another tower"
+    }
+    switch b.layout.ground(p) {
+    case .water: return "Only Frost can stand on water"
+    case .blocked: return "Can’t build on the road or obstacles"
+    default: return "Need \(t.cost) gold for \(t.name)"
+    }
+  }
+  func select(at p: Point) {
+    let near = run.battle.forts.indices.min {
+      run.battle.forts[$0].at.distance(p) < run.battle.forts[$1].at.distance(p)
+    }
+    if let near, run.battle.forts[near].at.distance(p) < 60 {
+      select(near)
+    } else {
+      select(nil)
+    }
+  }
+  func select(_ i: Int?) {
     pick = nil
-    site = site == i ? nil : i
+    armed = nil
+    selected = selected == i ? nil : i
     feedback()
-    field.drawSites()
+    field.drawForts()
     refresh()
   }
   func choose(_ t: Tower) {
@@ -181,34 +224,56 @@ enum Page { case atlas, guild, forge, journal, options, report, camp, help, aban
       tell("Clear \(t == .storm ? "Thornvale" : "Cinder Abbey") to unlock \(t.name)")
       return
     }
-    if let i = site {
-      build(t, i)
-      return
-    }
+    selected = nil
+    armed = nil
     pick = pick == t ? nil : t
     feedback()
-    field.drawSites()
+    field.drawForts()
     refresh()
   }
-  private func build(_ t: Tower, _ i: Int) {
-    guard run.battle.build(t, at: i, profile: run.profile) else {
-      tell("Need \(t.cost) gold for \(t.name)")
+  private func build(_ t: Tower, _ p: Point) {
+    guard run.battle.build(t, at: p, profile: run.profile) else {
+      tell(placementProblem(t, p))
       return
     }
     pick = nil
-    site = nil
     note = ""
     feedback("confirmation_001", haptic: true)
+    changed()
+  }
+  /// The first tap on an upgrade explains it; a second tap buys it.
+  func upgrade(_ i: Int, _ path: Int) {
+    guard let next = run.battle.forts[i].next(path) else { return }
+    if armed?.0 != i || armed?.1 != path {
+      armed = (i, path)
+      feedback()
+      refresh()
+      return
+    }
+    guard run.battle.upgrade(i, path) else {
+      tell("Need \(next.cost) gold for \(next.name)")
+      return
+    }
+    armed = nil
+    feedback("confirmation_001", haptic: true)
+    changed()
+  }
+  func sell(_ i: Int) {
+    run.battle.sell(i, run.profile)
+    selected = nil
+    armed = nil
+    feedback("confirmation_001")
     changed()
   }
   func start() {
     guard run.battle.phase == .ready else { return }
     guard !run.battle.forts.isEmpty else {
-      tell("Tap a + site and choose a tower first")
+      tell("Choose a tower, then tap open ground")
       return
     }
     run.battle.start()
-    site = nil
+    selected = nil
+    armed = nil
     pick = nil
     note = ""
     feedback("glass_001", haptic: true)

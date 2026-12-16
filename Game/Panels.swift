@@ -124,7 +124,7 @@ struct Panels: View {
           if mission == b.mission && !b.finished { game.show(nil) } else { game.travel(i) }
         } label: {
           HStack {
-            Art.image(land.rawValue).resizable().scaledToFill().frame(width: 62, height: 62)
+            Art.map(land).resizable().scaledToFill().frame(width: 62, height: 62)
               .colorMultiply(mission.delve ? Color(red: 0.42, green: 0.36, blue: 0.66) : .white)
               .clipShape(.rect(cornerRadius: 8))
             VStack(alignment: .leading, spacing: 3) {
@@ -321,7 +321,7 @@ struct Panels: View {
       detail(
         won
           ? b.mission.ending
-          : "Try Frost beside a bend, then place Ember where it can reach both lanes. Save a skill for the boss."
+          : "Build where lanes meet or cross, so one tower covers both. Mix damage types, and bring sight for veiled shades. Save a skill for the boss."
       )
       Text("\(b.kills) defeated  •  \(b.lives) gate health").bold()
       Text(game.run.reward).font(.headline).foregroundStyle(Color.gold)
@@ -380,7 +380,7 @@ struct Panels: View {
     Group {
       section("Hold the gate")
       detail(
-        "Spend gold on + sites. Towers attack automatically. Tap a tower to inspect its reach, change aim or specialise it for reach or haste. A specialised tower can then learn its signature. Selling returns all gold before wave 1 and 75% later."
+        "Choose a tower, then tap or drag on open ground. Towers need space, can’t stand on roads or obstacles, and gain 15% reach on high ground. Only Frost can stand on water. Tap a tower to see its reach, change its aim, upgrade or sell. Selling returns all gold before wave 1 and 75% later."
       )
       detail(
         "Tap the hero during combat to cast. Auto starts the next wave after 4 seconds. It won’t build or cast for you. Menus pause combat. Away time pays guild materials in the Forge."
@@ -391,12 +391,22 @@ struct Panels: View {
       ForEach(Tower.allCases, id: \.self) { t in
         HStack {
           Art(t.rawValue).frame(width: 46, height: 54)
-          detail(t.name + " • " + t.hint + "\nSignature • " + t.signature.name + ": " + t.signature.perk)
+          detail(
+            t.name + " • " + t.hint + "\n" + t.pathNames[0] + " → " + t.upgrades[0][2].name + "  •  "
+              + t.pathNames[1] + " → " + t.upgrades[1][2].name)
         }
       }
+      section("Upgrades")
+      detail(
+        "Every tower has two paths of three ranks. Only one path can go past rank 1, so choose a role. Tap an upgrade once to read it and again to buy. Rank 3 unlocks a signature ability."
+      )
+      section("Foes and counters")
+      detail(
+        "Veiled shades can only be targeted by Dawn, Hawkeye archers and towers near a Revelation beacon. Frost pulses, Ember blasts, lightning hops and hero skills still hit them. Golems shrug off arrows and break into two golemlings."
+      )
       ForEach(Foe.allCases, id: \.self) { f in
         HStack {
-          Art(f.rawValue).frame(width: 46, height: 54)
+          Art(f.art).frame(width: 46, height: 54)
           detail(f.hint + " • −\(f.leak) HP")
         }
       }
