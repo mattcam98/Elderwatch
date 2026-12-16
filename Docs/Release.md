@@ -1,0 +1,38 @@
+# iPhone release worksheet
+
+## Candidate listing
+
+**Name**  Elderwatch
+
+**Subtitle**  Idle RPG & Tower Defence
+
+**Category**  Games, Strategy and Role-Playing
+
+**Keywords**  fantasy,offline,heroes,magic,quest,castle,dungeon,tactical,crafting,medieval,loot
+
+**Description**
+
+Every evening the road bells guide the lost home. Tonight something answers from beneath the hills.
+
+Join the Brass Watch in a portrait tower defence RPG. Raise towers along winding roads, chill the front line and time your hero’s spell to save the gate. Choose a warden, ranger or seer. Change your talents between waves and turn the spoils of the road into new tactics.
+
+Cross Thornvale, walk the ruins of Cinder Abbey and enter the Deep Choir. Earn flawless clears across nine watches or defend a road for as long as you can in an endless vigil.
+
+Your guild mines ore or studies inscriptions while you're away. Play offline, with no ads, energy timers or in-app purchases. Progress is stored on your device.
+
+**Reviewer notes**  No account or network is required. Tap a stone + and choose a tower. Tap Start wave. Tap the hero during combat to cast. Hold the gate through four waves to unlock the second road, Ranger and Storm. Delves open after each road's Night watch. The pause menu contains a field guide, sound, haptics, performance and privacy information. Heroes and equipment can be changed between waves. Victory or defeat opens the report. Choose the next road, replay or visit the Atlas. The third map unlocks endless play.
+
+## Data handling copy for review
+
+Elderwatch saves your progress, preferences and the time you last left the game locally on your device. It uses this information to restore play and calculate offline rewards. The game has no account, analytics service, ads or third-party tracking. It does not transmit this data to the developer. Deleting the app removes its on-device save. Device backups are controlled by your Apple settings. No cloud synchronisation is provided by the game.
+
+## Release gates
+
+- Confirm the commercial name, artwork rights, developer identity, bundle identifier and age-rating questionnaire including fantasy violence. Decide storefronts, localisations, support contact and price. No external listing or paid product has been created.
+- Publish operator-specific support and privacy pages. Include contact details, retention and deletion practices. Add the final policy link to the app’s privacy section and App Store Connect. The app currently includes offline privacy text only. Review [Apple’s privacy and review requirements](https://developer.apple.com/app-store/review/guidelines/) against the final binary, manifest and data disclosures.
+- Configure a signing team and provisioning. Archive the Release scheme for iOS, validate with Organizer and distribute to TestFlight when authorised. The local unsigned build cannot be installed on a retail iPhone or submitted. Recheck [submission requirements](https://developer.apple.com/app-store/submitting/) at release time.
+- Capture final screenshots on required iPhone display classes using [Apple’s current specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications). The included QA previews are for review.
+- Playtest the oldest supported iPhone and a current Pro device. Measure CPU, GPU, frame pacing, memory, heat and energy in Instruments for an extended 2× vigil. Compare 30 fps against 60 fps. Verify idle suspension, Low Power Mode, silent switch, Bluetooth, audio interruptions, calls, lock, background kill, time-zone changes, full storage, corruption and upgrades from previous saves. Test touch sizes, VoiceOver order, large text, colour contrast and Reduce Motion. The fixed battle HUD currently caps Dynamic Type.
+- Have new players finish a road and identify counters without coaching. Retune drop pacing and the final two tiers using real results. Check the mix with headphones and speakers, and assess longer music variety. Inspect each art edge, facing change and overlap in a crowded fight.
+- Do a production readiness review after device and TestFlight testing. A successful local archive alone does not establish App Review acceptance, product-market fit or commercial viability.
+
