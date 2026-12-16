@@ -114,6 +114,8 @@ struct Fort: Codable {
   var timer = 0.0
   var ability = 4.0
   var shots = 0
+  /// Cooldown for a socketed rune's ability.
+  var charge = 5.0
   var spent: Int
   init(kind: Tower, at: Point) {
     self.kind = kind

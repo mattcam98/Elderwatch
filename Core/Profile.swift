@@ -12,6 +12,12 @@ enum Quest: String, CaseIterable, Codable {
   case craft = "Guild artisan"
   case delve = "Into the dark"
   case hoard = "Curator"
+  case elements = "Elementalist"
+  case socket = "Runesmith"
+  case heroic = "Heroic deed"
+  case flawless = "Unbroken"
+  case vigil = "Long night"
+  case legend = "The stuff of legend"
   var goal: String {
     switch self {
     case .toll: return "Defeat 30 enemies"
@@ -20,6 +26,12 @@ enum Quest: String, CaseIterable, Codable {
     case .craft: return "Forge a relic"
     case .delve: return "Clear any delve"
     case .hoard: return "Own nine relics"
+    case .elements: return "Discover all four reactions"
+    case .socket: return "Socket a rune"
+    case .heroic: return "Clear a Heroic road"
+    case .flawless: return "Win five roads flawlessly"
+    case .vigil: return "Hold 15 waves in a vigil"
+    case .legend: return "Find a legendary rune"
     }
   }
   func met(_ p: Profile) -> Bool {
@@ -30,6 +42,12 @@ enum Quest: String, CaseIterable, Codable {
     case .craft: return p.crafts > 0
     case .delve: return p.slots == 2
     case .hoard: return p.owned.count >= 9
+    case .elements: return Reaction.allCases.allSatisfy { p.book.seen.contains("reaction." + $0.rawValue) }
+    case .socket: return !p.book.sockets.isEmpty
+    case .heroic: return !p.book.heroics.isEmpty
+    case .flawless: return p.perfect.count >= 5
+    case .vigil: return (p.records.values.max() ?? 0) >= 15
+    case .legend: return p.book.runes.contains { $0.rarity == .legendary }
     }
   }
 }
@@ -51,9 +69,37 @@ struct Profile: Codable {
   var trade = Trade.mining
   var music = true
   var diverse = false, auto = false, sound = true, haptics = true, economy = false
-  var rank: Int { min(5, 1 + renown / 25) }
-  /// Clearing any delve opens a second relic slot.
-  var slots: Int { clears.contains { $0 >= 9 } ? 2 : 1 }
+  var ledger: Ledger?
+  var book: Ledger {
+    get { ledger ?? Ledger() }
+    set { ledger = newValue }
+  }
+  var level: Int { Level.of(renown) }
+  /// Talent tiers and guild training still key off the first five levels.
+  var rank: Int { min(5, level) }
+  var startGold: Int { 5 * [3, 4, 5, 8, 11, 14].filter { level >= $0 }.count }
+  /// Clearing any delve, or reaching level 7, opens a second relic slot.
+  var slots: Int { clears.contains { $0 >= 9 } || level >= 7 ? 2 : 1 }
+  var sockets: Int { Level.sockets.filter { level >= $0 }.count }
+  func rune(_ t: Tower) -> Rune? { book.sockets[t] }
+  func socketed(_ r: Rune) -> Bool { book.sockets[r.tower] == r }
+  /// Sockets fill in tower order of use; a full set of sockets swaps within the tower's socket.
+  mutating func socket(_ r: Rune) {
+    guard book.runes.contains(r) else { return }
+    if book.sockets[r.tower] == r {
+      book.sockets[r.tower] = nil
+      return
+    }
+    guard book.sockets[r.tower] != nil || book.sockets.count < sockets else { return }
+    book.sockets[r.tower] = r
+  }
+  /// Records a first sighting. Discoveries pay a little renown.
+  mutating func discover(_ key: String) -> Bool {
+    guard book.seen.insert(key).inserted else { return false }
+    renown += 5
+    return true
+  }
+  func heroic(_ id: Int) -> Bool { id < 9 && level >= 4 && clears.contains(id) }
   func wears(_ r: Relic) -> Bool { item == r || (slots == 2 && second == r) }
   /// Talent tier 1 opens at rank 3 and tier 2 at rank 5. Locked tiers have no effect.
   func path(_ tier: Int) -> Int? {
@@ -81,6 +127,7 @@ struct Profile: Codable {
   mutating func claim(_ q: Quest) {
     guard q.met(self), claimed.insert(q).inserted else { return }
     ore += 10
+    renown += 10
   }
   mutating func equip(_ r: Relic) {
     guard !wears(r) else { return }
@@ -102,17 +149,21 @@ struct Campaign: Codable {
   var lastSeen = Date()
   var carriedTime = 0.0
   var reward = ""
+  var haul: Haul?
   var version = 2
 
   init() {}
   // Version 1 battles used fixed pedestals. Keep the profile and restart that road on migration.
-  enum CodingKeys: String, CodingKey { case profile, battle, lastSeen, carriedTime, reward, version }
+  enum CodingKeys: String, CodingKey {
+    case profile, battle, lastSeen, carriedTime, reward, haul, version
+  }
   init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
     profile = try c.decode(Profile.self, forKey: .profile)
     lastSeen = try c.decode(Date.self, forKey: .lastSeen)
     carriedTime = try c.decode(Double.self, forKey: .carriedTime)
     reward = try c.decode(String.self, forKey: .reward)
+    haul = try c.decodeIfPresent(Haul.self, forKey: .haul)
     let stored = try c.decodeIfPresent(Int.self, forKey: .version) ?? 1
     if stored >= 2, let b = try? c.decode(Battle.self, forKey: .battle) {
       battle = b
@@ -120,7 +171,7 @@ struct Campaign: Codable {
       struct Old: Decodable { var mission: Mission }
       let mission = (try? c.decode(Old.self, forKey: .battle))?.mission ?? Mission()
       battle = Battle(mission: mission)
-      battle.gold += max(0, profile.rank - 2) * 5
+      battle.gold += profile.startGold
       reward = ""
     }
     version = 2
@@ -129,7 +180,13 @@ struct Campaign: Codable {
   // Only settle a finished encounter once, including when restoring from disk.
   mutating func settle(roll: Int) {
     guard battle.finished, reward.isEmpty else { return }
+    var haul = Haul()
+    haul.before = profile.renown
+    let ore = profile.ore
     let id = battle.mission.id
+    let win = battle.phase == .won
+    let flawless = win && battle.lives == 12
+    let second = (roll * 31 + 7) % 100
     profile.kills += battle.kills
     if battle.mission.vigil {
       let land = battle.mission.land
@@ -139,63 +196,133 @@ struct Campaign: Codable {
       let payment = min(waves, 15)
       profile.ore += payment
       profile.renown += payment
-      reward = "\(waves) waves held  •  Best \(best)\n+\(payment) ore  •  +\(payment) renown"
-      return
+      reward = "\(waves) waves held  •  Best \(best)"
+      // Holding ten waves earns a rune roll.
+      if waves >= 10, let drop = findRune(roll) { haul.drops.append(drop) }
+    } else if battle.mission.hard {
+      let first = win && profile.book.heroics.insert(id).inserted
+      reward = win ? "Heroic victory" : "The heroic road holds"
+      profile.renown += win ? (first ? 30 : 12) : min(8, battle.kills / 4)
+      profile.ore += win ? (first ? 15 : 8) : min(5, battle.kills / 6)
+      if win && flawless { profile.perfect.insert(id) }
+      if win && (first || second < 60) {
+        let floor: Rarity = first || profile.level >= 10 ? .epic : .rare
+        if let drop = findRune(roll, floor: floor, boost: first) { haul.drops.append(drop) }
+      }
+    } else if battle.mission.delve {
+      settleDelve(win, &haul)
+      if win && second < 50, let drop = findRune(roll) { haul.drops.append(drop) }
+    } else {
+      let first = win && profile.clears.insert(id).inserted
+      profile.ore += win ? (first ? 12 : 6) : min(5, battle.kills / 6)
+      profile.renown += win ? (first ? 20 : 8) : min(8, battle.kills / 4)
+      reward = win ? (first ? "First clear" : "Road held") : "The gate fell"
+      if win {
+        if flawless { profile.perfect.insert(id) }
+        if Set(battle.forts.map(\.kind)).count >= 3 { profile.diverse = true }
+        if first && id < 2 {
+          haul.notes.append(id == 0 ? "Orrin & Storm unlocked" : "Nima & Dawn unlocked")
+        }
+        // First clears always find a rune. Replays sometimes do, more often when flawless.
+        if first || second < (flawless ? 50 : 35), let drop = findRune(roll) {
+          haul.drops.append(drop)
+        }
+        profile.misses += 1
+        let pool = Relic.allCases.filter { !$0.epic && !profile.owned.contains($0) }
+        if !pool.isEmpty && (roll < 20 || profile.misses >= 3) {
+          let item = pool[(id + roll) % pool.count]
+          profile.owned.insert(item)
+          profile.misses = 0
+          haul.drops.append(Drop(name: item.name, detail: "Relic • " + item.perk, symbol: item.symbol, rarity: .rare))
+        }
+      }
     }
-    let win = battle.phase == .won
-    if battle.mission.delve { return settleDelve(win) }
-    let first = win && profile.clears.insert(id).inserted
-    let amount = win ? (first ? 12 : 6) : min(5, battle.kills / 6)
-    let xp = win ? (first ? 20 : 8) : min(8, battle.kills / 4)
-    profile.ore += amount
-    profile.renown += xp
-    reward = "+\(amount) ore   •   +\(xp) renown"
-    guard win else { return }
-    if battle.lives == 12 { profile.perfect.insert(id) }
-    if Set(battle.forts.map(\.kind)).count >= 3 { profile.diverse = true }
-    if first && id < 2 { reward += id == 0 ? "\nOrrin & Storm unlocked" : "\nNima & Dawn unlocked" }
-    profile.misses += 1
-    let pool = Relic.allCases.filter { !$0.epic && !profile.owned.contains($0) }
-    if !pool.isEmpty && (roll < 20 || profile.misses >= 3) {
-      let item = pool[(id + roll) % pool.count]
-      profile.owned.insert(item)
-      profile.misses = 0
-      reward += "\nRare find • " + item.name
+    haul.after = profile.renown
+    haul.ore = profile.ore - ore
+    let from = Level.of(haul.before), to = Level.of(haul.after)
+    if to > from {
+      for level in (from + 1)...to {
+        haul.notes.append("Level \(level) • " + Level.unlocks(level).joined(separator: ", "))
+      }
     }
+    self.haul = haul
+    let gains = "+\(haul.ore) ore   •   +\(haul.after - haul.before) renown"
+    reward = ([reward, gains] + haul.drops.map { $0.rarity.name + " find • " + $0.name } + haul.notes)
+      .joined(separator: "\n")
+  }
+
+  /// Finds an unowned rune. Rolls are deterministic so tests can pin outcomes. Epics are guaranteed
+  /// after four dry drops and legendaries after twelve. Once all are found, drops become rune dust.
+  mutating func findRune(_ roll: Int, floor: Rarity = .rare, boost: Bool = false) -> Drop? {
+    var book = profile.book
+    book.dry += 1
+    book.sinceLegend += 1
+    let r = Double((roll * 7919 + 13) % 1000) / 10
+    let legend = (profile.level >= 8 ? 8.0 : 4.0) + (boost ? 30 : 0)
+    var rarity: Rarity = r < legend ? .legendary : r < legend + 22 ? .epic : .rare
+    if book.sinceLegend >= 12 {
+      rarity = .legendary
+    } else if rarity == .rare && book.dry >= 4 {
+      rarity = .epic
+    }
+    rarity = max(rarity, floor)
+    let order = [rarity] + Rarity.allCases.filter { $0 > rarity }
+      + Rarity.allCases.filter { $0 < rarity }.reversed()
+    for tier in order {
+      let unowned = Rune.allCases.filter { $0.rarity == tier && !book.runes.contains($0) }
+      // Prefer runes for towers already unlocked.
+      let usable = unowned.filter { profile.has($0.tower) }
+      let pool = usable.isEmpty ? unowned : usable
+      guard !pool.isEmpty else { continue }
+      let rune = pool[roll % pool.count]
+      book.runes.insert(rune)
+      if tier >= .epic { book.dry = 0 }
+      if tier == .legendary { book.sinceLegend = 0 }
+      profile.book = book
+      return Drop(
+        name: rune.name, detail: rune.tower.name + " rune • " + rune.perk, symbol: rune.symbol,
+        rarity: tier)
+    }
+    let dust = profile.level >= 13 ? 20 : 10
+    book.dust += dust
+    profile.book = book
+    profile.ore += dust
+    return nil
   }
 
   // Every delve clear awards the next epic relic from that delve, so two clears complete its table.
-  private mutating func settleDelve(_ win: Bool) {
+  private mutating func settleDelve(_ win: Bool, _ haul: inout Haul) {
     let land = battle.mission.land
     guard win else {
-      let ore = min(6, battle.kills / 6)
-      profile.ore += ore
+      profile.ore += min(6, battle.kills / 6)
       profile.renown += min(10, battle.kills / 4)
-      reward = "+\(ore) ore  •  \(land.lord) still waits below"
+      reward = land.lord + " still waits below"
       return
     }
     let opened = profile.slots == 1
     let first = profile.clears.insert(battle.mission.id).inserted
-    let ore = first ? 16 : 8
-    profile.ore += ore
+    profile.ore += first ? 16 : 8
     profile.renown += first ? 25 : 10
-    reward = "+\(ore) ore   •   +\(first ? 25 : 10) renown"
+    reward = "Delve cleared"
     if battle.lives == 12 { profile.perfect.insert(battle.mission.id) }
-    if opened { reward += "\nSecond relic slot unlocked" }
+    if opened && profile.slots == 2 { haul.notes.append("Second relic slot unlocked") }
     if let epic = land.loot.first(where: { !profile.owned.contains($0) }) {
       profile.owned.insert(epic)
-      reward += "\nEpic find • " + epic.name
+      haul.drops.append(Drop(name: epic.name, detail: "Epic relic • " + epic.perk, symbol: epic.symbol, rarity: .epic))
     } else {
       profile.ore += 6
-      reward += "\nDelve cleared • +6 ore"
     }
   }
 
-  mutating func depart(_ id: Int, vigil: Bool = false) {
+  mutating func depart(_ id: Int, vigil: Bool = false, heroic: Bool = false) {
     guard profile.open(id), !vigil || (id < 3 && profile.clears.contains(2)) else { return }
-    battle = Battle(mission: Mission(id: id, vigil: vigil))
-    battle.gold += max(0, profile.rank - 2) * 5
+    guard !heroic || profile.heroic(id) else { return }
+    var mission = Mission(id: id, vigil: vigil)
+    if heroic { mission.heroic = true }
+    battle = Battle(mission: mission)
+    battle.gold += profile.startGold
     reward = ""
+    haul = nil
   }
 
   mutating func returnToCamp(now: Date) -> String? {

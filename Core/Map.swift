@@ -84,6 +84,8 @@ struct Layout {
   /// Towers keep their centres this far apart, and this far from road edges and obstacles.
   static let footprint = 38.0
   let paths: [Road]
+  /// Flying foes cut straight from each entry to its gate.
+  let skies: [Road]
   let water: [[Point]]
   let chasms: [[Point]]
   let rises: [Rise]
@@ -101,6 +103,10 @@ struct Layout {
       stride(from: 0, to: p.count, by: 2).map { Point(p[$0], p[$0 + 1]) }
     }
     self.paths = paths.map(Road.init)
+    self.skies = self.paths.map { road in
+      let a = road.points.first!, b = road.points.last!
+      return Road([a.x, a.y, b.x, b.y])
+    }
     self.water = water.map(poly)
     self.chasms = chasms.map(poly)
     self.rises = rises.map { Rise(at: Point($0[0], $0[1]), r: $0[2]) }

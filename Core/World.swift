@@ -16,6 +16,11 @@ enum Land: String, Codable, CaseIterable {
       "Dirge • skills recharge 50% slower",
     ][index]
   }
+  /// The extra rule on a Heroic replay.
+  var heroic: String {
+    ["Iron toll • arrows deal 40% less, Wardens doubled", "Ashfall • foes can’t burn, Menders doubled",
+     "Silent choir • no hero skills, Wisps doubled"][index]
+  }
   var loot: [Relic] { [[.lantern, .ossuary], [.censer, .brand], [.fork, .shard]][index] }
   var depths: String {
     [
@@ -36,6 +41,9 @@ enum Land: String, Codable, CaseIterable {
 struct Mission: Codable, Equatable {
   var id = 0
   var vigil = false
+  /// Heroic replays of a cleared road. Optional so older saves decode.
+  var heroic: Bool?
+  var hard: Bool { heroic == true }
   var land: Land { Land.allCases[id % 3] }
   var tier: Int { id / 3 }
   // Missions 9–11 are delves: two bosses, a hostile rule and a guaranteed epic relic.
@@ -43,9 +51,12 @@ struct Mission: Codable, Equatable {
   var place: String { delve ? land.delve : land.name }
   var lord: String { delve ? land.lord : land.boss }
   var name: String {
-    vigil ? "Endless vigil" : ["Pilgrimage", "Night watch", "Hollow oath", "Delve"][tier]
+    vigil ? "Endless vigil" : (hard ? "Heroic " : "") + ["Pilgrimage", "Night watch", "Hollow oath", "Delve"][tier]
   }
   var rule: String {
+    hard ? land.heroic + " • " + tierRule : tierRule
+  }
+  private var tierRule: String {
     vigil
       ? "Defend until the gate falls. A boss appears every third wave."
       : [
@@ -56,8 +67,15 @@ struct Mission: Codable, Equatable {
   var waves: Int { vigil ? Int.max : delve ? 7 : 4 + land.index + tier }
   // Each delve's hazard carries part of its difficulty, so health is set per delve.
   var hpScale: Double {
-    delve ? [1.3, 1.4, 1.25][land.index] : 1 + Double(land.index) * 0.10 + Double(tier) * 0.07
+    // Night watch carries its difficulty in haste, so its health matches the Pilgrimage.
+    (delve
+      ? [1.2, 1.5, 1.5][land.index]
+      : 1.2 + Double(land.index) * 0.1 + (tier == 2 ? 0.12 : 0))
+      * (hard ? 1.2 : 1)
   }
+  /// New foes arrive in campaign order: Wardens on the second road, Wisps on the third,
+  /// Menders from the second Night watch. Vigils and delves field all of them.
+  var stage: Int { vigil || delve || hard ? 9 : id }
   func isBoss(_ wave: Int) -> Bool {
     vigil ? wave % 3 == 0 : wave == waves || (delve && wave == 4)
   }
@@ -70,6 +88,13 @@ struct Mission: Codable, Equatable {
     ]
     let p = patterns[vigil && wave > 5 ? (wave % 4) + 2 : min(wave - 1, patterns.count - 1)]
     var foes = (0..<count).map { p[$0 % p.count] }
+    let warden = stage >= 1 && wave >= 2, wisp = stage >= 2 && wave >= 2, mender = stage >= 4 && wave >= 3
+    let doubled = hard ? land : nil
+    for k in foes.indices {
+      if warden && (doubled == .vale ? k % 3 == 1 : k % 6 == 4) { foes[k] = .warden }
+      if wisp && (doubled == .vault ? k % 3 == 2 : k % 5 == 2) { foes[k] = .wisp }
+      if mender && (doubled == .abbey ? k % 4 == 3 : k % 8 == 6) { foes[k] = .mender }
+    }
     if isBoss(wave) { foes.insert(.boss, at: count / 2) }
     return foes
   }
@@ -90,25 +115,41 @@ struct Mission: Codable, Equatable {
 }
 
 enum Foe: String, Codable, CaseIterable {
-  case goblin, wolf, golem, shade, boss, golemling
+  case goblin, wolf, golem, shade, boss, golemling, warden, wisp, mender
   var index: Int { Self.allCases.firstIndex(of: self)! }
-  var hp: Double { [41, 36, 110, 61, 570, 34][index] }
+  var hp: Double { [45, 40, 121, 67, 627, 37, 77, 48, 73][index] }
   /// Points per second. Lanes are shorter and split, so foes walk slower than on the old road.
-  var speed: Double { [77, 122, 54, 90, 47, 89][index] }
+  var speed: Double { [77, 122, 54, 90, 47, 89, 60, 70, 66][index] }
+  var name: String {
+    ["Goblin", "Wolf", "Golem", "Shade", "Boss", "Golemling", "Warden", "Wisp", "Mender"][index]
+  }
   var hint: String {
     [
       "Goblins • travel in packs", "Wolves • fast runners",
       "Golems • armoured, break into two golemlings", "Shades • veiled, resist magic and fire",
       "Boss • breaks the gate", "Golemlings • lightly armoured",
+      "Wardens • bronze shields; lightning shatters them, arrows glance off",
+      "Wisps • fly straight to the gate; Ember and Frost can’t reach them",
+      "Menders • heal nearby foes; strike them first",
     ][index]
   }
-  var leak: Int { [1, 1, 2, 2, 12, 1][index] }
-  var art: String { self == .golemling ? "golem" : rawValue }
+  var leak: Int { [1, 1, 2, 2, 12, 1, 2, 1, 1][index] }
+  var art: String {
+    switch self {
+    case .golemling: return "golem"
+    case .warden: return "goblin"
+    case .mender: return "shade"
+    default: return rawValue
+    }
+  }
   /// Veiled foes can only be targeted by towers that see them. Pulses and blasts still hit them.
   var veiled: Bool { self == .shade }
+  var flies: Bool { self == .wisp }
+  /// A Warden's shield, as a share of its health.
+  var shield: Double { self == .warden ? 1.1 : 0 }
   /// Damage taken from arrows.
-  var armour: Double { [1, 1, 0.42, 1, 1, 0.7][index] }
-  var bounty: Int { self == .golemling ? 1 : 3 }
+  var armour: Double { [1, 1, 0.42, 1, 1, 0.7, 1, 1, 1][index] }
+  var bounty: Int { [3, 3, 3, 3, 3, 1, 4, 3, 4][index] }
 }
 
 enum Hero: String, Codable, CaseIterable {

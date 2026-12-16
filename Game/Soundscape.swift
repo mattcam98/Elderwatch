@@ -22,7 +22,7 @@ actor Soundscape {
   func play(_ name: String) {
     guard let sound = player(name) else { return }
     sound.currentTime = 0
-    sound.volume = name == "spark" ? 0.34 : 0.48
+    sound.volume = name == "spark" ? 0.34 : name == "react" ? 0.3 : 0.48
     sound.play()
   }
 

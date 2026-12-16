@@ -366,6 +366,15 @@ struct WatchView: View {
       tab(.atlas, "map.fill", "Atlas")
       tab(.guild, "person.2.fill", "Heroes")
       tab(.forge, "hammer.fill", "Forge")
+      tab(.runes, "seal.fill", "Runes")
+        .overlay(alignment: .topTrailing) {
+          // A free socket and an unsocketed rune that would fit it.
+          if p.book.sockets.count < p.sockets
+            && p.book.runes.contains(where: { p.rune($0.tower) == nil && p.has($0.tower) })
+          {
+            Circle().fill(Color.legend).frame(width: 8).padding(.trailing, 18)
+          }
+        }
       tab(.journal, "book.closed.fill", "Quests")
         .overlay(alignment: .topTrailing) {
           if Quest.allCases.contains(where: { $0.met(p) && !p.claimed.contains($0) }) {

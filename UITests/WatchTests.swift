@@ -136,4 +136,44 @@ final class WatchTests: XCTestCase {
     item.lifetime = .keepAlways
     add(item)
   }
+
+  @MainActor
+  func testRewardsAndRunes() {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchArguments = ["-haul"]
+    app.launch()
+    // The haul fills renown, celebrates the level and reveals a legendary rune.
+    XCTAssertTrue(app.staticTexts["Level 4!"].waitForExistence(timeout: 8))
+    XCTAssertTrue(app.staticTexts["Winter’s Crown"].waitForExistence(timeout: 8))
+    let reveal = XCTAttachment(screenshot: app.screenshot())
+    reveal.name = "Haul"
+    reveal.lifetime = .keepAlways
+    add(reveal)
+    let open = app.buttons["open-runes"]
+    XCTAssertTrue(open.waitForExistence(timeout: 4))
+    sleep(2)
+    open.tap()
+    let crown = app.buttons["rune-crown"]
+    XCTAssertTrue(crown.waitForExistence(timeout: 4))
+    crown.tap()
+    XCTAssertTrue(crown.label.contains("Socketed"))
+    app.terminate()
+
+    app.launchArguments = ["-veteran"]
+    app.launch()
+    XCTAssertTrue(app.staticTexts["Heroic Pilgrimage"].waitForExistence(timeout: 10) || app.buttons["archer"].waitForExistence(timeout: 2))
+    app.buttons["Runes"].tap()
+    let coil = app.buttons["rune-coil"]
+    XCTAssertTrue(coil.waitForExistence(timeout: 4))
+    coil.tap()
+    XCTAssertTrue(coil.label.contains("Socketed"))
+    let runes = XCTAttachment(screenshot: app.screenshot())
+    runes.name = "Runes"
+    runes.lifetime = .keepAlways
+    add(runes)
+    app.buttons["Close"].tap()
+    app.buttons["Atlas"].tap()
+    XCTAssertTrue(app.buttons["heroic-0"].waitForExistence(timeout: 4))
+  }
 }

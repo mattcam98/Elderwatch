@@ -213,6 +213,173 @@ import Foundation
       camp.build(.archer, at: beside, profile: Profile())
       precondition(camp.aura(1).haste > 1)
     }
+    // Watch levels: quick early, longer later, sockets and unlocks on schedule.
+    precondition(Level.of(0) == 1 && Level.of(24) == 1 && Level.of(25) == 2 && Level.of(800) == 15)
+    var veteran = Profile()
+    precondition(veteran.sockets == 0 && veteran.startGold == 0 && veteran.slots == 1)
+    veteran.renown = 185
+    precondition(veteran.level == 7 && veteran.sockets == 2 && veteran.startGold == 15 && veteran.slots == 2)
+    precondition((2...15).allSatisfy { !Level.unlocks($0).isEmpty })
+    // Sockets: one rune per tower type, limited by level, swapping within a tower.
+    veteran.book.runes = [.ricochet, .seeker, .pitch, .glacial]
+    veteran.socket(.ricochet)
+    veteran.socket(.pitch)
+    veteran.socket(.glacial)
+    precondition(veteran.book.sockets.count == 2 && veteran.rune(.rime) == nil)
+    veteran.socket(.seeker)
+    precondition(veteran.rune(.archer) == .seeker && veteran.book.sockets.count == 2)
+    veteran.socket(.seeker)
+    precondition(veteran.rune(.archer) == nil)
+    veteran.socket(.galeheart)
+    precondition(veteran.rune(.archer) == nil)
+    // Rune drops: first clears always find one, never a duplicate, with bad-luck protection.
+    var looter = Campaign()
+    var found = Set<Rune>()
+    for id in 0..<9 {
+      looter.profile.clears = Set(0..<id)
+      looter.depart(id)
+      looter.battle.phase = .won
+      looter.battle.lives = 5
+      looter.settle(roll: 50)
+      let drops = looter.haul!.drops.filter { $0.detail.contains("rune") }
+      precondition(drops.count == 1, "mission \(id)")
+      precondition(found.insert(Rune.allCases.first { $0.name == drops[0].name }!).inserted)
+    }
+    precondition(found.contains { $0.rarity == .epic })
+    var lucky = Campaign()
+    lucky.profile.book.sinceLegend = 11
+    precondition(lucky.findRune(50)?.rarity == .legendary && lucky.profile.book.sinceLegend == 0)
+    lucky.profile.book.runes = Set(Rune.allCases)
+    let purse = lucky.profile.ore
+    precondition(lucky.findRune(3) == nil && lucky.profile.ore == purse + 10 && lucky.profile.book.dust == 10)
+    // The haul records renown before and after, and the levels gained.
+    precondition(looter.haul!.after > looter.haul!.before)
+    var climber = Campaign()
+    climber.profile.renown = 20
+    climber.depart(0)
+    climber.battle.phase = .won
+    climber.settle(roll: 50)
+    precondition(climber.haul!.notes.contains { $0.hasPrefix("Level 2") })
+    // Heroic roads: need the clear and level 4; the first win guarantees an epic or better.
+    var hero = Campaign()
+    hero.profile.clears = [0]
+    hero.depart(0, heroic: true)
+    precondition(!hero.battle.mission.hard)
+    hero.profile.renown = 80
+    hero.depart(0, heroic: true)
+    precondition(hero.battle.mission.hard && hero.battle.mission.hpScale > Mission(id: 0).hpScale)
+    precondition(hero.battle.mission.lineup(3).filter { $0 == .warden }.count
+      > Mission(id: 0, vigil: true).lineup(3).filter { $0 == .warden }.count)
+    hero.battle.phase = .won
+    hero.settle(roll: 50)
+    precondition(hero.profile.book.heroics == [0])
+    precondition(hero.haul!.drops.contains { $0.rarity >= .epic })
+    // New foes arrive in campaign order.
+    precondition(!Mission(id: 0).lineup(4).contains(.warden))
+    precondition(Mission(id: 1).lineup(2).contains(.warden) && !Mission(id: 1).lineup(5).contains(.wisp))
+    precondition(Mission(id: 2).lineup(2).contains(.wisp) && !Mission(id: 3).lineup(5).contains(.mender))
+    precondition(Mission(id: 4).lineup(3).contains(.mender) && Mission(id: 9).lineup(3).contains(.mender))
+
+    // Reactions and new foes, at point-blank range.
+    func arena(
+      _ t: Tower, _ ranks: [Int] = [0, 0], kinds: [Foe] = [.goblin, .goblin],
+      profile: Profile? = nil, mission: Mission = Mission(), steps: Int = 1,
+      setup: (inout Unit) -> Void = { _ in }
+    ) -> (Battle, [Effect]) {
+      var p = profile ?? Profile()
+      p.clears.formUnion([0, 1])
+      var b = Battle(mission: mission)
+      let road = b.layout.paths[0]
+      let along = 700.0
+      let spot = Point(road.at(along).x + 110, road.at(along).y)
+      b.gold = 5000
+      precondition(b.build(t, at: spot, profile: p))
+      b.forts[0].ranks = ranks
+      b.phase = .fighting
+      b.wave = 1
+      b.units = kinds.enumerated().map { k, kind in
+        var u = Unit(id: k + 1, kind: kind, maxHP: 1000, hp: 500, distance: along + 20 - Double(k) * 20)
+        setup(&u)
+        return u
+      }
+      b.pending = [.goblin]
+      b.spawnIn = 100
+      var effects = [Effect]()
+      for _ in 0..<steps { effects += b.advance(p) }
+      return (b, effects)
+    }
+    func reacted(_ effects: [Effect], _ r: Reaction) -> Bool {
+      effects.contains { if case .reaction(let x, _) = $0 { x == r } else { false } }
+    }
+    // Ember on a chilled foe: Thermal Shock consumes both and bursts.
+    let (thermal, steam) = arena(.kiln, [1, 0]) { $0.chill = 2 }
+    precondition(reacted(steam, .thermal) && thermal.units[0].burn == 0 && thermal.units[0].chill == 0)
+    precondition(thermal.units[0].hp < arena(.kiln, [1, 0]).0.units[0].hp)
+    // Lightning through flame: Overload blows foes back.
+    let (overload, bang) = arena(.storm) { $0.burn = 2; $0.burnDPS = 1 }
+    precondition(reacted(bang, .overload) && overload.units[0].distance < 720)
+    // Lightning through ice: Superconduct leaves the crowd brittle.
+    let (iced, crackle) = arena(.storm) { $0.chill = 2 }
+    precondition(reacted(crackle, .superconduct) && iced.units.allSatisfy { $0.brittle > 0 })
+    // Dawn sears; arrows on seared foes hit harder and reveal shades.
+    let plain = arena(.archer).0.units[0].hp
+    let seared = arena(.archer) { $0.sear = 2 }
+    precondition(reacted(seared.1, .pinpoint) && seared.0.units[0].hp < plain)
+    precondition(arena(.archer, kinds: [.shade]) { $0.sear = 2 }.0.units[0].hp < 500)
+    precondition(arena(.sun).0.units.contains { $0.sear > 0 })
+    // Ashfall: a Heroic Abbey can't burn, so no fire reactions.
+    var ashfall = Mission(id: 1)
+    ashfall.heroic = true
+    precondition(arena(.kiln, [1, 0], mission: ashfall).0.units.allSatisfy { $0.burn == 0 })
+    // Wardens: shields soak damage; lightning breaks them faster than arrows.
+    let shielded = arena(.storm, kinds: [.warden]) { $0.shield = 100 }.0.units[0]
+    let arrowed = arena(.archer, kinds: [.warden]) { $0.shield = 100 }.0.units[0]
+    precondition(shielded.hp == 500 && shielded.shield < arrowed.shield && arrowed.hp == 500)
+    let (broken, shards) = arena(.storm, kinds: [.warden]) { $0.shield = 5 }
+    precondition(broken.units[0].hp < 500 && shards.contains { if case .shieldBreak = $0 { true } else { false } })
+    // Wisps fly: Ember can't touch them, arrows can, and they take the short way.
+    func skyshot(_ t: Tower) -> Double {
+      var p = Profile()
+      p.clears = [0, 1]
+      var b = Battle()
+      b.gold = 5000
+      let above = b.layout.skies[0].at(700)
+      let spot = [(0.0, 120.0), (120, 0), (0, -120), (-120, 0), (90, 90), (-90, -90)]
+        .map { Point(above.x + $0.0, above.y + $0.1) }.first { b.canPlace(t, at: $0) }!
+      b.build(t, at: spot, profile: p)
+      b.phase = .fighting
+      b.wave = 1
+      b.units = [Unit(id: 1, kind: .wisp, maxHP: 1000, hp: 500, distance: 700)]
+      b.pending = [.goblin]
+      b.spawnIn = 100
+      _ = b.advance(p)
+      return b.units[0].hp
+    }
+    precondition(skyshot(.kiln) == 500 && skyshot(.rime) == 500 && skyshot(.archer) < 500)
+    let sky = Battle(mission: Mission(id: 2))
+    let wisp = Unit(id: 1, kind: .wisp, maxHP: 1, hp: 1)
+    let goblin = Unit(id: 2, kind: .goblin, maxHP: 1, hp: 1)
+    precondition(sky.remaining(wisp) < sky.remaining(goblin) - 400)
+    // Menders heal neighbours every 2.5 seconds.
+    let (mended, glow) = arena(.rime, kinds: [.mender, .goblin], steps: 2) { $0.tick = 0.01 }
+    precondition(glow.contains { if case .heal = $0 { true } else { false } } && mended.units[1].hp > 490)
+    // Runes change towers: Ricochet bounces, Phoenix spreads fire on burning deaths.
+    var rune = Profile()
+    rune.renown = 30
+    rune.book.runes = [.ricochet, .phoenix]
+    rune.socket(.ricochet)
+    precondition(arena(.archer, profile: rune).0.units.allSatisfy { $0.hp < 500 })
+    rune.renown = 150
+    rune.socket(.phoenix)
+    let (pyre, wings) = arena(.kiln, profile: rune, steps: 2) { $0.burn = 3; $0.burnDPS = 5; $0.hp = 1 }
+    precondition(wings.contains { if case .strike(_, _, .phoenix) = $0 { true } else { false } })
+    _ = pyre
+    // Profiles written before the ledger existed still decode.
+    var bare = try JSONSerialization.jsonObject(with: JSONEncoder().encode(Profile())) as! [String: Any]
+    bare["ledger"] = nil
+    let restoredProfile = try JSONDecoder().decode(Profile.self, from: JSONSerialization.data(withJSONObject: bare))
+    precondition(restoredProfile.book.runes.isEmpty && restoredProfile.level == 1)
+
     // A version 1 save keeps its profile and mission but restarts the battle on the new map.
     var old = Campaign()
     old.profile.ore = 77
@@ -228,6 +395,6 @@ import Foundation
       Campaign.self, from: JSONSerialization.data(withJSONObject: json))
     precondition(migrated.version == 2 && migrated.profile.ore == 77)
     precondition(migrated.battle.mission.id == 4 && migrated.battle.forts.isEmpty && migrated.battle.gold == 140)
-    print("Placement, paths, combat, rewards, losses, idle cap and mid-wave restore passed")
+    print("Levels, runes, reactions, new foes, heroics, placement, paths, combat, rewards, losses, idle cap and mid-wave restore passed")
   }
 }

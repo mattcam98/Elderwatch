@@ -45,12 +45,30 @@ import Foundation
     return best?.1
   }
 
-  static func play(_ id: Int, _ style: Style) -> (won: Bool, lives: Int, wave: Int) {
+  /// Geared runs give the profile the renown, sockets and runes a player would plausibly hold:
+  /// rare runes on the first road, epics from the second Pilgrimage tier onwards, legendaries late.
+  static func play(_ id: Int, _ style: Style, geared: Bool = false, heroic: Bool = false)
+    -> (won: Bool, lives: Int, wave: Int)
+  {
     var p = Profile()
-    p.clears = Set(0..<min(id, 9))
+    p.clears = Set(0..<min(heroic ? 9 : id, 9))
     p.renown = 20 * p.clears.count  // first-clear renown alone
     if let hero = style.hero { p.hero = hero }
-    var b = Battle(mission: Mission(id: id))
+    if geared {
+      p.renown += 30 + (heroic ? 150 : 0)
+      let cap: Rarity = heroic || id >= 6 ? .legendary : id >= 3 ? .epic : .rare
+      var towers = [Tower]()
+      for t in style.deck where !towers.contains(t) && p.has(t) { towers.append(t) }
+      for t in towers.prefix(p.sockets) {
+        let rune = Rune.allCases.filter { $0.tower == t && $0.rarity <= cap }.last!
+        p.book.runes.insert(rune)
+        p.socket(rune)
+      }
+    }
+    var mission = Mission(id: id)
+    if heroic { mission.heroic = true }
+    var b = Battle(mission: mission)
+    b.gold += p.startGold
     let lane = samples(b.layout)
     let deck = style.deck.filter { p.has($0) }
     while !b.finished {
@@ -90,16 +108,28 @@ import Foundation
   static func main() {
     setvbuf(stdout, nil, _IOLBF, 0)
     let only = CommandLine.arguments.dropFirst().compactMap { Int($0) }
+    table("Fresh", only, minimum: 2) { play($0, $1) }
+    table("Geared", only, minimum: 3) { play($0, $1, geared: true) }
+    table("Heroic", only.filter { $0 < 9 }, minimum: 2, missions: 0..<9) {
+      play($0, $1, geared: true, heroic: true)
+    }
+  }
+
+  static func table(
+    _ title: String, _ only: [Int], minimum: Int, missions: Range<Int> = 0..<12,
+    _ run: (Int, Style) -> (won: Bool, lives: Int, wave: Int)
+  ) {
+    print("\n" + title)
     print("mission".padding(toLength: 9, withPad: " ", startingAt: 0)
       + styles.map { $0.name.padding(toLength: 12, withPad: " ", startingAt: 0) }.joined())
     var wins = [Int](repeating: 0, count: styles.count)
     var flawless = [Int](repeating: 0, count: styles.count)
     var thin = [Int]()
-    for id in 0..<12 where only.isEmpty || only.contains(id) {
+    for id in missions where only.isEmpty || only.contains(id) {
       var row = String(id).padding(toLength: 9, withPad: " ", startingAt: 0)
       var routes = 0
       for (k, style) in styles.enumerated() {
-        let r = play(id, style)
+        let r = run(id, style)
         if r.won {
           routes += 1
           wins[k] += 1
@@ -108,12 +138,12 @@ import Foundation
         row += (r.won ? "♥\(r.lives)" : "✗w\(r.wave)").padding(toLength: 12, withPad: " ", startingAt: 0)
       }
       print(row + " routes \(routes)")
-      if routes < 2 { thin.append(id) }
+      if routes < minimum { thin.append(id) }
     }
     print("wins     " + wins.map { String($0).padding(toLength: 12, withPad: " ", startingAt: 0) }.joined())
     print("flawless " + flawless.map { String($0).padding(toLength: 12, withPad: " ", startingAt: 0) }.joined())
-    precondition(thin.isEmpty, "Missions \(thin) have fewer than two winning builds")
+    precondition(thin.isEmpty, "\(title): missions \(thin) have fewer than \(minimum) winning builds")
     // No build should win everything with gate health to spare.
-    precondition(!flawless.contains(only.isEmpty ? 12 : only.count), "One build is flawless everywhere")
+    precondition(!flawless.contains(missions.count), "\(title): one build is flawless everywhere")
   }
 }

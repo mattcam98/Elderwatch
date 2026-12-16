@@ -12,6 +12,7 @@ struct Panels: View {
     case .atlas: return "The bell roads"
     case .guild: return "The Brass Watch"
     case .forge: return "Guild forge"
+    case .runes: return "Runes"
     case .journal: return "Quest log"
     case .report:
       return b.mission.vigil ? "Vigil ended" : b.phase == .won ? "Road secured" : "The gate fell"
@@ -45,6 +46,7 @@ struct Panels: View {
             case .atlas: atlas
             case .guild: heroes
             case .forge: forge
+            case .runes: runes
             case .journal: quests
             case .options: settings
             case .report: report
@@ -59,7 +61,9 @@ struct Panels: View {
               detail(
                 "Your towers and gold for this run will be lost. Guild progress stays with you.")
               main("Leave and deploy") {
-                game.travel(game.destination.id, vigil: game.destination.vigil, confirm: false)
+                game.travel(
+                  game.destination.id, vigil: game.destination.vigil, heroic: game.destination.hard,
+                  confirm: false)
               }
               secondary("Keep defending") { game.show(nil) }
             }
@@ -146,13 +150,37 @@ struct Panels: View {
             .foregroundStyle(Color.gold)
           }.padding(8).plaque(mission == b.mission)
         }.allowsHitTesting(open).opacity(open ? 1 : 0.78)
-        if mission == b.mission { detail(mission.delve ? land.depths : land.story) }
+        if mission == b.mission && !b.mission.hard { detail(mission.delve ? land.depths : land.story) }
+        if i < 9 && p.clears.contains(i) {
+          let hero = Mission(id: i, heroic: true)
+          let won = p.book.heroics.contains(i)
+          let current = hero == b.mission && !b.finished
+          Button {
+            if current { game.show(nil) } else { game.travel(i, heroic: true) }
+          } label: {
+            HStack(spacing: 8) {
+              Image(systemName: won ? "shield.lefthalf.filled" : "shield")
+                .foregroundStyle(Color.legend)
+              VStack(alignment: .leading, spacing: 2) {
+                Text(current ? "Heroic • Current" : "Heroic " + mission.place).bold()
+                  .foregroundStyle(p.heroic(i) ? Color.legend : Color.mist)
+                Text(p.heroic(i) ? land.heroic : "Opens at level 4").font(.caption)
+                  .foregroundStyle(Color.mist)
+              }
+              Spacer()
+              if p.heroic(i) && !won {
+                Text("Epic rune").font(.caption.bold()).foregroundStyle(Color.epic)
+              }
+            }.padding(.horizontal, 10).padding(.vertical, 7).plaque(current)
+          }.allowsHitTesting(p.heroic(i)).opacity(p.heroic(i) ? 1 : 0.7)
+            .accessibilityIdentifier("heroic-\(i)")
+        }
       }
     }
   }
   var heroes: some View {
     Group {
-      section("Rank \(p.rank)  •  \(p.renown) renown")
+      LevelTrack(profile: p)
       detail(
         canChange
           ? "Change your hero and talents freely between waves."
@@ -184,7 +212,7 @@ struct Panels: View {
         }.allowsHitTesting(canChange)
       }
       section("II   •   Guild training")
-      if p.rank < 2 { detail("Opens at rank 2 • 25 renown") }
+      if p.rank < 2 { detail("Opens at level 2 • 25 renown") }
       ForEach(0..<2, id: \.self) { i in
         choice(
           i == 0 ? "Watchfire" : "Steward",
@@ -200,7 +228,7 @@ struct Panels: View {
         let rank = tier == 1 ? 3 : 5
         let open = p.rank >= rank
         section(tier == 1 ? "III   •   Discipline" : "IV   •   Mastery")
-        if !open { detail("Opens at rank \(rank) • \((rank - 1) * 25) renown") }
+        if !open { detail("Opens at level \(rank) • \((rank - 1) * 25) renown") }
         ForEach(0..<2, id: \.self) { i in
           let path = p.hero.paths[tier - 1][i]
           choice(path.name, path.perk, open && p.path(tier, is: i)) {
@@ -210,7 +238,18 @@ struct Panels: View {
           }.allowsHitTesting(open && canChange).opacity(open ? 1 : 0.78)
         }
       }
-      detail("Ranks 3–5 add 5 starting gold each. Rank 5 is the cap.")
+      section("The road ahead")
+      ForEach(2...Level.cap, id: \.self) { level in
+        HStack(alignment: .top) {
+          Text("\(level)").font(.system(size: 15, weight: .bold, design: .serif)).frame(width: 26)
+            .foregroundStyle(p.level >= level ? Color.gold : Color.mist)
+          Text(Level.unlocks(level).joined(separator: " • "))
+            .foregroundStyle(p.level >= level ? Color.paper : Color.mist)
+          Spacer()
+          Image(systemName: p.level >= level ? "checkmark.seal.fill" : "lock")
+            .foregroundStyle(p.level >= level ? Color.gold : Color.mist)
+        }.font(.footnote)
+      }
     }
   }
   func choice(_ name: String, _ subtitle: String, _ chosen: Bool, _ action: @escaping () -> Void)
@@ -280,7 +319,7 @@ struct Panels: View {
   var quests: some View {
     Group {
       section("Contracts • \(p.claimed.count) / \(Quest.allCases.count)")
-      detail("\(p.kills) enemies defeated on completed runs. Claim 10 ore per contract.")
+      detail("\(p.kills) enemies defeated on completed runs. Each contract pays 10 ore and 10 renown.")
       ForEach(Quest.allCases, id: \.self) { q in
         let done = p.claimed.contains(q)
         Button {
@@ -298,6 +337,22 @@ struct Panels: View {
           }.padding(12).plaque(!done && q.met(p))
         }.allowsHitTesting(!done && q.met(p))
       }
+      section("Codex • \(p.book.seen.count) discoveries")
+      detail("First sightings of foes and reactions are recorded here, each worth 5 renown.")
+      ForEach(Reaction.allCases, id: \.self) { r in
+        let found = p.book.seen.contains("reaction." + r.rawValue)
+        HStack(alignment: .top) {
+          Image(systemName: found ? "sparkles" : "questionmark.circle")
+            .foregroundStyle(found ? Color.gold : Color.mist).frame(width: 24)
+          VStack(alignment: .leading, spacing: 2) {
+            Text(found ? r.name : "Unknown reaction").bold()
+            detail(found ? r.recipe : "Two elements have yet to meet on the same foe.")
+          }
+        }
+      }
+      let foes = Foe.allCases.filter { p.book.seen.contains("foe." + $0.rawValue) }
+      detail("Foes met • " + (foes.isEmpty ? "none yet" : foes.map(\.name).joined(separator: ", "))
+        + " (\(foes.count) of \(Foe.allCases.count))")
       section("The bell roads")
       ForEach(Land.allCases, id: \.self) { land in
         if p.open(land.index) {
@@ -316,25 +371,97 @@ struct Panels: View {
   var report: some View {
     let won = b.phase == .won
     return Group {
-      Art(won ? "loot" : "boss").frame(height: 132).frame(maxWidth: .infinity)
-      section(b.mission.place + (b.lives == 12 ? " • Flawless" : ""))
+      Art(won ? "loot" : "boss").frame(height: 112).frame(maxWidth: .infinity)
+      section(b.mission.place + (b.mission.hard ? " • Heroic" : "") + (won && b.lives == 12 ? " • Flawless" : ""))
       detail(
         won
           ? b.mission.ending
-          : "Build where lanes meet or cross, so one tower covers both. Mix damage types, and bring sight for veiled shades. Save a skill for the boss."
+          : "Build where lanes meet or cross, so one tower covers both. Pair elements for reactions, and bring sight for veiled shades. Save a skill for the boss."
       )
       Text("\(b.kills) defeated  •  \(b.lives) gate health").bold()
-      Text(game.run.reward).font(.headline).foregroundStyle(Color.gold)
-      if won && b.mission.id < 8 {
+      if let haul = game.run.haul {
+        HaulView(game: game, haul: haul).id(game.run.reward)
+      } else {
+        Text(game.run.reward).font(.headline).foregroundStyle(Color.gold)
+      }
+      if won && b.mission.id < 8 && !b.mission.hard {
         let next = Mission(id: b.mission.id + 1)
         main("Next • \(next.land.name)") { game.travel(next.id) }
-      } else if won && b.mission.id == 8 {
+      } else if won && b.mission.id == 8 && !b.mission.hard {
         section("All nine roads secured")
         detail("Three delves have opened beneath the roads. Find them in the Atlas.")
       }
-      secondary(won ? "Replay" : "Try again") { game.travel(b.mission.id, vigil: b.mission.vigil) }
-      secondary("Open Atlas") { game.show(.atlas) }
-      secondary("Visit forge") { game.show(.forge) }
+      secondary(won ? "Replay" : "Try again") {
+        game.travel(b.mission.id, vigil: b.mission.vigil, heroic: b.mission.hard)
+      }
+      HStack {
+        secondary("Atlas") { game.show(.atlas) }
+        secondary("Runes") { game.show(.runes) }.accessibilityIdentifier("open-runes")
+      }
+    }
+  }
+
+  var runes: some View {
+    Group {
+      section("Sockets • \(p.book.sockets.count) of \(p.sockets)")
+      detail(
+        p.sockets == 0
+          ? "Reach level 2 to open your first rune socket. Runes drop from victories, more often when flawless."
+          : "Socket one rune per tower type. It changes every tower of that type. Swap freely between waves."
+            + (p.sockets < 5 ? " Next socket at level \(Level.sockets[p.sockets])." : ""))
+      ForEach(Tower.allCases, id: \.self) { t in
+        HStack(spacing: 10) {
+          Art(t.rawValue).frame(width: 40, height: 46)
+          VStack(alignment: .leading, spacing: 2) {
+            Text(t.name).bold()
+            if let r = p.rune(t) {
+              Text(r.name).font(.footnote.bold()).foregroundStyle(r.rarity.colour)
+            } else {
+              Text(p.has(t) ? "Empty" : "Locked tower").font(.footnote).foregroundStyle(Color.mist)
+            }
+          }
+          Spacer()
+          if let r = p.rune(t) { Image(systemName: r.symbol).foregroundStyle(r.rarity.colour) }
+        }.padding(8).plaque(p.rune(t) != nil)
+      }
+      section("Collection • \(p.book.runes.count) / \(Rune.allCases.count)")
+      detail(
+        "Rare runes refine a tower. Epics change how it fights. Legendaries add an ability. Every rune is unique: once all are found, finds become rune dust worth ore."
+          + (p.book.dust > 0 ? " Dust gathered: \(p.book.dust) ore." : ""))
+      if !canChange { detail("Finish the wave to swap runes.") }
+      ForEach(Rune.allCases, id: \.self) { r in
+        let owned = p.book.runes.contains(r)
+        let set = p.socketed(r)
+        let room = p.rune(r.tower) != nil || p.book.sockets.count < p.sockets
+        Button {
+          guard owned, canChange, room || set else {
+            if owned && !room { game.tell("All sockets are full. Free one or level up.") }
+            return
+          }
+          game.run.profile.socket(r)
+          game.feedback(set ? "click_001" : "confirmation_001", haptic: !set)
+          game.changed()
+        } label: {
+          HStack(spacing: 10) {
+            Image(systemName: owned ? r.symbol : "questionmark")
+              .font(.title3).frame(width: 30)
+              .foregroundStyle(owned ? r.rarity.colour : Color.mist.opacity(0.6))
+            VStack(alignment: .leading, spacing: 3) {
+              Text(owned ? r.name : "Undiscovered \(r.rarity.name.lowercased()) • \(r.tower.name)").bold()
+                .foregroundStyle(owned ? r.rarity.colour : Color.mist)
+              if owned { detail(r.perk) }
+            }
+            Spacer()
+            if owned {
+              Text(set ? "Socketed" : p.rune(r.tower) != nil ? "Swap" : room ? "Socket" : "Full").font(.caption.bold())
+                .foregroundStyle(set ? Color.gold : Color.mist)
+            }
+          }.padding(10).plaque(set)
+            .overlay(
+              RoundedRectangle(cornerRadius: 11).stroke(
+                owned && r.rarity == .legendary ? Color.legend.opacity(0.8) : .clear, lineWidth: 2))
+        }.accessibilityIdentifier("rune-" + r.rawValue)
+      }
     }
   }
 
@@ -399,6 +526,10 @@ struct Panels: View {
       section("Upgrades")
       detail(
         "Every tower has two paths of three ranks. Only one path can go past rank 1, so choose a role. Tap an upgrade once to read it and again to buy. Rank 3 unlocks a signature ability."
+      )
+      section("Levels, runes and reactions")
+      detail(
+        "Renown raises your level, and every level unlocks something. Runes drop from victories and change every tower of their type once socketed. Elements react on the same foe: Ember + Frost, Storm + Frost, Storm + Ember and Dawn + Archer. Cleared roads open Heroic versions at level 4."
       )
       section("Foes and counters")
       detail(

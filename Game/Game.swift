@@ -1,7 +1,7 @@
 import SpriteKit
 import SwiftUI
 
-enum Page { case atlas, guild, forge, journal, options, report, camp, help, abandon }
+enum Page { case atlas, guild, forge, runes, journal, options, report, camp, help, abandon }
 
 @MainActor final class Game: ObservableObject {
   var run: Campaign
@@ -23,10 +23,11 @@ enum Page { case atlas, guild, forge, journal, options, report, camp, help, aban
     if run.battle.phase != .fighting { return 20 }
     return run.profile.economy || ProcessInfo.processInfo.isLowPowerModeEnabled ? 30 : 60
   }
-  private let audio = Soundscape()
+  fileprivate let audio = Soundscape()
   private var notice: Task<Void, Never>?
-  private var ticks = 0
+  fileprivate var ticks = 0
   private var lastSound = -10
+  fileprivate var lastReact = -30
   private var blocked = false
   private var file = URL.applicationSupportDirectory.appendingPathComponent("Watch-v1.json")
   private var backup: URL { file.appendingPathExtension("backup") }
@@ -49,6 +50,30 @@ enum Page { case atlas, guild, forge, journal, options, report, camp, help, aban
           run.battle.build(t, at: p, profile: run.profile)
         }
         run.battle.start()
+      }
+      if ProcessInfo.processInfo.arguments.contains("-haul") {
+        // A disposable save that has just won Thornvale's Night watch for the first time.
+        file = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        run.profile.clears = [0, 1, 2]
+        run.profile.renown = 70
+        run.profile.book.runes = [.ricochet, .glacial]
+        run.profile.book.sinceLegend = 11
+        run.depart(3)
+        run.battle.wave = 4
+        run.battle.lives = 12
+        run.battle.kills = 40
+        run.battle.phase = .won
+        run.settle(roll: 42)
+      }
+      if ProcessInfo.processInfo.arguments.contains("-veteran") {
+        // A disposable level 10 save with runes to socket and Heroic roads open.
+        file = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        run.profile.clears = Set(0..<9)
+        run.profile.renown = 360
+        run.profile.book.runes = [.ricochet, .seeker, .pitch, .phoenix, .shackle, .coil, .skyforge, .halo]
+        run.profile.socket(.seeker)
+        run.profile.socket(.phoenix)
+        run.depart(0, heroic: true)
       }
       if ProcessInfo.processInfo.arguments.contains("-delve") {
         // A disposable late-game save: all roads cleared, rank 5, one delve done.
@@ -129,12 +154,12 @@ enum Page { case atlas, guild, forge, journal, options, report, camp, help, aban
     if run.profile.sound { Task { await audio.play(key) } }
     if haptic && run.profile.haptics { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
   }
-  func tell(_ message: String) {
+  func tell(_ message: String, for seconds: Double = 2.6) {
     notice?.cancel()
     note = message
     refresh()
     notice = Task { [weak self] in
-      try? await Task.sleep(for: .seconds(2.6))
+      try? await Task.sleep(for: .seconds(seconds))
       guard !Task.isCancelled else { return }
       self?.note = ""
       self?.refresh()
@@ -151,14 +176,15 @@ enum Page { case atlas, guild, forge, journal, options, report, camp, help, aban
     feedback()
     refresh()
   }
-  func travel(_ id: Int, vigil: Bool = false, confirm: Bool = true) {
+  func travel(_ id: Int, vigil: Bool = false, heroic: Bool = false, confirm: Bool = true) {
     guard run.profile.open(id) else { return }
     if confirm && run.battle.wave > 0 && !run.battle.finished {
       destination = Mission(id: id, vigil: vigil)
+      if heroic { destination.heroic = true }
       show(.abandon)
       return
     }
-    run.depart(id, vigil: vigil)
+    run.depart(id, vigil: vigil, heroic: heroic)
     selected = nil
     armed = nil
     pick = nil
@@ -298,6 +324,7 @@ enum Page { case atlas, guild, forge, journal, options, report, camp, help, aban
     let events = run.battle.advance(profile)
     field.effects(events)
     ticks += 1
+    discover(events)
     if profile.sound, ticks - lastSound >= 6,
       events.contains(where: {
         if case .shot = $0 { return true }
@@ -325,6 +352,28 @@ enum Page { case atlas, guild, forge, journal, options, report, camp, help, aban
       return false
     }) {
       feedback("error_002", haptic: true)
+    }
+  }
+}
+
+extension Game {
+  /// First sightings of reactions and foes are announced and pay a little renown.
+  fileprivate func discover(_ events: [Effect]) {
+    for event in events {
+      guard case .reaction(let r, _) = event else { continue }
+      if run.profile.sound, ticks - lastReact >= 10 {
+        lastReact = ticks
+        Task { await audio.play("react") }
+      }
+      if run.profile.discover("reaction." + r.rawValue) {
+        tell("Discovered • \(r.name) • +5 renown", for: 4)
+        feedback("epic", haptic: true)
+      }
+    }
+    guard ticks % 15 == 0 else { return }
+    for kind in Set(run.battle.units.map(\.kind)) where run.profile.discover("foe." + kind.rawValue) {
+      tell("New foe • " + kind.hint, for: 4.5)
+      feedback("rare")
     }
   }
 }

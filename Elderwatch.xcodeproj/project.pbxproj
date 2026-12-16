@@ -7,11 +7,15 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		082EE5CB14F320C7C83D9DA7 /* Rewards.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5FB24BD1A78141B7C39B60B /* Rewards.swift */; };
+		10C6B469F94B91E3460B7322 /* Loot.swift in Sources */ = {isa = PBXBuildFile; fileRef = B34CAA9898C343478A36718D /* Loot.swift */; };
 		1406E9E15E07198AC09759BC /* Profile.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7FD7F8F96AC65E3879875E /* Profile.swift */; };
 		1ED8159EDC0EEC3580CCE8DE /* World.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C1705D3B46E6E25EECC461 /* World.swift */; };
 		37B0B644E492CC5CA064681D /* wolf.png in Resources */ = {isa = PBXBuildFile; fileRef = 1C76074B939F421E029FA516 /* wolf.png */; };
+		3EF01494DCC45BFA6BD162C7 /* legendary.wav in Resources */ = {isa = PBXBuildFile; fileRef = 4505774DA26EF33878F571C7 /* legendary.wav */; };
 		4074B00312CF5405B9AF3AC3 /* kiln.png in Resources */ = {isa = PBXBuildFile; fileRef = 0118883690A1F340B5D76FE9 /* kiln.png */; };
 		461840FC5C04ACC3D5722462 /* spark.wav in Resources */ = {isa = PBXBuildFile; fileRef = 41C71CD88BF0343137643D92 /* spark.wav */; };
+		49310A1D06B5EA60ED64E97D /* rare.wav in Resources */ = {isa = PBXBuildFile; fileRef = CB1F987C7CC311F9DBB509E5 /* rare.wav */; };
 		493F2434C67817ED73FEEE6B /* ranger.png in Resources */ = {isa = PBXBuildFile; fileRef = E8B3776C26F24C68393A6984 /* ranger.png */; };
 		53B000BBB3D45FC03BCA4F41 /* rime.png in Resources */ = {isa = PBXBuildFile; fileRef = 0885621C7225A3D0E9410433 /* rime.png */; };
 		64F20D16DA10F7931EF6094B /* mage.png in Resources */ = {isa = PBXBuildFile; fileRef = 07138A88E126EF0B3671B671 /* mage.png */; };
@@ -20,17 +24,20 @@
 		8305F5988F56B0669DCF312B /* coin.png in Resources */ = {isa = PBXBuildFile; fileRef = F8A5BC28D3C0209AC4EABEA7 /* coin.png */; };
 		8AA6BC1B1BBB5D985EE02994 /* Map.swift in Sources */ = {isa = PBXBuildFile; fileRef = 734F616F23F3E5F91F8AA4D9 /* Map.swift */; };
 		8E398B826F729B7034173419 /* WatchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4ABAC172A89CCD5EC305FE76 /* WatchView.swift */; };
+		9532DC190987E6BBC6F9D1F6 /* epic.wav in Resources */ = {isa = PBXBuildFile; fileRef = 1015A57EC7370C788961A764 /* epic.wav */; };
 		A374E01242D037366CF5AEE4 /* confirmation_001.wav in Resources */ = {isa = PBXBuildFile; fileRef = 894A8C743E430F8461CD2AA6 /* confirmation_001.wav */; };
 		A59A4E2F01E93B2093571214 /* sun.png in Resources */ = {isa = PBXBuildFile; fileRef = 3E4F054B50E783B9FDE950EA /* sun.png */; };
 		AA3E0219CE3BC21E8EF68D35 /* WatchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1603CAA38031A2E329EF6B8 /* WatchTests.swift */; };
 		AC86221710B29E95115079DA /* error_002.wav in Resources */ = {isa = PBXBuildFile; fileRef = 6D3873D1D9B3C5E40B37F289 /* error_002.wav */; };
 		AFDF8F37299AE47E5A6D60FA /* goblin.png in Resources */ = {isa = PBXBuildFile; fileRef = FCFF7D312E3ADBDF6C875BE9 /* goblin.png */; };
 		B432ADB9363FE925196036B1 /* boss.png in Resources */ = {isa = PBXBuildFile; fileRef = 1269EABEB167BE5000318A7C /* boss.png */; };
+		B866FF358384A26614B8EED6 /* react.wav in Resources */ = {isa = PBXBuildFile; fileRef = 6EF3794C5EE39645B6BB18FF /* react.wav */; };
 		C3D874894EA35117E8FCCD4C /* Arsenal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22E458E2E9A826B254DBA969 /* Arsenal.swift */; };
 		C88D041DA327BF61C9A2ABD9 /* Battle.swift in Sources */ = {isa = PBXBuildFile; fileRef = D85FB1C045638EF62DD8AC07 /* Battle.swift */; };
 		CC1F6C4D390F30C64BDB055B /* Panels.swift in Sources */ = {isa = PBXBuildFile; fileRef = A94C78982056AD4ADE742E7F /* Panels.swift */; };
 		CD2151BCABB79CEDE65831A8 /* click_001.wav in Resources */ = {isa = PBXBuildFile; fileRef = 4C22C5A068451916D6BDD7F3 /* click_001.wav */; };
 		D05C306B1ABC4033C74B7BC2 /* Soundscape.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DFC5AE3F186E0F09E201465 /* Soundscape.swift */; };
+		D44DAD599AD4C807A32A8643 /* levelup.wav in Resources */ = {isa = PBXBuildFile; fileRef = 7A1A13876BBBB3774C124480 /* levelup.wav */; };
 		D47E49AADB4B64511764A91C /* archer.png in Resources */ = {isa = PBXBuildFile; fileRef = 07D64F3EF72E68E7F94E5C79 /* archer.png */; };
 		D62E1A17D58B30BFDD3E4DBB /* loot.png in Resources */ = {isa = PBXBuildFile; fileRef = 336CA4F4921AED20B0C3A00A /* loot.png */; };
 		DC76A3A75015EDDF9B364B65 /* roads.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 7FC8683351E8D22903A8B77D /* roads.m4a */; };
@@ -60,6 +67,7 @@
 		07138A88E126EF0B3671B671 /* mage.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = mage.png; sourceTree = "<group>"; };
 		07D64F3EF72E68E7F94E5C79 /* archer.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = archer.png; sourceTree = "<group>"; };
 		0885621C7225A3D0E9410433 /* rime.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = rime.png; sourceTree = "<group>"; };
+		1015A57EC7370C788961A764 /* epic.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = epic.wav; sourceTree = "<group>"; };
 		1269EABEB167BE5000318A7C /* boss.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = boss.png; sourceTree = "<group>"; };
 		1C76074B939F421E029FA516 /* wolf.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = wolf.png; sourceTree = "<group>"; };
 		22E458E2E9A826B254DBA969 /* Arsenal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Arsenal.swift; sourceTree = "<group>"; };
@@ -69,6 +77,7 @@
 		3E4F054B50E783B9FDE950EA /* sun.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = sun.png; sourceTree = "<group>"; };
 		3E94808BCB39C41C5DF136F6 /* storm.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = storm.png; sourceTree = "<group>"; };
 		41C71CD88BF0343137643D92 /* spark.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = spark.wav; sourceTree = "<group>"; };
+		4505774DA26EF33878F571C7 /* legendary.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = legendary.wav; sourceTree = "<group>"; };
 		4ABAC172A89CCD5EC305FE76 /* WatchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchView.swift; sourceTree = "<group>"; };
 		4C22C5A068451916D6BDD7F3 /* click_001.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = click_001.wav; sourceTree = "<group>"; };
 		4CB883B25B4522EA05CECD6D /* golem.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = golem.png; sourceTree = "<group>"; };
@@ -76,9 +85,11 @@
 		5DABA4B60758DFE813D23496 /* ElderwatchUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ElderwatchUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		5DFC5AE3F186E0F09E201465 /* Soundscape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Soundscape.swift; sourceTree = "<group>"; };
 		6D3873D1D9B3C5E40B37F289 /* error_002.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = error_002.wav; sourceTree = "<group>"; };
+		6EF3794C5EE39645B6BB18FF /* react.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = react.wav; sourceTree = "<group>"; };
 		6FFA5BF406839B53EA5E8923 /* reward.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = reward.wav; sourceTree = "<group>"; };
 		734F616F23F3E5F91F8AA4D9 /* Map.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Map.swift; sourceTree = "<group>"; };
 		7A120014DF7FD757D89A11FB /* knight.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = knight.png; sourceTree = "<group>"; };
+		7A1A13876BBBB3774C124480 /* levelup.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = levelup.wav; sourceTree = "<group>"; };
 		7BFD2C6EFDF1DECE7F416C88 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		7FC8683351E8D22903A8B77D /* roads.m4a */ = {isa = PBXFileReference; path = roads.m4a; sourceTree = "<group>"; };
 		894A8C743E430F8461CD2AA6 /* confirmation_001.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = confirmation_001.wav; sourceTree = "<group>"; };
@@ -87,8 +98,11 @@
 		A94C78982056AD4ADE742E7F /* Panels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Panels.swift; sourceTree = "<group>"; };
 		B13B5B1C1D289200FB41AC17 /* glass_001.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = glass_001.wav; sourceTree = "<group>"; };
 		B209C5CBF9C20B380543933F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		B34CAA9898C343478A36718D /* Loot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Loot.swift; sourceTree = "<group>"; };
+		B5FB24BD1A78141B7C39B60B /* Rewards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rewards.swift; sourceTree = "<group>"; };
 		C1603CAA38031A2E329EF6B8 /* WatchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchTests.swift; sourceTree = "<group>"; };
 		C32A9DEF5E7E64929291E511 /* Game.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Game.swift; sourceTree = "<group>"; };
+		CB1F987C7CC311F9DBB509E5 /* rare.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = rare.wav; sourceTree = "<group>"; };
 		D85FB1C045638EF62DD8AC07 /* Battle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Battle.swift; sourceTree = "<group>"; };
 		DA7FD7F8F96AC65E3879875E /* Profile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Profile.swift; sourceTree = "<group>"; };
 		E8B3776C26F24C68393A6984 /* ranger.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = ranger.png; sourceTree = "<group>"; };
@@ -112,6 +126,7 @@
 			children = (
 				22E458E2E9A826B254DBA969 /* Arsenal.swift */,
 				D85FB1C045638EF62DD8AC07 /* Battle.swift */,
+				B34CAA9898C343478A36718D /* Loot.swift */,
 				734F616F23F3E5F91F8AA4D9 /* Map.swift */,
 				DA7FD7F8F96AC65E3879875E /* Profile.swift */,
 				A1C1705D3B46E6E25EECC461 /* World.swift */,
@@ -132,8 +147,13 @@
 			children = (
 				4C22C5A068451916D6BDD7F3 /* click_001.wav */,
 				894A8C743E430F8461CD2AA6 /* confirmation_001.wav */,
+				1015A57EC7370C788961A764 /* epic.wav */,
 				6D3873D1D9B3C5E40B37F289 /* error_002.wav */,
 				B13B5B1C1D289200FB41AC17 /* glass_001.wav */,
+				4505774DA26EF33878F571C7 /* legendary.wav */,
+				7A1A13876BBBB3774C124480 /* levelup.wav */,
+				CB1F987C7CC311F9DBB509E5 /* rare.wav */,
+				6EF3794C5EE39645B6BB18FF /* react.wav */,
 				6FFA5BF406839B53EA5E8923 /* reward.wav */,
 				7FC8683351E8D22903A8B77D /* roads.m4a */,
 				41C71CD88BF0343137643D92 /* spark.wav */,
@@ -172,6 +192,7 @@
 				9A15B2770884AF58B7BC4449 /* Painter.swift */,
 				A94C78982056AD4ADE742E7F /* Panels.swift */,
 				7BFD2C6EFDF1DECE7F416C88 /* PrivacyInfo.xcprivacy */,
+				B5FB24BD1A78141B7C39B60B /* Rewards.swift */,
 				5DFC5AE3F186E0F09E201465 /* Soundscape.swift */,
 				4ABAC172A89CCD5EC305FE76 /* WatchView.swift */,
 				92E80B3B6F38ACB7022BD49A /* Art */,
@@ -274,15 +295,20 @@
 				CD2151BCABB79CEDE65831A8 /* click_001.wav in Resources */,
 				8305F5988F56B0669DCF312B /* coin.png in Resources */,
 				A374E01242D037366CF5AEE4 /* confirmation_001.wav in Resources */,
+				9532DC190987E6BBC6F9D1F6 /* epic.wav in Resources */,
 				AC86221710B29E95115079DA /* error_002.wav in Resources */,
 				F8EFE3C1232103883332C07D /* glass_001.wav in Resources */,
 				AFDF8F37299AE47E5A6D60FA /* goblin.png in Resources */,
 				F3AAC114B58A19B1E14AC7CE /* golem.png in Resources */,
 				4074B00312CF5405B9AF3AC3 /* kiln.png in Resources */,
 				F1CCE1FA369B8FF617BB723A /* knight.png in Resources */,
+				3EF01494DCC45BFA6BD162C7 /* legendary.wav in Resources */,
+				D44DAD599AD4C807A32A8643 /* levelup.wav in Resources */,
 				D62E1A17D58B30BFDD3E4DBB /* loot.png in Resources */,
 				64F20D16DA10F7931EF6094B /* mage.png in Resources */,
 				493F2434C67817ED73FEEE6B /* ranger.png in Resources */,
+				49310A1D06B5EA60ED64E97D /* rare.wav in Resources */,
+				B866FF358384A26614B8EED6 /* react.wav in Resources */,
 				F316CBECDF50AFECD738F760 /* reward.wav in Resources */,
 				53B000BBB3D45FC03BCA4F41 /* rime.png in Resources */,
 				DC76A3A75015EDDF9B364B65 /* roads.m4a in Resources */,
@@ -313,10 +339,12 @@
 				C88D041DA327BF61C9A2ABD9 /* Battle.swift in Sources */,
 				E4C28960105D7F049D79FCAA /* Field.swift in Sources */,
 				E4FA1ED3EC8B46BF429EE2F7 /* Game.swift in Sources */,
+				10C6B469F94B91E3460B7322 /* Loot.swift in Sources */,
 				8AA6BC1B1BBB5D985EE02994 /* Map.swift in Sources */,
 				EFDC49A87A8884794E6CEC4E /* Painter.swift in Sources */,
 				CC1F6C4D390F30C64BDB055B /* Panels.swift in Sources */,
 				1406E9E15E07198AC09759BC /* Profile.swift in Sources */,
+				082EE5CB14F320C7C83D9DA7 /* Rewards.swift in Sources */,
 				D05C306B1ABC4033C74B7BC2 /* Soundscape.swift in Sources */,
 				8E398B826F729B7034173419 /* WatchView.swift in Sources */,
 				1ED8159EDC0EEC3580CCE8DE /* World.swift in Sources */,

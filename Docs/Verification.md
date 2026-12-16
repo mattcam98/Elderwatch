@@ -35,9 +35,17 @@ Built with Xcode 27.2 on Apple silicon. The selected simulator was iPhone 17 wit
 - Xcode UI tests passed (3 of 3). They place towers by map coordinates, check a refused road placement, buy an upgrade with the two-tap confirmation, cycle the aim and win Thornvale with eight Archers. A manual simulator session placed towers by tap and drag and checked the blocked-ground overlay. In the `-demo` battle average app CPU over 20 s was 17.2% and 18.0%, close to the 15.4–17.0% before this pass.
 - Not done in this pass: device profiling, a human playtest of the new maps and the upgrade paths, and new tower art for upgraded ranks. Ranks are shown with pips and a rune circle at rank 3.
 
+## Progression pass • 16 December 2026
+
+- Added watch levels 1–15 with an unlock at every level, 15 unique runes in three rarities with five sockets, four elemental reactions, three foes (Warden, Wisp, Mender), Heroic roads with land rules, a discovery codex and six contracts. The design is in [Progression.md](Progression.md). Profile data lives in an optional ledger, so earlier saves decode. The rules case strips the ledger and decodes the result.
+- `Tools/check.sh` passed. About 40 new rule checks cover levels, sockets and swaps, a rune on every first clear without duplicates, bad-luck protection, rune dust, level-up notes, Heroic gating, foe health, roster and rewards, foe introduction order, each reaction (including Ashfall blocking fire), Warden shields against lightning and arrows, Wisps out of Ember and Frost reach on their shorter sky road, Mender healing, Ricochet and Phoenix Cinder. The checks found one bug: Heroic Thornvale had no Wardens despite its rule. Heroic roads now field every foe type.
+- Balance: the first reaction tuning made mixed builds flawless almost everywhere. Reaction damage was cut and foe health raised. Geared Archers dominated, so Galeheart, Ricochet, Seeker and Pinpoint were reduced. The sweep now runs fresh, geared and Heroic tables (231 runs). Every mission has 2–6 winning builds fresh, 3–6 geared and 2–6 Heroic. No build is flawless everywhere. Geared mono-Archers still win all 12 missions.
+- Xcode UI tests passed (4 of 4). A new test reveals the haul (level 4 and a legendary rune), sockets it, swaps a Storm rune on a level 10 save and finds the Heroic entry in the Atlas. Xcode updated itself during the pass. The simulator service restarted, and the tests were rerun on the new version. In the `-demo` battle average app CPU over 20 s was 18.2% and 17.4%, against 17.2% and 18.0% before. An unsigned Release build for generic iOS succeeded.
+- Not done in this pass: no device profiling, no human playtest of drop pacing or Heroic difficulty, and no new art. Wardens and Menders are tinted existing sprites. Wisps are procedural.
+
 ## Simulator previews
 
 Reduced-size captures. Battle, Atlas, Placing and Upgrades come from the placement pass. The others predate it.
 
-[Battle](Preview/Battle.png) · [Placing](Preview/Placing.png) · [Upgrades](Preview/Upgrades.png) · [Atlas](Preview/Atlas.png) · [Heroes](Preview/Heroes.png) · [Forge](Preview/Forge.png) · [Victory](Preview/Victory.png) · Maps: [Thornvale](Preview/Maps/vale.png), [Cinder Abbey](Preview/Maps/abbey.png), [Deep Choir](Preview/Maps/vault.png)
+[Battle](Preview/Battle.png) · [Placing](Preview/Placing.png) · [Upgrades](Preview/Upgrades.png) · [Atlas](Preview/Atlas.png) · [Heroes](Preview/Heroes.png) · [Forge](Preview/Forge.png) · [Victory](Preview/Victory.png) · [Haul](Preview/Haul.png) · [Runes](Preview/Runes.png) · Maps: [Thornvale](Preview/Maps/vale.png), [Cinder Abbey](Preview/Maps/abbey.png), [Deep Choir](Preview/Maps/vault.png)
 
