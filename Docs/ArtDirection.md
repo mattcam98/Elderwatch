@@ -27,7 +27,7 @@ All renders come from [Tools/Blender](../Tools/Blender) through `python Tools/ar
 - Foes: square frames, ground at 12% of the height, facing +X (right) and turned 25° towards the camera. The field mirrors them for leftward lanes.
 - Render at 2× and downsample in premultiplied space.
 - Foe strips: `walk-<name>.png`, square frames left to right, one continuous phase so the last frame loops into the first. Field plays the whole cycle in the time it takes to walk half a body width. The Warden has 8 frames: 0–3 shield intact, 4–7 broken.
-- Lands: Tools/Blender/lands/land.py bakes 1086 × 1448 from `.art/maps.json`, with the camera tilted 30° from vertical and ground stretched so map points land on their pixels. Art.py adds portal-coloured entry fog and a vignette, then saves JPEG quality 90.
+- Lands: Tools/Blender/lands/land.py bakes 1086 × 1448 from `.art/maps.json`, with the camera tilted 30° from vertical and ground stretched so map points land on their pixels. Art.py adds portal-coloured entry fog, a per-land vignette and a warm-to-cool grade, then saves JPEG quality 90. Props live in `lands/props.py`: tall ones only where building is already blocked (obstacles, edges, banks, rims), flat decals on open ground.
 
 ## Combat effects
 

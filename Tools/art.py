@@ -22,7 +22,7 @@ BLENDER = os.environ.get("BLENDER", r"C:\Program Files\Blender Foundation\Blende
 INK = (27, 22, 34)
 CELL = (192, 224)
 TOWERS = ["archer", "kiln", "rime", "storm", "sun", "thorn", "ballista", "belfry"]
-FOES = ["goblin", "wolf", "golem", "shade", "boss", "warden", "mender"]
+FOES = ["goblin", "wolf", "golem", "shade", "boss", "warden", "mender", "ram"]
 HEROES = ["knight", "ranger", "mage"]
 
 
@@ -208,7 +208,7 @@ def field(out):
         fw = strip.height  # frames are square or near-square; width per frame recorded by count
         count = max(1, round(strip.width / fw))
         frame = strip.crop((0, 0, strip.width // count, strip.height))
-        width = 150 if name == "boss" else 96 if name in ("golem", "warden") else 82
+        width = {"boss": 150, "golem": 96, "warden": 92, "ram": 124}.get(name, 82)
         frame = frame.resize((width, round(width * frame.height / frame.width)), Image.LANCZOS)
         x, y = 120 + k * 135, 1180
         scene.alpha_composite(frame, (x - width // 2, y - round(frame.height * 0.88)))
@@ -219,6 +219,10 @@ def field(out):
 
 
 PORTAL = {"vale": (26, 34, 22), "abbey": (42, 22, 13), "vault": (36, 20, 49)}
+VIGNETTE = {"vale": 0.35, "abbey": 0.45, "vault": 0.55}
+GRADE = {"vale": ((1.03, 1.01, 0.96), (0.97, 0.98, 1.0)),   # warm late morning
+         "abbey": ((1.06, 0.96, 0.84), (0.8, 0.72, 0.88)),  # amber dusk sliding to violet
+         "vault": ((0.96, 1.02, 1.06), (0.84, 0.86, 1.0))}  # cool, falling off towards the gate
 
 
 def lands(name):
@@ -246,8 +250,12 @@ def lands(name):
         ex, ey = min(max(ex, 0), 1086), min(max(ey, 0), 1448)
         f = np.clip(1 - np.hypot(xx - ex, yy - ey) / 170, 0, 1) ** 1.6 * 0.75
         a = a * (1 - f[..., None]) + portal * f[..., None]
-    v = np.clip((np.hypot(xx - 543, yy - 724) / 1000 - 0.62) / 0.4, 0, 1) * 0.35
+    v = np.clip((np.hypot(xx - 543, yy - 724) / 1000 - 0.62) / 0.4, 0, 1) * VIGNETTE[name]
     a = a * (1 - v[..., None]) + portal * v[..., None]
+    # Grade: the sun's side (top left) a little warmer, the far side cooler, per land.
+    lit, dusk = (np.array(c, dtype=np.float32) for c in GRADE[name])
+    t = np.clip((xx / 1086 + yy / 1448) / 2, 0, 1)[..., None]
+    a = a * (lit * (1 - t) + dusk * t)
     Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).save(
         os.path.join(ART, f"land-{name}.jpg"), quality=90, optimize=True, progressive=False)
 
