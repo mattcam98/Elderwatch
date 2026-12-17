@@ -83,4 +83,9 @@ render("horn", 2.0, [
 ])
 # Boss defeated: a heavy impact with a falling bell.
 render("slam", 1.2, [(0, 5, 0.4, 0.9, "noise"), (0, 36, 0.6, 0.6, "brass"), (0.05, 60, 1.0, 0.35, "bell")])
-print("Wrote rare, epic, legendary, levelup, react, crit, horn and slam to", root)
+# A ram's shell cracks: a dry splintering burst with a brittle ring.
+render("crack", 0.5, [(0, 70, 0.12, 0.8, "noise"), (0.01, 93, 0.45, 0.4, "glass"), (0.03, 86, 0.3, 0.3, "glass")])
+# A heavy unit approaches: a low double beat, distinct from the boss horn.
+render("rumble", 1.0, [(0, 4, 0.25, 0.8, "noise"), (0, 31, 0.4, 0.5, "pad"),
+                       (0.32, 4, 0.25, 0.7, "noise"), (0.32, 29, 0.5, 0.45, "pad")])
+print("Wrote rare, epic, legendary, levelup, react, crit, horn, slam, crack and rumble to", root)

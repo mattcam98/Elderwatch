@@ -86,6 +86,8 @@ enum Effect {
   case line(Point, Point, Strike)
   case heal(Point, Double)
   case shieldBreak(Point)
+  /// A Siege Ram's shell cracks at half health: its wolves are coming.
+  case crack(Point)
   case mercy(Point)
   case arrival(Foe)
   case supplies(Int)
@@ -145,7 +147,19 @@ struct Battle: Codable {
   var silenced: Bool { mission.hard && mission.land == .vault }
   var finished: Bool { phase == .won || phase == .lost }
   var next: Int { min(mission.waves, wave + (phase == .ready ? 1 : 0)) }
-  var incoming: Foe { mission.isBoss(next) ? .boss : mission.pattern(next)[0] }
+  /// The foe that defines the next wave's problem, for its preview.
+  var incoming: Foe {
+    switch mission.formation(next) {
+    case .boss: return .boss
+    case .rush: return .wolf
+    case .column: return .golem
+    case .veil: return .shade
+    case .sky: return .wisp
+    case .escort: return .mender
+    case .carrier: return .ram
+    case .file, .packs: return mission.pattern(next)[0]
+    }
+  }
   var preview: String {
     incoming == .boss
       ? (next == mission.waves ? mission.lord : mission.land.boss) + " • " + mission.land.power
@@ -635,7 +649,7 @@ struct Battle: Codable {
       }
     }
     for u in units where u.hp > 0 && remaining(u) <= 0 {
-      lives = max(0, lives - u.kind.leak)
+      if !mission.sandbox { lives = max(0, lives - u.kind.leak) }
       if u.kind.leak >= breach?.foe.leak ?? 0 {
         let spotted = forts.indices.contains { forts[$0].kind == .sun || (forts[$0].kind == .archer && forts[$0].has(0, 2)) || aura($0).sight }
         breach = Breach(foe: u.kind, health: u.hp / u.maxHP, unseen: u.kind.veiled && u.sear <= 0 && !spotted)
@@ -911,6 +925,11 @@ struct Battle: Codable {
     for i in units.indices where units[i].shield <= 0 && units[i].kind.shield > 0 && !units[i].broke {
       units[i].broke = true
       events.append(.shieldBreak(position(units[i])))
+    }
+    for i in units.indices
+    where units[i].kind == .ram && !units[i].broke && units[i].hp > 0 && units[i].hp < units[i].maxHP / 2 {
+      units[i].broke = true
+      events.append(.crack(position(units[i])))
     }
     reap(&events, profile)
     if pending.isEmpty && units.isEmpty {

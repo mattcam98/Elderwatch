@@ -136,7 +136,7 @@ struct Panels: View {
         main("Leave this run") {
           game.travel(
             game.destination.id, vigil: game.destination.vigil, heroic: game.destination.hard,
-            confirm: false)
+            trial: game.destination.sandbox, confirm: false)
         }
         secondary("Keep defending") { game.show(nil) }
       }
@@ -353,7 +353,7 @@ struct Panels: View {
       } else {
         ForEach(Land.allCases, id: \.self) { land in
           let mission = Mission(id: land.index, vigil: true)
-          let current = b.mission.vigil && b.mission.land == land && !b.finished
+          let current = b.mission.vigil && !b.mission.sandbox && b.mission.land == land && !b.finished
           Button {
             if current { game.show(nil) } else { game.travel(land.index, vigil: true) }
           } label: {
@@ -363,6 +363,24 @@ struct Panels: View {
               if current { Pill("Current", .gold) } else { Mark("right", 16) }
             }
           }
+        }
+      }
+      GroupLabel(title: "Training yard", note: "50,000 gold, no hearts lost, no rewards. Try finished paths against every foe.")
+      if !p.clears.contains(0) {
+        empty("Clear Thornvale to open the training yard.")
+      } else {
+        ForEach(Land.allCases.filter { p.open($0.index) }, id: \.self) { land in
+          let current = b.mission.sandbox && b.mission.land == land
+          Button {
+            if current { game.show(nil) } else { game.travel(land.index, trial: true) }
+          } label: {
+            Row(title: land.name, subtitle: "Every foe • endless", selected: current) {
+              thumbnail(Mission(id: land.index, vigil: true))
+            } trailing: {
+              if current { Pill("Current", .gold) } else { Mark("right", 16) }
+            }
+          }
+          .accessibilityIdentifier("training-\(land.index)")
         }
       }
     }
@@ -907,7 +925,7 @@ struct Panels: View {
   var report: some View {
     let won = b.phase == .won
     let next: Mission? = won && b.mission.id < 8 && !b.mission.hard && !b.mission.vigil ? Mission(id: b.mission.id + 1) : nil
-    let replay = { game.travel(b.mission.id, vigil: b.mission.vigil, heroic: b.mission.hard) }
+    let replay = { game.travel(b.mission.id, vigil: b.mission.vigil, heroic: b.mission.hard, trial: b.mission.sandbox) }
     return Group {
       HStack(spacing: 12) {
         Art(won ? "loot" : "boss").frame(width: 56, height: 58)
@@ -960,7 +978,7 @@ struct Panels: View {
       main("Resume") { game.show(nil) }
       HStack(spacing: 8) {
         secondary("How to play") { game.show(.help) }
-        secondary("Restart this road") { game.travel(b.mission.id, vigil: b.mission.vigil, heroic: b.mission.hard) }
+        secondary("Restart this road") { game.travel(b.mission.id, vigil: b.mission.vigil, heroic: b.mission.hard, trial: b.mission.sandbox) }
       }
       GroupLabel(title: "Settings")
       VStack(spacing: 0) {

@@ -625,7 +625,7 @@ final class Field: SKScene {
         body.texture = emblem("guard")
       }
       // A Siege Ram cracks at half health, a warning that its wolves are about to spill out.
-      if u.kind == .ram, u.hp < u.maxHP / 2 {
+      if u.kind == .ram, u.broke {
         let cracked = textures["ram-cracked"] ?? SKTexture(imageNamed: "ram-cracked.png")
         textures["ram-cracked"] = cracked
         if body.texture !== cracked { body.texture = cracked }
@@ -990,6 +990,12 @@ final class Field: SKScene {
         embers(p, UIColor(red: 1, green: 0.7, blue: 0.3, alpha: 1), count: 9, spread: 80, texture: "shard")
         flash(p, .white, 60, 0.25)
         popup("Shield broken", p, UIColor(red: 1, green: 0.75, blue: 0.35, alpha: 1))
+      case .crack(let at):
+        var p = at.sk
+        p.y += 50
+        embers(p, .fxEmber, count: 12, spread: 110, texture: "shard")
+        flash(p, .fxEmber, 90, 0.35)
+        popup("Shell cracked", p, UIColor(red: 1, green: 0.62, blue: 0.3, alpha: 1))
       case .mercy(let at):
         popup("+1 ♥", at.sk, UIColor(red: 1, green: 0.5, blue: 0.55, alpha: 1))
         flash(at.sk, Tower.sun.tint, 60, 0.4)

@@ -65,7 +65,9 @@ struct WatchView: View {
     if let t = game.pick { return t.hint + " Tap to build." }
     if let (i, path) = game.armed, b.forts.indices.contains(i) {
       let f = b.forts[i]
-      if let next = f.next(path) { return next.perk }
+      if let next = f.next(path) {
+        return f.locks(path) ? next.perk + " Caps \(f.kind.pathNames[1 - path]) at rank 1." : next.perk
+      }
       return f.has(path, 3) ? f.kind.upgrades[path][2].perk : "Only one path can go past rank 1"
     }
     if showingDiscovery { return game.note }
@@ -162,7 +164,7 @@ struct WatchView: View {
             Mark("down", 12)
           }
           HStack(spacing: 6) {
-            Text(b.mission.hard ? "HEROIC  •  \(b.next) / \(b.mission.waves)" : b.mission.vigil ? "VIGIL  •  \(b.next)" : "WAVE  \(b.next) / \(b.mission.waves)")
+            Text(b.mission.hard ? "HEROIC  •  \(b.next) / \(b.mission.waves)" : b.mission.sandbox ? "TRAINING  •  \(b.next)" : b.mission.vigil ? "VIGIL  •  \(b.next)" : "WAVE  \(b.next) / \(b.mission.waves)")
               .tracking(1.4)
             if let gold = game.income {
               Text("+\(gold) gold").foregroundStyle(Color.seaGlass)

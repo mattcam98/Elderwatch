@@ -44,6 +44,10 @@ struct Mission: Codable, Equatable {
   /// Heroic replays of a cleared road. Optional so older saves decode.
   var heroic: Bool?
   var hard: Bool { heroic == true }
+  /// The training yard: an endless vigil with free gold, no lost hearts and no rewards,
+  /// for comparing finished paths without replaying a run. Optional so older saves decode.
+  var trial: Bool?
+  var sandbox: Bool { trial == true }
   var land: Land { Land.allCases[id % 3] }
   var tier: Int { id / 3 }
   // Missions 9–11 are delves: two bosses, a hostile rule and a guaranteed epic relic.
@@ -51,13 +55,15 @@ struct Mission: Codable, Equatable {
   var place: String { delve ? land.delve : land.name }
   var lord: String { delve ? land.lord : land.boss }
   var name: String {
-    vigil ? "Endless vigil" : (hard ? "Heroic " : "") + ["Pilgrimage", "Night watch", "Hollow oath", "Delve"][tier]
+    sandbox ? "Training yard" : vigil ? "Endless vigil" : (hard ? "Heroic " : "") + ["Pilgrimage", "Night watch", "Hollow oath", "Delve"][tier]
   }
   var rule: String {
     hard ? land.heroic + " • " + tierRule : tierRule
   }
   private var tierRule: String {
-    vigil
+    sandbox
+      ? "Free gold • no hearts lost • every foe"
+      : vigil
       ? "Hold the gate. Boss every 3 waves."
       : [
         "Guard the gate for a bell shard.", "Haste • foes move 20% faster.",

@@ -119,6 +119,8 @@
 		E4FA1ED3EC8B46BF429EE2F7 /* Game.swift in Sources */ = {isa = PBXBuildFile; fileRef = C32A9DEF5E7E64929291E511 /* Game.swift */; };
 		E58A59CD6019F3ADE793D4E7 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B209C5CBF9C20B380543933F /* Assets.xcassets */; };
 		E68F1C5C020CF84786064108 /* horn.wav in Resources */ = {isa = PBXBuildFile; fileRef = 1A4F0A828EE7BE6D4D17F5D3 /* horn.wav */; };
+		297CE351AFCF3739367EE28A /* rumble.wav in Resources */ = {isa = PBXBuildFile; fileRef = 4E639F7EB9EC92D298F4D88E /* rumble.wav */; };
+		240F28CE69FA2587E4E566BE /* crack.wav in Resources */ = {isa = PBXBuildFile; fileRef = FAEA320ECE2DBA22D16D54D8 /* crack.wav */; };
 		E77E378224D664FE8316D5C5 /* mark-auto.png in Resources */ = {isa = PBXBuildFile; fileRef = 07A54AFA4CC2F900AAAE19A9 /* mark-auto.png */; };
 		ECE622C20DA17D169928F5D3 /* mark-relic-censer.png in Resources */ = {isa = PBXBuildFile; fileRef = 16050CA5157682958B8C73BB /* mark-relic-censer.png */; };
 		ED690DFC631E211AF255DF57 /* mark-relic-resin.png in Resources */ = {isa = PBXBuildFile; fileRef = DD4BFC9E54BA6AC95306219C /* mark-relic-resin.png */; };
@@ -162,6 +164,8 @@
 		13B9ED6FE552966FD4581CC6 /* mark-unknown.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "mark-unknown.png"; sourceTree = "<group>"; };
 		16050CA5157682958B8C73BB /* mark-relic-censer.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "mark-relic-censer.png"; sourceTree = "<group>"; };
 		1A4F0A828EE7BE6D4D17F5D3 /* horn.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = horn.wav; sourceTree = "<group>"; };
+		4E639F7EB9EC92D298F4D88E /* rumble.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = rumble.wav; sourceTree = "<group>"; };
+		FAEA320ECE2DBA22D16D54D8 /* crack.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = crack.wav; sourceTree = "<group>"; };
 		1C76074B939F421E029FA516 /* wolf.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = wolf.png; sourceTree = "<group>"; };
 		D6F17337D9F7E87E7E75D520 /* ram-cracked.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = ram-cracked.png; sourceTree = "<group>"; };
 		C4A3F70DD576501C975896EA /* ram.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = ram.png; sourceTree = "<group>"; };
@@ -390,6 +394,8 @@
 				6D3873D1D9B3C5E40B37F289 /* error_002.wav */,
 				B13B5B1C1D289200FB41AC17 /* glass_001.wav */,
 				1A4F0A828EE7BE6D4D17F5D3 /* horn.wav */,
+				4E639F7EB9EC92D298F4D88E /* rumble.wav */,
+				FAEA320ECE2DBA22D16D54D8 /* crack.wav */,
 				4505774DA26EF33878F571C7 /* legendary.wav */,
 				7A1A13876BBBB3774C124480 /* levelup.wav */,
 				CB1F987C7CC311F9DBB509E5 /* rare.wav */,
@@ -584,6 +590,8 @@
 				AFDF8F37299AE47E5A6D60FA /* goblin.png in Resources */,
 				F3AAC114B58A19B1E14AC7CE /* golem.png in Resources */,
 				E68F1C5C020CF84786064108 /* horn.wav in Resources */,
+				297CE351AFCF3739367EE28A /* rumble.wav in Resources */,
+				240F28CE69FA2587E4E566BE /* crack.wav in Resources */,
 				4074B00312CF5405B9AF3AC3 /* kiln.png in Resources */,
 				F1CCE1FA369B8FF617BB723A /* knight.png in Resources */,
 				3EF01494DCC45BFA6BD162C7 /* legendary.wav in Resources */,

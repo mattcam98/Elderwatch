@@ -204,6 +204,8 @@ struct Fort: Codable {
     return kind.upgrades[path][r]
   }
   var level: Int { ranks[0] + ranks[1] }
+  /// Buying the next rank here caps the other path at rank 1 for good.
+  func locks(_ path: Int) -> Bool { next(path) != nil && ranks[path] == 1 }
   var critChance: Int { kind.critChance + level }
   /// Ballista lances fire on every 4th bolt, counted after the volley.
   var lanceReady: Bool { kind == .ballista && has(0, 3) && shots % 4 == 3 }

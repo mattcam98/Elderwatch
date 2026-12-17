@@ -602,6 +602,37 @@ import Foundation
     precondition(rammedFx.contains { if case .fall(_, _, .ram) = $0 { return true } else { return false } })
     let (shell, _) = arena(.kiln, [0, 2], kinds: [.ram], steps: 2)
     precondition(shell.units[0].kind == .ram && shell.units[0].stun == 0)
+    // The training yard opens after Thornvale: free gold, no hearts lost and nothing to settle.
+    var yard = Campaign()
+    yard.depart(0, trial: true)
+    precondition(!yard.battle.mission.sandbox)
+    yard.profile.clears = [0]
+    yard.depart(1, trial: true)
+    precondition(yard.battle.mission.sandbox && yard.battle.mission.vigil && yard.battle.gold >= 50_000)
+    precondition(yard.battle.mission.name == "Training yard" && yard.battle.mission.waves == Int.max)
+    yard.battle.forts = [Fort(kind: .archer, at: Point(0, 0))]
+    yard.battle.start()
+    yard.battle.units = [Unit(id: 99, kind: .boss, maxHP: 50, hp: 50, distance: yard.battle.layout.paths[0].length)]
+    _ = yard.battle.advance(Profile())
+    precondition(yard.battle.lives == 12 && yard.battle.breach?.foe == .boss && !yard.battle.finished)
+    yard.battle.phase = .lost
+    let renown = yard.profile.renown
+    yard.settle(roll: 0, chance: 0, pick: 0)
+    precondition(yard.profile.renown == renown && yard.haul == nil)
+    // Rank 2 is the commitment: the preview warns that it caps the other path.
+    var fork = Fort(kind: .archer, at: Point(0, 0))
+    precondition(!fork.locks(0))
+    fork.ranks = [1, 1]
+    precondition(fork.locks(0) && fork.locks(1))
+    fork.ranks = [2, 1]
+    precondition(!fork.locks(0) && !fork.locks(1))
+    // The shell cracks once, as it drops below half health, before it breaks.
+    let (_, crackFx) = arena(.archer, kinds: [.ram], steps: 60) { $0.hp = 520 }
+    precondition(crackFx.filter { if case .crack = $0 { return true } else { return false } }.count == 1)
+    precondition(Battle(mission: Mission(id: 4)).mission.formation(10) == .carrier)
+    var preview = Battle(mission: Mission(id: 4))
+    preview.wave = 9
+    precondition(preview.incoming == .ram && preview.preview.hasPrefix("Siege ram"))
     // Defeat reports name a hypothesis: an unseen Shade points at detection.
     var veil = Battle()
     veil.forts = [Fort(kind: .kiln, at: Point(0, 0))]

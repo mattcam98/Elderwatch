@@ -266,16 +266,17 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
     feedback()
     refresh()
   }
-  func travel(_ id: Int, vigil: Bool = false, heroic: Bool = false, confirm: Bool = true) {
+  func travel(_ id: Int, vigil: Bool = false, heroic: Bool = false, trial: Bool = false, confirm: Bool = true) {
     guard run.profile.open(id) else { return }
     if confirm && run.battle.wave > 0 && !run.battle.finished {
       destination = Mission(id: id, vigil: vigil)
       if heroic { destination.heroic = true }
+      if trial { destination.trial = true }
       show(.abandon)
       return
     }
     paidUntil = 0
-    run.depart(id, vigil: vigil, heroic: heroic)
+    run.depart(id, vigil: vigil, heroic: heroic, trial: trial)
     selected = nil
     armed = nil
     pick = nil
@@ -474,6 +475,10 @@ extension Game {
   fileprivate func discover(_ events: [Effect]) {
     let previousLevel = run.profile.level
     for event in events {
+      // Heavy arrivals and broken shells get their own sounds, so they stand out in a crowd.
+      // The first sighting already announces itself, so the rumble starts from the second.
+      if case .arrival(.ram) = event, run.profile.book.seen.contains("foe.ram") { feedback("rumble", haptic: true) }
+      if case .crack = event { feedback("crack", haptic: true) }
       if case .arrival(let kind) = event, run.profile.discover("foe." + kind.rawValue) {
         announce("New foe • " + kind.hint, for: 3.5)
         if kind != .boss { feedback("rare") }
