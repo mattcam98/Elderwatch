@@ -154,8 +154,6 @@ enum Foe: String, Codable, CaseIterable {
   var art: String {
     switch self {
     case .golemling: return "golem"
-    case .warden: return "bronze"
-    case .mender: return "herbalist"
     case .wisp: return "wings"
     default: return rawValue
     }

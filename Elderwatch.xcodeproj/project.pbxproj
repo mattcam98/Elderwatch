@@ -32,6 +32,18 @@
 		37B0B644E492CC5CA064681D /* wolf.png in Resources */ = {isa = PBXBuildFile; fileRef = 1C76074B939F421E029FA516 /* wolf.png */; };
 		3946D2072DCB7E13F53A9766 /* mark-heart.png in Resources */ = {isa = PBXBuildFile; fileRef = DF3B7309CC34E9E28A398228 /* mark-heart.png */; };
 		3C36AEC5B42953F098D5C8FF /* ranks-archer.png in Resources */ = {isa = PBXBuildFile; fileRef = D6A1BEE34BFA4CBAAB85BD56 /* ranks-archer.png */; };
+		E3273B5AED95ECA34489F402 /* land-abbey.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 016E9C5A0ED949CE03F0C472 /* land-abbey.jpg */; };
+		89BA222F4791614C5A5BC565 /* land-vale.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 650267B2DF518B75156DD743 /* land-vale.jpg */; };
+		59A2CC8C61A24D2F9271D8CA /* land-vault.jpg in Resources */ = {isa = PBXBuildFile; fileRef = ED8EA288E30A27C353998319 /* land-vault.jpg */; };
+		8A56922470E75A3325BDC8FE /* mender.png in Resources */ = {isa = PBXBuildFile; fileRef = 9720AA7CB81A486DF19B409B /* mender.png */; };
+		9E720F4993AF249137D66BE1 /* walk-boss.png in Resources */ = {isa = PBXBuildFile; fileRef = 70F04404554BCCA37736B45A /* walk-boss.png */; };
+		692417C65312F6FB918956B6 /* walk-goblin.png in Resources */ = {isa = PBXBuildFile; fileRef = C08DD60530A6ED9DF1A0C26B /* walk-goblin.png */; };
+		188FC6F03CEE0141A8781EE4 /* walk-golem.png in Resources */ = {isa = PBXBuildFile; fileRef = 897F4BD3D4DF187176FAD999 /* walk-golem.png */; };
+		60D0FA4EBFB76B3349EC9E74 /* walk-mender.png in Resources */ = {isa = PBXBuildFile; fileRef = 517C6D1D77B85DF3F5E721A6 /* walk-mender.png */; };
+		321F2C01FF6CEA9234AB7369 /* walk-shade.png in Resources */ = {isa = PBXBuildFile; fileRef = 19851C7AE0E9D13CB4E5DB17 /* walk-shade.png */; };
+		3452A0661E6B75D60E2C760C /* walk-warden.png in Resources */ = {isa = PBXBuildFile; fileRef = 2C0E779336D90271661D0C53 /* walk-warden.png */; };
+		A21A8FDBFF401A32FAAAFB53 /* walk-wolf.png in Resources */ = {isa = PBXBuildFile; fileRef = 301C1EEA85924EBE90E83755 /* walk-wolf.png */; };
+		7676FE903C9C3F1B397D270D /* warden.png in Resources */ = {isa = PBXBuildFile; fileRef = 472C6097B23AD3C020FDD9A1 /* warden.png */; };
 		3CC25FC92F3987D5E9D44812 /* DamageNumbers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 563F27BA88E26255848BBEB6 /* DamageNumbers.swift */; };
 		3CE04BBED5DD68D0B5E1F164 /* ranks-thorn.png in Resources */ = {isa = PBXBuildFile; fileRef = 9A8EFA6404D0613D9A3F8E53 /* ranks-thorn.png */; };
 		3EF01494DCC45BFA6BD162C7 /* legendary.wav in Resources */ = {isa = PBXBuildFile; fileRef = 4505774DA26EF33878F571C7 /* legendary.wav */; };
@@ -252,6 +264,18 @@
 		CD44B17434601E0C6F3B9A85 /* mark-relic-crown.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "mark-relic-crown.png"; sourceTree = "<group>"; };
 		CF43D6CCCAA7FEFBAC15F55A /* mark-play.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "mark-play.png"; sourceTree = "<group>"; };
 		D6A1BEE34BFA4CBAAB85BD56 /* ranks-archer.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "ranks-archer.png"; sourceTree = "<group>"; };
+		016E9C5A0ED949CE03F0C472 /* land-abbey.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "land-abbey.jpg"; sourceTree = "<group>"; };
+		650267B2DF518B75156DD743 /* land-vale.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "land-vale.jpg"; sourceTree = "<group>"; };
+		ED8EA288E30A27C353998319 /* land-vault.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "land-vault.jpg"; sourceTree = "<group>"; };
+		9720AA7CB81A486DF19B409B /* mender.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "mender.png"; sourceTree = "<group>"; };
+		70F04404554BCCA37736B45A /* walk-boss.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "walk-boss.png"; sourceTree = "<group>"; };
+		C08DD60530A6ED9DF1A0C26B /* walk-goblin.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "walk-goblin.png"; sourceTree = "<group>"; };
+		897F4BD3D4DF187176FAD999 /* walk-golem.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "walk-golem.png"; sourceTree = "<group>"; };
+		517C6D1D77B85DF3F5E721A6 /* walk-mender.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "walk-mender.png"; sourceTree = "<group>"; };
+		19851C7AE0E9D13CB4E5DB17 /* walk-shade.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "walk-shade.png"; sourceTree = "<group>"; };
+		2C0E779336D90271661D0C53 /* walk-warden.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "walk-warden.png"; sourceTree = "<group>"; };
+		301C1EEA85924EBE90E83755 /* walk-wolf.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "walk-wolf.png"; sourceTree = "<group>"; };
+		472C6097B23AD3C020FDD9A1 /* warden.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "warden.png"; sourceTree = "<group>"; };
 		D85FB1C045638EF62DD8AC07 /* Battle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Battle.swift; sourceTree = "<group>"; };
 		D9A73B756963F4B5CFC97BF4 /* mark-rune-field.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "mark-rune-field.png"; sourceTree = "<group>"; };
 		DA7FD7F8F96AC65E3879875E /* Profile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Profile.swift; sourceTree = "<group>"; };
@@ -414,6 +438,18 @@
 				07138A88E126EF0B3671B671 /* mage.png */,
 				E8B3776C26F24C68393A6984 /* ranger.png */,
 				D6A1BEE34BFA4CBAAB85BD56 /* ranks-archer.png */,
+				016E9C5A0ED949CE03F0C472 /* land-abbey.jpg */,
+				650267B2DF518B75156DD743 /* land-vale.jpg */,
+				ED8EA288E30A27C353998319 /* land-vault.jpg */,
+				9720AA7CB81A486DF19B409B /* mender.png */,
+				70F04404554BCCA37736B45A /* walk-boss.png */,
+				C08DD60530A6ED9DF1A0C26B /* walk-goblin.png */,
+				897F4BD3D4DF187176FAD999 /* walk-golem.png */,
+				517C6D1D77B85DF3F5E721A6 /* walk-mender.png */,
+				19851C7AE0E9D13CB4E5DB17 /* walk-shade.png */,
+				2C0E779336D90271661D0C53 /* walk-warden.png */,
+				301C1EEA85924EBE90E83755 /* walk-wolf.png */,
+				472C6097B23AD3C020FDD9A1 /* warden.png */,
 				92686BB0427DC9A8DD323B18 /* ranks-ballista.png */,
 				B517CE983E14F4BA9A123804 /* ranks-belfry.png */,
 				41D19E564DFC470A15B32BF0 /* ranks-kiln.png */,
@@ -646,6 +682,18 @@
 				FC8D081A698AAB3DE4176423 /* mark-victory.png in Resources */,
 				493F2434C67817ED73FEEE6B /* ranger.png in Resources */,
 				3C36AEC5B42953F098D5C8FF /* ranks-archer.png in Resources */,
+				E3273B5AED95ECA34489F402 /* land-abbey.jpg in Resources */,
+				89BA222F4791614C5A5BC565 /* land-vale.jpg in Resources */,
+				59A2CC8C61A24D2F9271D8CA /* land-vault.jpg in Resources */,
+				8A56922470E75A3325BDC8FE /* mender.png in Resources */,
+				9E720F4993AF249137D66BE1 /* walk-boss.png in Resources */,
+				692417C65312F6FB918956B6 /* walk-goblin.png in Resources */,
+				188FC6F03CEE0141A8781EE4 /* walk-golem.png in Resources */,
+				60D0FA4EBFB76B3349EC9E74 /* walk-mender.png in Resources */,
+				321F2C01FF6CEA9234AB7369 /* walk-shade.png in Resources */,
+				3452A0661E6B75D60E2C760C /* walk-warden.png in Resources */,
+				A21A8FDBFF401A32FAAAFB53 /* walk-wolf.png in Resources */,
+				7676FE903C9C3F1B397D270D /* warden.png in Resources */,
 				A6E06885DD26F3AAB3B53B00 /* ranks-ballista.png in Resources */,
 				2FA79D6225D5B1D78CD491C0 /* ranks-belfry.png in Resources */,
 				71000C4819CCB46616BD81DF /* ranks-kiln.png in Resources */,

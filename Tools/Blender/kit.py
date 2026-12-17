@@ -20,7 +20,7 @@ PALETTE = {
 }
 # Emissive accents, strength tuned so they stay readable without blooming in the sprite.
 GLOW = {
-    "fire": (0xFF8A2A, 6.0), "fire_core": (0xFFE07A, 9.0), "frost": (0x8FEFFF, 4.0),
+    "fire": (0xFF8A2A, 4.5), "fire_core": (0xFFD060, 5.0), "frost": (0x8FEFFF, 2.6),
     "arc": (0xC9A6FF, 6.0), "sun": (0xFFD866, 6.0), "blight": (0x9BE05A, 3.5),
     "eye": (0xFFE08A, 8.0), "eye_red": (0xFF5A3A, 8.0), "rune": (0x8FE3D6, 4.0), "heal": (0x9CF08A, 4.0),
 }
@@ -55,7 +55,159 @@ def mat(name):
             p.inputs["Roughness"].default_value = 0.25
             p.inputs["Emission Color"].default_value = rgb(PALETTE[name])
             p.inputs["Emission Strength"].default_value = 0.35
+        surface(m, PALETTE[name], texture_of(name))
     return m
+
+def texture_of(name):
+    """Which procedural surface a palette colour wears."""
+    if name.startswith("roof") or name == "thatch":
+        return "shingle"
+    if name.startswith("stone") or name in ("slate", "ember_rock"):
+        return "masonry"
+    if name in ("timber", "timber_dark", "plank", "bark", "leather"):
+        return "grain"
+    if name in ("iron", "iron_dark", "brass", "gold", "bronze"):
+        return "metal"
+    if name in ("ice", "ice_deep", "violet", "plum"):
+        return "crystal"
+    if name in ("moss", "leaf", "leaf_light", "fur", "fur_dark", "skin_goblin", "skin_dark"):
+        return "organic"
+    return "cloth"
+
+def surface(m, hexv, kind):
+    """Procedural detail that survives at sprite scale: masonry blocks with mortar, wood grain,
+    overlapping shingles, worn metal, crystal fractures and mottled organics. Every surface also
+    gets cavity grime (AO) and worn, lighter convex edges (pointiness), so small parts read as
+    handled, weathered objects rather than clean primitives."""
+    nt = m.node_tree
+    N, L = nt.nodes, nt.links
+    p = N["Principled BSDF"]
+    coord = N.new("ShaderNodeTexCoord")
+    sep = N.new("ShaderNodeSeparateXYZ")
+    L.new(coord.outputs["Object"], sep.inputs[0])
+    # Wrap walls: (x + y, z) runs a pattern around any upright face.
+    add = N.new("ShaderNodeMath"); add.operation = "ADD"
+    L.new(sep.outputs["X"], add.inputs[0]); L.new(sep.outputs["Y"], add.inputs[1])
+    upright = N.new("ShaderNodeCombineXYZ")
+    L.new(add.outputs[0], upright.inputs["X"]); L.new(sep.outputs["Z"], upright.inputs["Y"])
+    flat = N.new("ShaderNodeCombineXYZ")
+    L.new(sep.outputs["X"], flat.inputs["X"]); L.new(sep.outputs["Y"], flat.inputs["Y"])
+    # Box mapping: faces that point up or down take the (x, y) projection, so floors and roof
+    # tops do not stripe diagonally.
+    geo_n = N.new("ShaderNodeNewGeometry")
+    nsep = N.new("ShaderNodeSeparateXYZ")
+    L.new(geo_n.outputs["Normal"], nsep.inputs[0])
+    absz = N.new("ShaderNodeMath"); absz.operation = "ABSOLUTE"
+    L.new(nsep.outputs["Z"], absz.inputs[0])
+    pick = N.new("ShaderNodeMath"); pick.operation = "GREATER_THAN"
+    pick.inputs[1].default_value = 0.85
+    L.new(absz.outputs[0], pick.inputs[0])
+    choose = N.new("ShaderNodeMix"); choose.data_type = "VECTOR"
+    L.new(pick.outputs[0], choose.inputs["Factor"])
+    L.new(upright.outputs[0], choose.inputs["A"]); L.new(flat.outputs[0], choose.inputs["B"])
+
+    class _W:  # keeps the call sites below unchanged
+        outputs = [choose.outputs["Result"]]
+    wall = _W
+
+    def remap(socket, lo, hi):
+        r = N.new("ShaderNodeMapRange")
+        r.inputs["To Min"].default_value = lo
+        r.inputs["To Max"].default_value = hi
+        L.new(socket, r.inputs["Value"])
+        return r.outputs["Result"]
+
+    def multiply(value_socket):
+        mix = N.new("ShaderNodeMix"); mix.data_type = "RGBA"; mix.blend_type = "MULTIPLY"
+        mix.inputs["Factor"].default_value = 1.0
+        L.new(colour[0], mix.inputs["A"])
+        L.new(value_socket, mix.inputs["B"])
+        colour[0] = mix.outputs["Result"]
+
+    base = N.new("ShaderNodeRGB"); base.outputs[0].default_value = rgb(hexv)
+    colour = [base.outputs[0]]
+    noise = N.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 6.0
+    noise.inputs["Detail"].default_value = 3.0
+    L.new(coord.outputs["Object"], noise.inputs["Vector"])
+    height = None
+    if kind == "masonry":
+        brick = N.new("ShaderNodeTexBrick")
+        brick.inputs["Scale"].default_value = 1.0
+        brick.inputs["Mortar Size"].default_value = 0.012
+        brick.inputs["Brick Width"].default_value = 0.3
+        brick.inputs["Row Height"].default_value = 0.15
+        brick.inputs["Color1"].default_value = (1, 1, 1, 1)
+        brick.inputs["Color2"].default_value = (0.8, 0.8, 0.8, 1)
+        brick.inputs["Mortar"].default_value = (0.55, 0.55, 0.55, 1)
+        brick.offset = 0.5
+        L.new(wall.outputs[0], brick.inputs["Vector"])
+        multiply(brick.outputs["Color"])
+        height = brick.outputs["Fac"]
+        multiply(remap(noise.outputs["Fac"], 0.86, 1.1))
+    elif kind == "shingle":
+        brick = N.new("ShaderNodeTexBrick")
+        brick.inputs["Scale"].default_value = 1.0
+        brick.inputs["Mortar Size"].default_value = 0.01
+        brick.inputs["Brick Width"].default_value = 0.16
+        brick.inputs["Row Height"].default_value = 0.09
+        brick.inputs["Color1"].default_value = (1.05, 1.05, 1.05, 1)
+        brick.inputs["Color2"].default_value = (0.84, 0.84, 0.84, 1)
+        brick.inputs["Mortar"].default_value = (0.45, 0.45, 0.45, 1)
+        brick.offset = 0.5
+        L.new(wall.outputs[0], brick.inputs["Vector"])
+        multiply(brick.outputs["Color"])
+        height = brick.outputs["Fac"]
+        multiply(remap(noise.outputs["Fac"], 0.88, 1.08))
+    elif kind == "grain":
+        wave = N.new("ShaderNodeTexWave")
+        wave.wave_type = "BANDS"; wave.bands_direction = "Z"
+        wave.inputs["Scale"].default_value = 3.5
+        wave.inputs["Distortion"].default_value = 6.0
+        wave.inputs["Detail"].default_value = 2.0
+        L.new(coord.outputs["Object"], wave.inputs["Vector"])
+        multiply(remap(wave.outputs["Fac"], 0.8, 1.08))
+        height = wave.outputs["Fac"]
+        multiply(remap(noise.outputs["Fac"], 0.9, 1.06))
+    elif kind == "metal":
+        noise.inputs["Scale"].default_value = 14.0
+        multiply(remap(noise.outputs["Fac"], 0.78, 1.12))
+        L.new(remap(noise.outputs["Fac"], 0.3, 0.6), p.inputs["Roughness"])
+    elif kind == "crystal":
+        vor = N.new("ShaderNodeTexVoronoi")
+        vor.feature = "DISTANCE_TO_EDGE"
+        vor.inputs["Scale"].default_value = 5.0
+        L.new(coord.outputs["Object"], vor.inputs["Vector"])
+        multiply(remap(vor.outputs["Distance"], 0.75, 1.15))
+        height = vor.outputs["Distance"]
+    elif kind == "organic":
+        noise.inputs["Scale"].default_value = 9.0
+        multiply(remap(noise.outputs["Fac"], 0.8, 1.15))
+        height = noise.outputs["Fac"]
+    else:  # cloth: a faint weave and fading
+        noise.inputs["Scale"].default_value = 18.0
+        multiply(remap(noise.outputs["Fac"], 0.88, 1.06))
+    # Cavity grime and worn edges.
+    ao = N.new("ShaderNodeAmbientOcclusion")
+    ao.inputs["Distance"].default_value = 0.12
+    ao.samples = 8
+    multiply(remap(ao.outputs["AO"], 0.62, 1.0))
+    geo = N.new("ShaderNodeNewGeometry")
+    edge = N.new("ShaderNodeMapRange")
+    edge.inputs["From Min"].default_value = 0.5
+    edge.inputs["From Max"].default_value = 0.56
+    edge.inputs["To Min"].default_value = 0.92
+    edge.inputs["To Max"].default_value = 1.18
+    edge.clamp = True
+    L.new(geo.outputs["Pointiness"], edge.inputs["Value"])
+    multiply(edge.outputs["Result"])
+    L.new(colour[0], p.inputs["Base Color"])
+    if height is not None:
+        bump = N.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value = 0.35
+        bump.inputs["Distance"].default_value = 0.02
+        L.new(height, bump.inputs["Height"])
+        L.new(bump.outputs["Normal"], p.inputs["Normal"])
 
 # MARK: Primitives. Every part gets a one-segment chamfer so edges catch the key light.
 
@@ -327,3 +479,87 @@ def ground_shadow(radius=1.3, at=(0, 0, 0)):
 def render(path):
     bpy.context.scene.render.filepath = path
     bpy.ops.render.render(write_still=True)
+
+
+# MARK: Small details. Use them generously but keep them low in contrast so silhouettes stay clean.
+
+def rivets(points, r=0.03, material="iron_dark"):
+    """Round bolt heads at each (x, y, z)."""
+    return [sphere(r, p, material, sub=1) for p in points]
+
+def lantern(at, glow="fire_core", scale=1.0):
+    """A small iron lantern with a warm light inside, on a short bracket."""
+    x, y, z = at
+    s = scale
+    parts = [box(0.14 * s, 0.14 * s, 0.03 * s, (x, y, z), "iron_dark", bevel=0.005),
+             box(0.1 * s, 0.1 * s, 0.14 * s, (x, y, z + 0.03 * s), glow, bevel=0.0),
+             cone(0.1 * s, 0.08 * s, (x, y, z + 0.17 * s), "iron_dark", n=4)]
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            parts.append(box(0.02 * s, 0.02 * s, 0.15 * s, (x + sx * 0.055 * s, y + sy * 0.055 * s, z + 0.02 * s),
+                             "iron_dark", bevel=0.0))
+    # Ring and bracket back to the wall behind (+Y), so it never floats.
+    parts.append(box(0.02 * s, 0.02 * s, 0.07 * s, (x, y, z + 0.25 * s), "iron_dark", bevel=0.0))
+    parts.append(box(0.02 * s, 0.16 * s, 0.02 * s, (x, y + 0.08 * s, z + 0.31 * s), "iron_dark", bevel=0.0))
+    return parts
+
+def barrel(at, r=0.13, h=0.3, material="timber"):
+    x, y, z = at
+    return [cyl(r, h, at, material, n=10, bevel=0.01),
+            cyl(r * 1.04, 0.025, (x, y, z + h * 0.18), "iron_dark", n=10, bevel=0.0),
+            cyl(r * 1.04, 0.025, (x, y, z + h * 0.78), "iron_dark", n=10, bevel=0.0)]
+
+def crate(at, size=0.22, rot=0.0):
+    x, y, z = at
+    parts = [box(size, size, size, at, "plank", rot=(0, 0, rot), bevel=0.012)]
+    parts.append(box(size * 1.02, size * 1.02, size * 0.12, (x, y, z + size * 0.44), "timber_dark", rot=(0, 0, rot), bevel=0.0))
+    return parts
+
+def ivy(points, material="leaf", size=0.06):
+    """Clusters of leaves following a list of points up a wall."""
+    import random
+    rnd = random.Random(hash(tuple(round(c, 2) for p in points for c in p)) & 0xFFFF)
+    out = []
+    for p in points:
+        for _ in range(3):
+            q = (p[0] + rnd.uniform(-0.05, 0.05), p[1] + rnd.uniform(-0.02, 0.02), p[2] + rnd.uniform(-0.05, 0.05))
+            out.append(sphere(size * rnd.uniform(0.7, 1.2), q, rnd.choice([material, "leaf_light", "moss"]),
+                              sub=1, scale=(1, 0.55, 0.8)))
+    return out
+
+def moss(at, r=0.12, material="moss"):
+    """A flattened mossy clump for ledges and footings."""
+    return sphere(r, at, material, sub=1, scale=(1.0, 1.0, 0.35))
+
+def rubble(center, radius, count=7, seed=1, material="stone_dark"):
+    """Loose stones around a footing."""
+    import random
+    rnd = random.Random(seed)
+    out = []
+    for _ in range(count):
+        a = rnd.uniform(0, 2 * math.pi)
+        d = radius * rnd.uniform(0.9, 1.15)
+        rr = rnd.uniform(0.04, 0.09)
+        out.append(sphere(rr, (center[0] + math.cos(a) * d, center[1] + math.sin(a) * d, center[2] + rr * 0.3),
+                          rnd.choice([material, "stone"]), sub=1, scale=(1, 0.9, 0.7)))
+    return out
+
+def banner(at, w=0.32, h=0.5, cloth="cloth_red", trim="gold", emblem=None):
+    """A hanging banner with a swallowtail, a gold rod and trim, facing the camera."""
+    x, y, z = at
+    parts = [poly([(-w / 2, 0), (w / 2, 0), (w / 2, -h), (0, -h * 0.8), (-w / 2, -h)], 0.025, at, cloth),
+             cyl(0.022, w * 1.25, (x - w * 0.62, y, z + 0.01), trim, n=6, rot=(0, math.pi / 2, 0), bevel=0.0),
+             poly([(-w / 2, 0), (w / 2, 0), (w / 2, -0.04), (-w / 2, -0.04)], 0.03, (x, y - 0.002, z - 0.02), trim)]
+    if emblem:
+        parts.append(gem(w * 0.16, w * 0.32, (x, y - 0.02, z - h * 0.55), emblem, n=4, rot=(math.pi / 2, 0, 0)))
+    return parts
+
+def shingle_rows(radius, z, height, material, n=4, rows=3):
+    """Visible overlapping tile courses on a pyramid roof: thin stepped skirts."""
+    out = []
+    for k in range(rows):
+        t = k / rows
+        r = radius * (1 - t * 0.85)
+        out.append(cyl(r * 1.02, 0.035, (0, 0, z + height * t), material, n=n, top=r * 0.98,
+                       spin=math.pi / n, bevel=0.006))
+    return out

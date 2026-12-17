@@ -179,7 +179,9 @@ def review(only=None):
 
 def field(out):
     """Place every tower family on the Thornvale painting at gameplay scale, then shrink to phone size."""
-    base = os.path.join(ROOT, "Docs", "Preview", "Maps", "vale.png")
+    base = os.path.join(ART, "land-vale.jpg")
+    if not os.path.exists(base):
+        base = os.path.join(ROOT, "Docs", "Preview", "Maps", "vale.png")
     if not os.path.exists(base):
         return
     scene = Image.open(base).convert("RGBA")
@@ -215,10 +217,49 @@ def field(out):
     phone.save(os.path.join(out, "field-phone-1x.png"))
 
 
+PORTAL = {"vale": (26, 34, 22), "abbey": (42, 22, 13), "vault": (36, 20, 49)}
+
+
+def lands(name):
+    """Bake a battlefield in Blender, then add entry fog and a vignette and save a JPEG."""
+    maps = os.path.join(WORK, "maps.json")
+    exe = os.path.join(ROOT, ".build", "check", "MapExport.exe")
+    if not os.path.exists(maps):
+        sys.exit(f"Export the layouts first: swiftc -O Core/*.swift Tools/MapExport.swift -o {exe} && {exe} {maps}")
+    raw = os.path.join(WORK, "raw", "lands")
+    os.makedirs(raw, exist_ok=True)
+    png = os.path.join(raw, f"{name}.png")
+    r = subprocess.run([BLENDER, "-b", "--factory-startup", "-P",
+                        os.path.join(ROOT, "Tools", "Blender", "lands", "land.py"), "--", name, maps, png],
+                       capture_output=True, text=True)
+    if r.returncode != 0 or not os.path.exists(png):
+        print(r.stdout[-4000:], r.stderr[-4000:])
+        sys.exit("Blender failed")
+    import json
+    layout = json.load(open(maps))["lands"][name]
+    img = Image.open(png).convert("RGB").resize((1086, 1448), Image.LANCZOS)
+    a = np.asarray(img, dtype=np.float32) / 255
+    yy, xx = np.mgrid[0:1448, 0:1086].astype(np.float32)
+    portal = np.array(PORTAL[name], dtype=np.float32) / 255
+    for ex, ey in layout["entries"]:
+        ex, ey = min(max(ex, 0), 1086), min(max(ey, 0), 1448)
+        f = np.clip(1 - np.hypot(xx - ex, yy - ey) / 170, 0, 1) ** 1.6 * 0.75
+        a = a * (1 - f[..., None]) + portal * f[..., None]
+    v = np.clip((np.hypot(xx - 543, yy - 724) / 1000 - 0.62) / 0.4, 0, 1) * 0.35
+    a = a * (1 - v[..., None]) + portal * v[..., None]
+    Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).save(
+        os.path.join(ART, f"land-{name}.jpg"), quality=90, optimize=True, progressive=False)
+
+
 def main():
     a = sys.argv[1:]
     if not a:
         sys.exit(__doc__)
+    if a[0] == "lands":
+        for name in (a[1:] or ["vale", "abbey", "vault"]):
+            lands(name)
+            print("baked", name)
+        return
     if a[0] == "review":
         review(a[1] if len(a) > 1 else None)
     elif a[0] == "pack":

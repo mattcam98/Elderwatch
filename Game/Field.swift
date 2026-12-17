@@ -64,6 +64,7 @@ final class Field: SKScene {
   private var towers = [SKNode]()
   private var hazardNodes = [SKSpriteNode]()
   private var textures = [String: SKTexture]()
+  private var walks = [String: [SKTexture]]()
   private static var terrain = [Land: SKTexture]()
   private var previous = 0.0
   private var elapsed = 0.0
@@ -96,7 +97,10 @@ final class Field: SKScene {
     if let t = terrain[land] { return t }
     // Only the current land's painting stays in memory.
     terrain.removeAll()
-    let image = Painter.paint(land).map { SKTexture(cgImage: $0) } ?? SKTexture()
+    // The Blender bake (Tools/art.py lands) ships as a JPEG; Painter stays as the fallback.
+    let baked = Bundle.main.path(forResource: "land-" + land.rawValue, ofType: "jpg")
+      .flatMap(UIImage.init(contentsOfFile:)).map(SKTexture.init(image:))
+    let image = baked ?? Painter.paint(land).map { SKTexture(cgImage: $0) } ?? SKTexture()
     terrain[land] = image
     return image
   }
@@ -297,39 +301,6 @@ final class Field: SKScene {
         c.drawPath(using: edge == 0 ? .fill : .fillStroke)
       }
       switch design {
-      case "guard", "bronze":
-        // Split greaves, swept crimson crest, slotted bronze helm and a removable kite shield.
-        facet(0x493448, [14,94, 19,42, 60,31, 74,95, 50,95, 43,76, 35,94], edge: 5)
-        facet(0xbf4330, [22,34, 8,30, 18,9, 42,3, 54,20], edge: 4)
-        facet(0xff8246, [12,25, 20,10, 41,5, 28,18])
-        facet(0xa45321, [18,44, 20,23, 45,12, 68,21, 73,47, 49,60], edge: 5)
-        facet(0xffcc66, [20,32, 22,24, 45,15, 67,23, 49,28])
-        facet(0x221628, [30,33, 69,28, 68,40, 35,46])
-        facet(0xffef91, [36,36, 48,36, 47,41, 37,40])
-        facet(0xffef91, [58,34, 68,31, 67,37, 58,39])
-        facet(0xe89130, [49,24, 57,22, 56,48, 51,53])
-        facet(0xdf8731, [4,64, 10,43, 26,42, 36,61, 21,71], edge: 4)
-        if design == "bronze" {
-          facet(0xffc455, [31,51, 62,39, 92,50, 86,82, 63,101, 38,85], edge: 5)
-          facet(0x944318, [39,56, 62,47, 83,55, 79,78, 63,92, 45,79])
-          facet(0x542131, [62,47, 83,55, 79,78, 63,92])
-          facet(0xffed96, [62,51, 75,68, 63,85, 50,68])
-          facet(0xff8a30, [62,54, 72,68, 63,82])
-        }
-      case "herbalist":
-        // Leaf mantle, pointed hood and a white healing cross on a jade staff.
-        facet(0x0b554a, [7,91, 24,42, 48,35, 71,96, 42,89, 29,99], edge: 5)
-        facet(0x1b996a, [11,88, 31,53, 38,62, 27,89])
-        facet(0x7be876, [12,55, 20,23, 47,5, 62,31, 57,55, 36,67], edge: 5)
-        facet(0x299969, [14,52, 23,25, 46,9, 35,37, 35,63])
-        facet(0x112535, [27,43, 45,23, 59,35, 53,51, 38,53])
-        facet(0xbaffb1, [36,38, 42,38, 42,44, 36,44])
-        facet(0xbaffb1, [49,36, 55,36, 55,42, 49,42])
-        facet(0xfde5a3, [67,92, 70,36, 78,36, 75,92], edge: 3)
-        facet(0x057857, [52,24, 73,3, 94,24, 73,47], edge: 4)
-        c.setFillColor(ink(0xeeffde))
-        c.fill(CGRect(x: 69, y: 10, width: 8, height: 29))
-        c.fill(CGRect(x: 59, y: 20, width: 28, height: 9))
       case "wings":
         for _ in 0..<2 {
           facet(0x54faff, [47,58, 4,18, 12,53, 42,69], edge: 4)
@@ -527,12 +498,10 @@ final class Field: SKScene {
       }
       art.anchorPoint = CGPoint(x: 0.5, y: 0.5)
     } else {
-      if u.kind == .warden || u.kind == .mender {
-        art = SKSpriteNode(texture: emblem(u.kind == .mender ? "herbalist" : u.shield > 0 ? "bronze" : "guard"))
-        art.size = CGSize(width: width, height: width * 104 / 96)
-      } else {
-        art = sprite(u.kind.art, width: width)
-      }
+      let frames = walk(u.kind.art, broken: u.shield <= 0)
+      art = SKSpriteNode(texture: frames[0])
+      art.size = CGSize(width: width, height: width * frames[0].size().height / frames[0].size().width)
+      pace(art, frames, u.kind)
       art.anchorPoint = CGPoint(x: 0.5, y: 0.12)
     }
     if u.kind.veiled { art.alpha = 0.55 }
@@ -555,9 +524,8 @@ final class Field: SKScene {
         aura.run(.repeatForever(.sequence([.fadeAlpha(to: 0.3, duration: 0.8), .fadeAlpha(to: 0.8, duration: 0.8)])))
       }
     }
-    if game?.reducedMotion == false {
-      let period = u.kind == .wolf ? 0.11 : 0.21
-      let hop = SKAction.moveBy(x: 0, y: u.kind == .shade ? 13 : 6, duration: period)
+    if u.kind == .wisp, game?.reducedMotion == false {
+      let hop = SKAction.moveBy(x: 0, y: 6, duration: 0.21)
       art.run(.repeatForever(.sequence([hop, hop.reversed()])))
     }
     root.addChild(art)
@@ -586,6 +554,31 @@ final class Field: SKScene {
     actors[u.id] = actor
     addChild(root)
     return actor
+  }
+
+  /// Walk cycles from Tools/art.py: a strip of square frames per foe. The Warden's strip holds
+  /// four frames with its shield, then four with the shield broken.
+  private func walk(_ name: String, broken: Bool) -> [SKTexture] {
+    let key = "walk-\(name)\(broken ? "-broken" : "")"
+    if let frames = walks[key] { return frames }
+    let strip = textures["walk-" + name] ?? SKTexture(imageNamed: "walk-" + name + ".png")
+    textures["walk-" + name] = strip
+    let count = max(1, Int((strip.size().width / strip.size().height).rounded()))
+    let range = count == 8 ? (broken ? 4..<8 : 0..<4) : 0..<count
+    let frames = range.map {
+      SKTexture(rect: CGRect(x: CGFloat($0) / CGFloat(count), y: 0, width: 1 / CGFloat(count), height: 1), in: strip)
+    }
+    walks[key] = frames
+    return frames
+  }
+
+  /// Loops a walk cycle with roughly one stride per half body width, so feet keep pace with the lane.
+  private func pace(_ body: SKSpriteNode, _ frames: [SKTexture], _ kind: Foe) {
+    body.removeAction(forKey: "walk")
+    body.texture = frames[0]
+    guard game?.reducedMotion == false, frames.count > 1 else { return }
+    let period = min(1, max(0.3, Double(body.size.width) * 0.5 / kind.speed))
+    body.run(.repeatForever(.animate(with: frames, timePerFrame: period / Double(frames.count))), withKey: "walk")
   }
 
   func sync(interpolation: Double = 1) {
@@ -621,7 +614,7 @@ final class Field: SKScene {
       }
       if let shield = actor.shield, u.shield <= 0, !shield.isHidden {
         shield.isHidden = true
-        body.texture = emblem("guard")
+        pace(body, walk(u.kind.art, broken: true), u.kind)
       }
       if let glint = actor.glint, glint.texture !== body.texture { glint.texture = body.texture }
       actor.life.xScale = max(0, u.hp / u.maxHP)

@@ -22,7 +22,7 @@ struct Art: View {
   private static let cache = NSCache<NSString, UIImage>()
   static func image(_ name: String) -> Image {
     if let found = cache.object(forKey: name as NSString) { return Image(uiImage: found) }
-    if ["bronze", "herbalist", "wings"].contains(name) {
+    if name == "wings" {
       let art = Field.emblemImage(name)
       cache.setObject(art, forKey: name as NSString)
       return Image(uiImage: art)
@@ -40,8 +40,17 @@ struct Art: View {
   static func map(_ land: Land) -> Image {
     let key = "map-" + land.rawValue as NSString
     if let found = cache.object(forKey: key) { return Image(uiImage: found) }
-    guard let cg = Painter.paint(land, scale: 0.14) else { return Image(systemName: "map") }
-    let image = UIImage(cgImage: cg)
+    let image: UIImage
+    if let path = Bundle.main.path(forResource: "land-" + land.rawValue, ofType: "jpg"),
+      let baked = UIImage(contentsOfFile: path)
+    {
+      // Downsample once so the Atlas does not hold three full-size bakes.
+      let size = CGSize(width: baked.size.width * 0.14, height: baked.size.height * 0.14)
+      image = UIGraphicsImageRenderer(size: size).image { _ in baked.draw(in: CGRect(origin: .zero, size: size)) }
+    } else {
+      guard let cg = Painter.paint(land, scale: 0.14) else { return Image(systemName: "map") }
+      image = UIImage(cgImage: cg)
+    }
     cache.setObject(image, forKey: key)
     return Image(uiImage: image)
   }

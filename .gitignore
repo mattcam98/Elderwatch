@@ -9,3 +9,4 @@ xcuserdata/
 * [0-9].xcodeproj/
 .venv/
 .art/
+__pycache__/

@@ -19,7 +19,7 @@ if group == "towers":
     cells = [int(c) for c in args[3].split(",")] if len(args) > 3 else range(len(pairs))
     kit.stage(192, 224, 3.3, 40)
     for cell in cells:
-        kit.clear()
+        kit.clear(getattr(module, "SHADOW", 1.3))
         module.build(*pairs[cell])
         kit.render(os.path.join(out, f"{name}-{cell:02d}.png"))
 else:
@@ -28,6 +28,6 @@ else:
     kit.stage(w, h, units, ground)
     frames = [int(c) for c in args[3].split(",")] if len(args) > 3 else range(module.FRAMES)
     for f in frames:
-        kit.clear()
+        kit.clear(getattr(module, "SHADOW", 0.6))
         module.build(f)
         kit.render(os.path.join(out, f"{name}-{f:02d}.png"))

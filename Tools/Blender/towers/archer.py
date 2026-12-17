@@ -1,7 +1,8 @@
 # Archer: a square timber watchtower on a stone footing under a green pyramid roof.
 # Marksman (path A) grows one long braced bow and a lens. Volley (path B) opens a fan of short bows.
 import math
-from kit import box, cyl, cone, beam, poly, crenels, sphere, group, mirror_x
+from kit import (box, cyl, cone, beam, poly, crenels, sphere, group, mirror_x, rivets, lantern, barrel,
+                 crate, ivy, moss, rubble, banner)
 
 DECK = 1.72  # height of the shooting deck
 
@@ -27,6 +28,25 @@ def base(roof=True):
     for z in (1.22, 1.5):
         box(0.98, 0.98, 0.05, (0, 0, z), "timber_dark", bevel=0.01)
     box(0.16, 0.05, 0.2, (0, -0.52, 1.28), "iron_dark", bevel=0.01)  # arrow slit
+    # Lived-in details: iron straps and studs on the door, a lantern by it, ivy up the left
+    # quoins, moss on the footing, loose stones, a water barrel and a crate of spare shafts.
+    for z in (0.32, 0.52):
+        box(0.32, 0.02, 0.035, (0, -0.72, z), "iron_dark", bevel=0.0)
+    rivets([(x, -0.73, z) for x in (-0.1, 0.1) for z in (0.32, 0.52)], 0.018)
+    sphere(0.025, (0.09, -0.735, 0.42), "brass", sub=1)
+    lantern((0.3, -0.74, 0.62), scale=0.8)
+    box(0.04, 0.12, 0.03, (0.3, -0.69, 0.78), "iron_dark", bevel=0.0)
+    ivy([(-0.64, -0.62, z) for z in (0.25, 0.42, 0.6, 0.78, 0.92)] + [(-0.5, -0.66, 0.3)])
+    for a in (0.5, 2.3, 3.6, 5.2):
+        moss((math.cos(a) * 0.8, math.sin(a) * 0.8, 0.22), 0.13)
+    rubble((0, 0, 0.0), 0.95, 8, seed=3)
+    barrel((0.72, -0.5, 0.2), r=0.12, h=0.28)
+    crate((-0.75, -0.48, 0.2), size=0.2, rot=0.4)
+    for k in range(3):
+        beam((-0.8 + k * 0.03, -0.48, 0.4), (-0.78 + k * 0.05, -0.5, 0.62), 0.02, material="plank")
+    # Timber pegs and a lookout's horn hanging from the deck.
+    rivets([(x, -0.505, z) for x in (-0.35, 0.35) for z in (1.08, 1.6)], 0.022, "timber_dark")
+    cone(0.05, 0.22, (-0.3, -0.56, 1.55), "bone", n=6, rot=(0, math.radians(70), 0))
     box(1.5, 1.5, 0.12, (0, 0, DECK), "plank")
     # Parapet rails and posts around the deck.
     for sx in (-1, 1):
@@ -41,6 +61,11 @@ def base(roof=True):
                 beam((sx * 0.6, sy * 0.6, DECK + 0.1), (sx * 0.56, sy * 0.56, DECK + 0.75), 0.1, material="timber_dark")
         cone(1.2, 0.8, (0, 0, DECK + 0.72), "roof_green", n=4)
         box(1.66, 1.66, 0.07, (0, 0, DECK + 0.68), "timber_dark", bevel=0.01)
+        # Ridge caps on the four hips, a carved finial and the pennant.
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                beam((sx * 0.87, sy * 0.87, DECK + 0.71), (0, 0, DECK + 1.5), 0.05, material="timber_dark")
+        sphere(0.08, (0, 0, DECK + 1.5), "brass", sub=1)
         cyl(0.03, 0.45, (0, 0, DECK + 1.4), "timber_dark", n=6)
         poly([(0, 0), (0.42, -0.08), (0.36, -0.16), (0, -0.2)], 0.03, (0.02, 0, DECK + 1.82), "cloth_green")
 
@@ -102,6 +127,15 @@ def volley(rank):
             for j in (-1, 0, 1):
                 beam((k + j * 0.035, -0.62, DECK + 0.3), (k + j * 0.06, -0.66, DECK + 0.6), 0.025, material="plank")
                 cone(0.035, 0.08, (k + j * 0.06, -0.66, DECK + 0.6), "cloth_blue", n=3)
+        # A hoist frame on the right with a winch drum, rope and a hanging arrow sheaf.
+        beam((0.75, -0.35, DECK), (0.98, -0.35, DECK + 0.75), 0.07, material="timber_dark")
+        beam((0.75, 0.35, DECK), (0.98, -0.3, DECK + 0.75), 0.07, material="timber_dark")
+        beam((0.98, -0.35, DECK + 0.75), (1.25, -0.35, DECK + 0.72), 0.07, material="timber_dark")
+        cyl(0.07, 0.2, (1.12, -0.25, DECK + 0.72), "plank", n=8, rot=(math.pi / 2, 0, 0))
+        beam((1.22, -0.35, DECK + 0.7), (1.22, -0.35, DECK + 0.25), 0.015, material="bone")
+        cyl(0.08, 0.3, (1.22, -0.35, DECK - 0.05), "leather", n=6)
+        for j in (-1, 0, 1):
+            beam((1.22 + j * 0.03, -0.35, DECK + 0.2), (1.22 + j * 0.05, -0.37, DECK + 0.4), 0.02, material="plank")
         cyl(0.14, 0.5, (0.45, 0.62, DECK + 0.25), "timber_dark", n=8, rot=(0, math.pi / 2, 0))
     if rank >= 3:
         # Arrowstorm: a second stage carrying a fan of five launch tubes in place of the roof.

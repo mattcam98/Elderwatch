@@ -110,7 +110,7 @@ import Foundation
   }
 
   static func main() {
-    setvbuf(stdout, nil, _IOLBF, 0)
+    setvbuf(stdout, nil, _IONBF, 0)  // unbuffered: the Windows CRT rejects a zero-size line buffer
     let only = CommandLine.arguments.dropFirst().compactMap { Int($0) }
     table("Fresh", only, minimum: 2) { play($0, $1) }
     table("Geared", only, minimum: 3) { play($0, $1, geared: true) }
