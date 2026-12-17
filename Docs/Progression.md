@@ -1,16 +1,16 @@
 # Progression design
 
-How Elderwatch keeps a player moving from the first road to the last level. Progression is mostly horizontal: new ways to play, not bigger numbers. Vertical gains (starting gold, sockets) are small, and each one opens a choice.
+How Elderwatch keeps a player moving from the first road to the last level. Progression is mostly horizontal: new ways to play, not bigger numbers. Vertical gains (starting gold, sockets, gear stats) are small, and each one opens a choice. One character, the Warden, carries all of it: the gear they wear, the runes they socket and the level they reach.
 
 ## Time horizons
 
 | Horizon | Length | What the player is chasing |
 |---|---|---|
 | Moment | Seconds | Reactions announced on the field, shields breaking, legendary rune abilities firing, Halo hearts restored |
-| Wave | 30–60 s | Upgrade paths, a rank 3 ability, a hero skill timed for the boss, swapping a rune between waves |
-| Watch | 5–12 min | The haul: renown fills the bar, a level may land, a rune reveals with its rarity's light and sound |
-| Session | 20–40 min | The next level unlock, a contract, the next road, a first Heroic clear for its epic rune |
-| Campaign | Days | 15 levels, 8 towers, 24 runes, 12 relics, 12 contracts, 4 reactions and 10 foes in the codex, vigil records |
+| Wave | 30–60 s | Upgrade paths, a rank 3 ability, the Warden's skill timed for the boss, a loot drop glinting on the road, swapping gear or a rune between waves |
+| Watch | 5–12 min | The haul: renown fills the bar, a level may land, gear and runes reveal with their rarity's light and sound |
+| Session | 20–40 min | The next level unlock, a contract, the next road, a first Heroic clear for its epic rune, the third piece of a set |
+| Campaign | Days | 15 levels, 8 towers, 24 runes, six gear slots filled with ever-higher item levels, four sets, 12 contracts, 4 reactions and 10 foes in the codex, vigil records |
 
 ## Within a watch
 
@@ -21,7 +21,7 @@ Each wave has two packs. Once the first pack enters, the next waits four seconds
 | 1–2 | 40 | 75 |
 | 3 onwards | 25 | 55 |
 
-Kill income still depends on the foe and road. Steward adds 8 to the between-wave payment, and each Tithe adds 45. The final wave has no next-wave payment. Battle gold resets on departure. Auto waits seven seconds between waves, and the player can always call the next wave early. All timings use simulation seconds, so 2× halves the wait.
+Kill income still depends on the foe and road. Fortune on the Warden's gear adds to the between-wave payment, and each Tithe adds 45. The final wave has no next-wave payment. Battle gold resets on departure. Auto waits seven seconds between waves, and the player can always call the next wave early. All timings use simulation seconds, so 2× halves the wait.
 
 Roads run 8 + land + 2 × tier waves: Pilgrimages 8–10, Night watches 10–12, Hollow oaths 12–14. Delves have 12, with the mid-boss on wave 6 and the lord on wave 12. Every road opens with the same four lessons, then cycles through the rest:
 
@@ -59,20 +59,133 @@ Five towers are open from the start or early: Archer, Ember and Frost at once, S
 
 Each new tower teaches one rule the first five don't: blight stacks (up to 3; with Virulence, two per hit up to 5) at 6 damage per second per stack and blocks healing; bolts strike every foe on a line out to full reach; tolls push foes back along the road. Knockback has a 1.6 s recovery per foe, undoes at most 60% of the ground gained since the last push and never moves bosses or rams. Stacked Belfries and Frosts can't hold a road indefinitely (rules tests walk a golem to the gate past Grand Peal belfries, and past Knell belfries mixed with Deep Chill frosts).
 
-The battle shop holds five towers. Heroes › Towers lists all eight with their role and unlock road, and a tap adds or removes one between waves. Until the player edits it, the roster is the first five towers unlocked. A newly unlocked tower joins automatically while there is room; otherwise the haul says to add it in Heroes. Before five towers are unlocked, the shop fills its spare slots with the next locked towers so the player can see what is coming.
+The battle shop holds five towers. Warden › Towers lists all eight with their role and unlock road, and a tap adds or removes one between waves. Until the player edits it, the roster is the first five towers unlocked. A newly unlocked tower joins automatically while there is room; otherwise the haul says to add it in Warden › Towers. Before five towers are unlocked, the shop fills its spare slots with the next locked towers so the player can see what is coming.
+
+## The Warden and gear
+
+Elderwatch has one main character, the Warden. Players choose a name and one of three heritages (Human, Briarfolk, Riverborn), which sets the portrait on the skill button. Nothing else about the Warden is locked in: the Warden grows through gear found on the road.
+
+### Why gear, and what it replaced
+
+The old cast of three heroes asked one question: which skill? Talents then tuned that skill, relics bent one tower family each, and guild training added a little cooldown or gold. They were four menus with one purpose: shaping the defence around the player's taste. Gear folds them into one loop that also gives every wave a chance at a reward:
+
+| Old system | Becomes | Why |
+|---|---|---|
+| Three heroes, unlocked on roads 1 and 2 | The **weapon** slot. A bell casts Bellstrike, a bow Volley, a staff Stillwater | The skill stays a deliberate choice, but it now drops, upgrades and can be swapped |
+| Talents (class talent, discipline and mastery) | **Weapon effects** on epic and legendary weapons | The same 15 modifiers, now found rather than unlocked by level |
+| Twelve relics, one or two slots | **Charm effects**. Every charm carries one; the six delve relics are epic charms | Same effects and names, same second slot at level 7 or a delve |
+| Guild training (Watchfire, Steward) | The **Focus** and **Fortune** stats | Gold and recharge become things to build for |
+| Runes and sockets | **Kept** | Runes reshape one tower family's attack. Gear shapes the whole defence. They answer different questions, and 24 unique finds with sockets remain the long collection |
+
+### Slots
+
+| Slot | Opens | Carries |
+|---|---|---|
+| Weapon | At once | The skill (bell, bow or staff), stats, and from epic a weapon effect |
+| Charm | At once | A charm effect and stats |
+| Helm | Level 2 | Stats, and from epic a set |
+| Gloves | Level 3 | Stats, and from epic a set |
+| Mantle | Level 5 | Stats, and from epic a set |
+| Second charm | Level 7 or any delve clear | As the charm |
+
+Slots open one at a time so a new player meets one idea per level. A weapon can be swapped but not removed, so there is always a skill. New saves start with an uncommon Hand Bell and an uncommon Brass Compass.
+
+### Rarity and item level
+
+| Rarity | Colour | Stat lines | Extra | Stat strength | Salvage |
+|---|---|---:|---|---:|---:|
+| Uncommon | Green | 1 | – | ×1 | 1 ore |
+| Rare | Blue | 2 | – | ×1.1 | 3 ore |
+| Epic | Violet | 2 | Weapon or charm effect, or a set on armour | ×1.25 | 8 ore |
+| Legendary | Orange | 3 | As epic | ×1.4 | 20 ore |
+
+Item level is set by where an item drops: 10 + 5 × band + 2 × land, so 10 in Thornvale's Pilgrimage up to 34 in a Heroic Hollow oath in the Deep Choir. Every stat line scales with item level ÷ 10, so a rare from the Deep Choir beats the same rare from Thornvale, and a later road keeps the bag interesting.
+
+| Band | Where | Legendary | Epic | Rare | Uncommon |
+|---:|---|---:|---:|---:|---:|
+| 0 | Pilgrimage, vigil waves 1–5 | 0% | 4% | 26% | 70% |
+| 1 | Night watch, Heroic Pilgrimage, vigil 6–11 | 1% | 7% | 32% | 60% |
+| 2 | Hollow oath, Heroic Night watch, vigil 12–17 | 2% | 11% | 38% | 49% |
+| 3 | Delve, Heroic Hollow oath, vigil 18–23 | 3% | 15% | 44% | 38% |
+| 4 | Vigil 24 onwards | 5% | 20% | 50% | 25% |
+
+### Stats
+
+Each line names one stat. Its value at item level 10 and uncommon rarity:
+
+| Stat | Effect | Base |
+|---|---|---:|
+| Might | Every tower deals more damage | +1.5% |
+| Haste | Every tower attacks faster | +1.5% |
+| Reach | Every tower reaches farther | +1.5% |
+| Precision | Critical chance on every attack | +1 point |
+| Focus | The skill recharges faster and hits harder (recharge capped at half) | +3% |
+| Fortune | Gold between waves | +2 |
+| Affinity | One tower family deals more damage (the damage type: arrows, fire, frost, lightning, holy, blight, bolts or tolls) | +4% |
+
+Lines on one item never repeat a stat. A typical late kit of epics at item level 30 gives about +6% per general stat line and +15% per affinity line: enough to feel, too little to replace towers, paths or runes. Gear changes how a defence wins, not whether a bad placement does.
+
+### Effects
+
+**Weapon effects** (epic and legendary weapons, one each):
+
+| Bell • Bellstrike: 30 to every foe, a 2 s stun, restores 2 hearts | Bow • Volley: 100 to the first 4 foes, 200 to bosses | Staff • Stillwater: chill 6 s, freeze 3 s, 90 to foes already chilled |
+|---|---|---|
+| Resound: double damage, no hearts | Fletching: 65 to every foe instead | Thaw: 90 to every foe, no freeze |
+| Bulwark: stun 3.5 s | Quickdraw: recharges 5 s sooner | Deep Cold: towers deal 15% more to chilled foes |
+| Tithe: +1 gold per foe struck | Bounty: kills pay 3 more gold | Undertow: pushes foes back |
+| Toll of Ages: +150 to bosses | Pinning: stuns targets 1.5 s | Frostbite: Frost chills twice as long |
+| Rime Toll: chills for 4 s | Snare: chills targets 4 s | Wellspring: recharges 4 s sooner |
+
+**Charm effects** keep the relic names and effects: Brass Compass, Pitch Ring, Rime Prism, Sun Crown, Gale Feather and Quiet Bell roll on any charm. Sexton’s Lantern, Ossuary Charm, Ashen Censer, Prior’s Brand, Tuning Fork and Choir Shard roll only on epic or legendary charms, and each delve guarantees its two. Damage types change here: Prior’s Brand makes arrows ignore armour and burn, Sexton’s Lantern makes blasts chill.
+
+### Sets
+
+Epic and legendary helms, gloves and mantles belong to one of four sets. Each set leans on a playstyle the towers already support, so a set makes a build better at its own plan rather than better at everything.
+
+| Set | Pieces | Two pieces | Three pieces | Plays with |
+|---|---|---|---|---|
+| Huntsman’s Garb | Hood, Bracers, Jerkin | Archers and Ballistae deal 10% more | Critical strikes deal 200% instead of 150% | Precision, bows, Prior’s Brand, Pinpoint |
+| Pyre Regalia | Cowl, Gauntlets, Robe | Burns and blight deal 25% more | Burning foes take 15% more from every tower | Ember, Thorn, Pitch Ring, Thermal Shock |
+| Rimeward Plate | Helm, Gauntlets, Cuirass | Chill lasts 30% longer | Chilled foes take 10% more from every tower | Frost, staffs, Rime Prism, Superconduct |
+| Bellwarden’s Vestments | Coif, Gloves, Tabard | The skill recharges 3 s sooner | The skill hits 40% harder and restores 1 heart | Focus, bells, Quiet Bell, Choir Shard |
+
+Three armour slots fit one full set, or two pieces of one set and a third armour piece with better stats. Sets are the main build decision; affinity, effects and runes then specialise it.
+
+### Loot on the road
+
+Every foe can drop gear when it dies. The drop shows on the field as a glint in its rarity's colour, and the HUD counts the watch's finds. Chances per kill: 0.5% for goblins and wolves, 0.8% for Shades and Wisps, 1% for Wardens and Menders, 1.2% for golems, 0.2% for golemlings, 15% for a Siege Ram and 100% for a boss. A typical 10-wave road finds three or four items. Bosses drop rare or better; delve lords, Heroic bosses and vigil bosses from wave 12 drop epic or better.
+
+Items found are kept even when the gate falls: a failed attempt still moves the Warden forward. The training yard drops nothing. Drops use their own seed per watch, so they never change combat rolls and replaying a road finds different gear. The bag holds 30 items; finds beyond that are salvaged into ore and the haul says so.
+
+### The forge
+
+Ore buys **commissions**: a rare item of the player's choice at their best item level. Armour and weapons cost 30 ore (the weapon in a chosen kind). Charms cost the old relic prices for a chosen non-epic effect (10 to 40 ore). Commissions are the answer to bad luck: drops bring surprises, the forge fills the gap. Salvaging any bag item returns ore.
+
+### Changing gear
+
+Gear changes between waves, like runes and the roster. The Warden page shows each slot, the skill and its effect, total stats and active set bonuses. Tapping a bag item compares it line by line with what is worn in that slot.
+
+### Older saves
+
+Version 3 saves add the gear block. A version 1 or 2 profile migrates once:
+
+- The selected hero becomes the Warden's heritage. Each hero the player had unlocked becomes a rare weapon of that kind at their best item level; the selected one is equipped. A weapon keeps the hero's second class talent as its effect (epic), or, from rank 3, the chosen discipline.
+- Every owned relic becomes a charm with the same effect: forged relics as rare charms, delve relics as epic. Worn relics stay worn.
+- Runes, sockets, levels, roster, clears, records and contracts carry over unchanged. Guild training is retired; its effect lives on as Focus and Fortune.
 
 ## Levels
 
-Renown sets the level. Early levels come quickly (25 renown apart), with up to 75 renown between late levels. Every level unlocks something you can see. The Heroes panel shows the bar, the next unlock and the full track.
+Renown sets the level. Early levels come quickly (25 renown apart), with up to 75 renown between late levels. Every level unlocks something you can see. The Warden panel shows the bar, the next unlock and the full track.
 
 | Level | Renown | Unlock |
 |---|---|---|
-| 2 | 25 | Guild training, rune socket I |
-| 3 | 50 | Discipline talents, +5 starting gold |
+| 2 | 25 | Helm slot, rune socket I |
+| 3 | 50 | Gloves slot, +5 starting gold |
 | 4 | 75 | Heroic roads, +5 starting gold |
-| 5 | 100 | Mastery talents, +5 starting gold |
+| 5 | 100 | Mantle slot, +5 starting gold |
 | 6 | 140 | Rune socket II |
-| 7 | 185 | Second relic slot |
+| 7 | 185 | Second charm slot |
 | 8 | 235 | +5 starting gold, legendary runes twice as often |
 | 9 | 290 | Rune socket III |
 | 10 | 350 | A find on every Heroic win, epic or better while available |
@@ -103,7 +216,7 @@ Twenty-four unique runes, three per tower. Rare runes refine a tower. Epic runes
 
 - The first clear of each road always drops a rune. Replays drop one 35% of the time, or 50% when flawless.
 - A first Heroic win drops an epic or better, with a strong legendary chance. Repeat Heroic wins drop 60% of the time until level 10, then 100%. First clears and level 10+ wins prioritise epic or better. If both tiers are exhausted, the player receives a missing rare, then dust when complete.
-- Delves still give their epic relics, then a rune 50% of the time. Vigils that hold 10 waves roll once.
+- Each delve clear gives the next of its two epic charms, then a rune 50% of the time. Vigils that hold 10 waves roll once.
 - The base roll is 4% legendary (8% from level 8) and 22% epic. The chance to find a rune, its rarity and the choice within its tier use separate draws. A first Heroic clear adds 30 percentage points to the legendary roll. Bad-luck protection guarantees epic or better by find four since the last epic or better and a legendary by find nine since the last legendary, while available. The Runes forecast counts finds, so a replay without a drop leaves it unchanged.
 - Runes never duplicate. Drops favour towers you have unlocked. Once all 24 are found, finds become rune dust: 10 ore, or 20 from level 13.
 
@@ -150,7 +263,7 @@ Tap a tower for its next attack’s hit chance, critical chance **given a hit**,
 | Storm | 100% | 7% | 11% |
 | Dawn | 98% | 10% | 14% |
 
-Each direct target rolls separately, including both Twin String arrows, foes in an Ember blast, Frost pulses, Storm hops and both Tuning Fork targets. Deadshot replaces the roll on every fourth volley with a guaranteed hit for 600% damage. The ordinary multiplier never stacks with it. Attack modifiers such as Thunderhead still affect the basic strike. Additional damage from hero skills, reactions, standalone abilities, ricochets, Radiance splash and hazards has no extra hit or critical roll.
+Each direct target rolls separately, including both Twin String arrows, foes in an Ember blast, Frost pulses, Storm hops and both Tuning Fork targets. Deadshot replaces the roll on every fourth volley with a guaranteed hit for 600% damage. The ordinary multiplier never stacks with it. Attack modifiers such as Thunderhead still affect the basic strike. Additional damage from the Warden's skill, reactions, standalone abilities, ricochets, Radiance splash and hazards has no extra hit or critical roll.
 
 White numbers show ordinary damage. A yellow number is slightly larger and rises farther. The amount is the combined loss of shield and health after mitigation, rounded to the nearest whole point with a minimum of one for positive damage. Overkill is excluded. Misses display “Miss”. Ongoing damage accumulates per foe for up to 0.6 seconds. A crowded field gives criticals priority. Reduce Motion and battery saver replace the rise and scale animation with a fade. Critical strikes add a short four-point glint and brass chime at projectile arrival. The glint has a 150 ms cooldown and the sound has a 340 ms cooldown in real time, including at 2× speed. A boss defeat takes priority over the chime. Hiding numbers leaves the impact cues enabled. Reduce Motion and battery saver suppress the glint.
 
@@ -187,19 +300,19 @@ From level 4, any cleared road can be replayed as Heroic: health ×1.2 (×1.08 i
 |---|---|
 | Thornvale | Iron toll: arrows deal 40% less, Wardens doubled |
 | Cinder Abbey | Ashfall: foes can’t burn, Menders doubled |
-| Deep Choir | Silent choir: no hero skills, Wisps doubled |
+| Deep Choir | Silent choir: no Warden skill, Wisps doubled |
 
 The first Heroic win on a road pays 30 renown, 15 ore and a find, epic or better while available. The Atlas marks each road's Heroic entry and whether it is won.
 
 ## Contracts
 
-Twelve one-time contracts each pay 10 ore and 10 renown. The new six point at the new systems: discover all four reactions, socket a rune, clear a Heroic road, win five roads flawlessly, hold 15 vigil waves and find a legendary rune.
+Twelve one-time contracts each pay 10 ore and 10 renown. The new six point at the new systems: discover all four reactions, socket a rune, clear a Heroic road, win five roads flawlessly, hold 15 vigil waves and find a legendary rune. Gear changed two older ones: Guild artisan asks for a commission at the forge, and Curator for a complete set worn at once.
 
 ## Feedback
 
-- **Haul screen.** The renown bar fills, then a level-up banner lists what opened, then each find reveals one at a time: rare (blue, chime), epic (violet, rising triad), legendary (orange, rays, brass call and bell cascade). Reduce Motion skips the reveal delays and springs. Haptics follow the in-game setting.
+- **Haul screen.** The renown bar fills, then a level-up banner lists what opened, then each find reveals one at a time: uncommon (green) and rare (blue) with a chime, epic (violet, rising triad), legendary (orange, rays, brass call and bell cascade). Reduce Motion skips the reveal delays and springs. Haptics follow the in-game setting.
 - **Field.** Each reaction has its own burst and label. Galeheart flies as a spearhead with wind ribbons. Dawnbreaker is a swelling band of light with a screen shake. Phoenix fire rises in two wings. Blizzards and static fields tint their ground. A bronze Warden drops its kite shield when the shield ring breaks. Wisps have swept wings and a diamond core. Menders carry a jade staff with a pale cross. The first upgrade adds a side piece, the second pairs the sides and the third raises a crown. Pieces stand behind the tower, so the roof, flame, crystal, orb or sun that names the family stays visible at every rank. Reaching rank 3 also calls out the ability's name. Mixed builds keep a gem or a second side piece, and the pips record both ranks. [Tower lineup](Preview/TowerRanks.png) shows base towers, then ranks 1–3 of the first and second paths.
-- **Navigation.** The Runes tab shows a dot when a free socket fits a rune you own. Quests shows a dot for claimable contracts.
+- **Navigation.** The Runes tab shows a dot when a free socket fits a rune you own. The Warden tab shows a dot when an open slot is empty and the bag holds an item for it. Quests shows a dot for claimable contracts.
 - **Sound.** `Tools/Cues.py` renders the rarity, level-up and reaction cues in pure Python.
 
 ## Balance guard
