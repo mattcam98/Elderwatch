@@ -71,6 +71,8 @@ struct Profile: Codable {
     set { showDamage = newValue }
   }
   var ledger: Ledger?
+  /// Materials by kind. Optional so older saves decode.
+  var stash: [Material: Int]?
   var book: Ledger {
     get { ledger ?? Ledger() }
     set { ledger = newValue }
@@ -294,6 +296,13 @@ struct Campaign: Codable {
       }
     }
     if spare > 0 { haul.notes.append("Bag full • finds salvaged for \(spare) ore") }
+    // Foes leave their land's material: one per 10 kills, three more for a win.
+    let mats = battle.kills / 10 + (win ? 3 : 0)
+    if mats > 0 {
+      let m = Material.allCases[battle.mission.land.index]
+      profile.gather(m, mats)
+      haul.notes.append("+\(mats) \(m.name) • reforge gear in the bag")
+    }
     let dust = profile.book.dust - dustBefore
     if dust > 0 { haul.notes.append("Includes \(dust) ore from rune dust") }
     haul.after = profile.renown

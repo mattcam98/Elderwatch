@@ -82,9 +82,8 @@ final class Field: SKScene {
 
   static let board = CGSize(width: Layout.width, height: Layout.height)
   /// The board keeps its proportions on every iPhone. The scene grows to the view's aspect and
-  /// a camera centres the board; the extra edge shows the land mirrored and dimmed.
+  /// a camera centres the board; the land painting carries on past its sides to fill the extra width.
   private let eye = SKCameraNode()
-  private(set) var margin = CGSize.zero
 
   override init() {
     super.init(size: Self.board)
@@ -99,56 +98,16 @@ final class Field: SKScene {
   @discardableResult func fit(aspect: CGFloat) -> Bool {
     guard aspect.isFinite, aspect > 0 else { return false }
     let board = Layout.width / Layout.height
-    // Beyond a fifth of the board on each side the mirrored edge would dominate; stretch instead.
-    let ratio = min(board * 1.4, max(board / 1.4, aspect))
-    let target = ratio >= board
-      ? CGSize(width: (Layout.height * ratio).rounded(), height: Layout.height)
-      : CGSize(width: Layout.width, height: (Layout.width / ratio).rounded())
+    // The painting reaches a fifth of the board past each side (Tools/Blender/lands/land.py BLEED).
+    // Past that, or on a view taller than the board, which no iPhone has, the scene stretches.
+    let ratio = min(board * 1.4, max(board, aspect))
+    let target = CGSize(width: (Layout.height * ratio).rounded(), height: Layout.height)
     guard abs(target.width - size.width) > 0.5 || abs(target.height - size.height) > 0.5 else { return false }
     size = target
-    margin = CGSize(width: (target.width - Layout.width) / 2, height: (target.height - Layout.height) / 2)
     if game != nil { loadMap() }
     return true
   }
 
-  private let margins = SKNode()
-  private func addMargins(_ texture: SKTexture?) {
-    margins.removeAllChildren()
-    margins.zPosition = -9.5
-    addChild(margins)
-    guard let texture, margin.width > 0.5 || margin.height > 0.5 else { return }
-    let W = Layout.width, H = Layout.height, mx = margin.width, my = margin.height
-    // Each strip mirrors the board's own edge, so roads and hedges carry on past the frame.
-    func strip(_ rect: CGRect, at center: CGPoint, flipX: Bool, flipY: Bool) {
-      let piece = SKSpriteNode(texture: SKTexture(rect: CGRect(
-        x: rect.minX / W, y: rect.minY / H, width: rect.width / W, height: rect.height / H), in: texture))
-      piece.size = rect.size
-      piece.xScale = flipX ? -1 : 1
-      piece.yScale = flipY ? -1 : 1
-      piece.position = center
-      margins.addChild(piece)
-    }
-    if mx > 0.5 {
-      strip(CGRect(x: 0, y: 0, width: mx, height: H), at: CGPoint(x: -mx / 2, y: H / 2), flipX: true, flipY: false)
-      strip(CGRect(x: W - mx, y: 0, width: mx, height: H), at: CGPoint(x: W + mx / 2, y: H / 2), flipX: true, flipY: false)
-    }
-    if my > 0.5 {
-      strip(CGRect(x: 0, y: 0, width: W, height: my), at: CGPoint(x: W / 2, y: -my / 2), flipX: false, flipY: true)
-      strip(CGRect(x: 0, y: H - my, width: W, height: my), at: CGPoint(x: W / 2, y: H + my / 2), flipX: false, flipY: true)
-    }
-    // Dim what lies outside the board so its edge reads as the edge of play.
-    for (rect, show) in [
-      (CGRect(x: -mx, y: -my, width: mx, height: H + 2 * my), mx > 0.5),
-      (CGRect(x: W, y: -my, width: mx, height: H + 2 * my), mx > 0.5),
-      (CGRect(x: 0, y: -my, width: W, height: my), my > 0.5),
-      (CGRect(x: 0, y: H, width: W, height: my), my > 0.5),
-    ] where show {
-      let dim = SKSpriteNode(color: UIColor(red: 0.05, green: 0.04, blue: 0.05, alpha: 0.42), size: rect.size)
-      dim.position = CGPoint(x: rect.midX, y: rect.midY)
-      dim.zPosition = 0.1
-      margins.addChild(dim)
-    }
-  }
   required init?(coder: NSCoder) { fatalError() }
 
   private func sprite(_ name: String, width: CGFloat) -> SKSpriteNode {
@@ -200,12 +159,14 @@ final class Field: SKScene {
     actors.removeAll()
     hazardNodes.removeAll()
     previousDistances.removeAll(keepingCapacity: true)
-    let ground = SKSpriteNode(texture: Self.texture(b.mission.land))
-    ground.size = Self.board
-    ground.anchorPoint = .zero
+    let land = Self.texture(b.mission.land)
+    let ground = SKSpriteNode(texture: land)
+    // The bake is wider than the board; its height matches the board and its middle lines up with it.
+    ground.size = CGSize(width: Layout.height * land.size().width / max(1, land.size().height), height: Layout.height)
+    ground.anchorPoint = CGPoint(x: 0.5, y: 0)
+    ground.position = CGPoint(x: Layout.width / 2, y: 0)
     ground.zPosition = -10
     addChild(ground)
-    addMargins(ground.texture)
     addChild(ghostLayer)
     if b.mission.delve {
       // Delves reuse the road beneath a cold, torchless dusk.
@@ -240,6 +201,7 @@ final class Field: SKScene {
             ])))
       }
     }
+    drawPortals(b.mission.land, still: game.reducedMotion)
     drawForts()
     sync()
     // Decode and pack the foe atlas off the main thread before the first wave needs it.
@@ -249,6 +211,60 @@ final class Field: SKScene {
     }
   }
   private static var warmed = false
+
+  /// The gate sprites (Tools/art.py portals) are 224 × 232 with the threshold 64 px up; 80 px is one
+  /// world unit, so the opening is about a road across.
+  static let portalWidth: CGFloat = 200
+  /// A standing stone gate with a violet vortex where each road enters the board. Gates sort by
+  /// depth with foes, so a foe is hidden behind the vortex until it steps over the threshold.
+  /// Each stands far enough in for the whole gate to show: its crown reaches 146 points up, its
+  /// sides about 80 out. Tools/art.py portal_spots is the Python twin used for the review composites.
+  private func drawPortals(_ land: Land, still: Bool) {
+    var spots = [(at: Point, ahead: Point)]()
+    for road in land.layout.paths {
+      let inside = stride(from: 0.0, through: road.length, by: 4).lazy.first {
+        let p = road.at($0)
+        return (85...Layout.width - 85).contains(p.x) && (150...Layout.height - 150).contains(p.y)
+      }
+      guard let d = inside, !spots.contains(where: { $0.at.distance(road.at(d)) < 1 }) else { continue }
+      spots.append((road.at(d), road.at(d + 24)))
+    }
+    let scale = Self.portalWidth / 224
+    let well = 1.24 * 80 * scale * 0.9
+    for (p, ahead) in spots {
+      // Roads that enter from a side get the gate turned to face along them, mirrored for leftward roads.
+      let across = abs(ahead.x - p.x) > abs(ahead.y - p.y)
+      let portal = sprite("portal-" + land.rawValue + (across ? "-side" : ""), width: Self.portalWidth)
+      portal.anchorPoint = CGPoint(x: 0.5, y: 64.0 / 232)
+      portal.position = p.sk
+      if across, ahead.x < p.x { portal.xScale = -1 }
+      portal.zPosition = 5 + CGFloat(p.y) / 1500
+      addChild(portal)
+      // The vortex fills the opening; the side view sees it at half width.
+      let heart = SKNode()
+      heart.position = CGPoint(x: 0, y: 0.99 * 80 * cos(32 * .pi / 180) * scale)
+      heart.xScale = across ? 0.5 : 1
+      heart.zPosition = 0.05
+      portal.addChild(heart)
+      let swirl = SKSpriteNode(texture: glow("swirl", UIColor(fx: 0.72, 0.45, 1)))
+      swirl.size = CGSize(width: well, height: well)
+      swirl.blendMode = .add
+      heart.addChild(swirl)
+      let halo = SKSpriteNode(texture: glow("mote", UIColor(fx: 0.59, 0.35, 0.94)))
+      halo.size = CGSize(width: well * 1.5, height: well * 1.7)
+      halo.blendMode = .add
+      halo.alpha = 0.4
+      heart.addChild(halo)
+      guard !still else { continue }
+      swirl.zRotation = .random(in: 0...(.pi * 2))
+      swirl.run(.repeatForever(.rotate(byAngle: -.pi * 2, duration: 9)))
+      let rise = SKAction.fadeAlpha(to: 0.6, duration: 1.6)
+      let fall = SKAction.fadeAlpha(to: 0.28, duration: 1.6)
+      rise.timingMode = .easeInEaseOut
+      fall.timingMode = .easeInEaseOut
+      halo.run(.repeatForever(.sequence([rise, fall])))
+    }
+  }
 
   // MARK: Textures
 
@@ -918,22 +934,14 @@ final class Field: SKScene {
     }
   }
 
-  // Use the projectile’s scene clock for the flash, the number and the chime. In particular,
-  // doubling the simulation rate does not halve SpriteKit flight durations. Map changes cancel waits.
   private static let hitFlash = SKAction.sequence([.unhide(), .fadeAlpha(to: 0.48, duration: 0), .fadeOut(withDuration: 0.08), .hide()])
   private static let critFlash = SKAction.sequence([.unhide(), .fadeAlpha(to: 0.83, duration: 0), .fadeOut(withDuration: 0.14), .hide()])
-  private static func hitPulse(_ delay: TimeInterval) -> SKAction {
-    delay > 0 ? .sequence([.wait(forDuration: delay), hitFlash]) : hitFlash
-  }
-  private static func critPulse(_ delay: TimeInterval) -> SKAction {
-    delay > 0 ? .sequence([.wait(forDuration: delay), critFlash]) : critFlash
-  }
-  private func contact(_ hit: Damage, delay: TimeInterval, lite: Bool) {
+  private func contact(_ hit: Damage, lite: Bool) {
     guard hit.delivery != .ongoing && hit.result != .miss else { return }
     if !lite, let actor = actors[hit.id], let glint = actor.glint {
       // One pulse per foe at a time; a new blow replaces the last instead of stacking fades.
       glint.texture = actor.body.texture
-      glint.run(hit.result.critical ? Self.critPulse(delay) : Self.hitPulse(delay), withKey: "glint")
+      glint.run(hit.result.critical ? Self.critFlash : Self.hitFlash, withKey: "glint")
     }
     guard hit.result.critical else { return }
     let at = hit.at.sk
@@ -956,30 +964,21 @@ final class Field: SKScene {
         .removeFromParent(),
       ]))
     }
-    impacts.run(.sequence([.wait(forDuration: lite ? 0 : delay), accent]))
+    impacts.run(accent)
   }
 
   func effects(_ effects: [Effect]) {
     guard !effects.isEmpty else { return }
     let lite = game?.reducedMotion == true
     var landing: TimeInterval? = nil
-    var flight: TimeInterval = 0
-    let emberFlight = 0.34
     for effect in effects {
       switch effect {
       case .damage(let hit):
+        // The battle reports a blow when its shot lands, so it shows at once.
         guard let game else { continue }
-        let delay: TimeInterval
-        switch hit.delivery {
-        case .arrow: delay = flight
-        case .ember: delay = emberFlight
-        case .meteor: delay = 0.4
-        case .arrowstorm: delay = 0.3
-        case .ongoing, .instant: delay = 0
-        }
-        contact(hit, delay: delay, lite: lite)
+        contact(hit, lite: lite)
         guard game.run.profile.damageNumbers else { continue }
-        numbers.receive(hit, tick: game.ticks, delay: delay, still: lite)
+        numbers.receive(hit, tick: game.ticks, still: lite)
       case .shot(let fort, let from, let to, let t, let heavy):
         let source = recoil(fort)
         let colour = source?.accent ?? t.tint
@@ -991,6 +990,7 @@ final class Field: SKScene {
         var z = to.sk
         z.y += 30
         let distance = hypot(z.x - a.x, z.y - a.y)
+        let flight = t.flight(from, to)
         if lite {
           if t == .kiln { landing = 0 }
           else { flash(z, colour, heavy ? 48 : 30, 0.22, texture: t == .sun ? "rune" : "ring") }
@@ -1013,7 +1013,6 @@ final class Field: SKScene {
           arrow.position = a
           arrow.zRotation = atan2(z.y - a.y, z.x - a.x)
           addChild(arrow)
-          flight = TimeInterval(distance / 1900)
           arrow.run(.sequence([.move(to: z, duration: flight), .removeFromParent()]))
           spark(z, head, (heavy || deadshot ? 46 : 30) + depth * 3, delay: flight)
         case .kiln:
@@ -1026,14 +1025,14 @@ final class Field: SKScene {
           heat.blendMode = .add
           heat.zPosition = secondary ? 0.1 : -0.1
           ball.addChild(heat)
-          ball.run(.rotate(byAngle: secondary ? .pi * 2 : .pi * 0.6, duration: emberFlight))
+          ball.run(.rotate(byAngle: secondary ? .pi * 2 : .pi * 0.6, duration: flight))
           ball.position = a
           addChild(ball)
           let arc = CGMutablePath()
           arc.move(to: a)
           arc.addQuadCurve(to: z, control: CGPoint(x: (a.x + z.x) / 2, y: max(a.y, z.y) + (secondary ? 85 : 140)))
-          ball.run(.sequence([.follow(arc, asOffset: false, orientToPath: false, duration: emberFlight), .removeFromParent()]))
-          landing = emberFlight
+          ball.run(.sequence([.follow(arc, asOffset: false, orientToPath: false, duration: flight), .removeFromParent()]))
+          landing = flight
         case .sun:
           let pillar = SKSpriteNode(texture: glow("pillar", colour))
           pillar.size = CGSize(width: heavy ? 70 : 48, height: secondary ? 220 : 320 + depth * 26)
@@ -1050,7 +1049,6 @@ final class Field: SKScene {
           let shard = shot("barb", width: (26 + depth * 3) * 1.3)
           shard.position = a
           addChild(shard)
-          flight = TimeInterval(distance / 1500)
           let arc = CGMutablePath()
           arc.move(to: a)
           arc.addQuadCurve(to: z, control: CGPoint(x: (a.x + z.x) / 2, y: max(a.y, z.y) + 40))
@@ -1065,9 +1063,8 @@ final class Field: SKScene {
           bolt.position = a
           bolt.zRotation = atan2(z.y - a.y, z.x - a.x)
           addChild(bolt)
-          let time = TimeInterval(distance / 2600)
-          bolt.run(.sequence([.move(to: z, duration: time), .fadeOut(withDuration: 0.06), .removeFromParent()]))
-          spark(z, heavy ? .fxSun : colour, heavy ? 60 : 40, delay: time)
+          bolt.run(.sequence([.move(to: z, duration: flight), .fadeOut(withDuration: 0.06), .removeFromParent()]))
+          spark(z, heavy ? .fxSun : colour, heavy ? 60 : 40, delay: flight)
           // A faint wake marks the line every foe on it was struck along.
           let wake = SKSpriteNode(texture: glow("beam", colour))
           wake.size = CGSize(width: distance, height: heavy ? 18 : 8)

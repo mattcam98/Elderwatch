@@ -205,10 +205,18 @@ import Foundation
       b.pending = [.goblin]
       b.spawnIn = 100
       for _ in 0..<steps { _ = b.advance(p) }
+      // Blows land when their shots arrive.
+      while b.flights?.list.isEmpty == false { _ = b.advance(p) }
       return b
     }
     // Arrows: one target, armour halves them against golems; Bodkin pierces.
     precondition(duel(.archer).units.map(\.hp) == [488, 500])
+    // An arrow hurts when it lands, not when it leaves the bow.
+    var loosed = duel(.archer, steps: 0)
+    _ = loosed.advance(Profile())
+    precondition(loosed.units[0].hp == 500 && loosed.flights?.list.count == 1)
+    while loosed.units[0].hp == 500 { _ = loosed.advance(Profile()) }
+    precondition(loosed.units[0].hp == 488 && loosed.flights?.list.isEmpty == true)
     precondition(duel(.archer, kinds: [.golem]).units[0].hp > 494)
     precondition(duel(.archer, [1, 0], kinds: [.golem]).units[0].hp == 484)
     precondition(duel(.archer, [0, 1]).units.map(\.hp) == [488, 488])
@@ -237,6 +245,8 @@ import Foundation
     let before = volley.units.map(\.hp).reduce(0, +)
     let effects = volley.advance(Profile())
     precondition(effects.contains { if case .strike(_, _, .arrows) = $0 { true } else { false } })
+    precondition(volley.units.map(\.hp).reduce(0, +) > before - 200)  // The arrows are still falling.
+    while volley.flights?.list.isEmpty == false { _ = volley.advance(Profile()) }
     precondition(volley.units.map(\.hp).reduce(0, +) < before - 200)
     // Dawn Inspire hastens neighbours.
     var camp = duel(.sun, [0, 1])
@@ -354,6 +364,7 @@ import Foundation
       b.spawnIn = 100
       var effects = [Effect]()
       for _ in 0..<steps { effects += b.advance(p) }
+      while b.flights?.list.isEmpty == false { effects += b.advance(p) }
       return (b, effects)
     }
     func reacted(_ effects: [Effect], _ r: Reaction) -> Bool {
@@ -376,7 +387,7 @@ import Foundation
     // Known SplitMix64 states force a crit, a miss and an ordinary hit on consecutive test runs.
     var crit = duel(.archer, kinds: [.goblin], steps: 0)
     crit.attackState = 29
-    let yellow = damage(crit.advance(starter))
+    let yellow = damage(crit.land(starter))
     precondition(yellow.count == 1 && yellow[0].result == .critical && yellow[0].delivery == .arrow)
     precondition(yellow[0].amount == 18 && crit.units[0].hp == 482)
     var missed = duel(.archer, kinds: [.warden], steps: 0)
@@ -384,21 +395,21 @@ import Foundation
     missed.attackState = 33
     var brand = Profile()
     brand.armory.worn.append(Item(slot: .charm, rarity: .epic, ilvl: 10, stats: [], perk: .brand))
-    let miss = damage(missed.advance(brand))
+    let miss = damage(missed.land(brand))
     precondition(miss.count == 1 && miss[0].result == .miss && miss[0].amount == 0)
     precondition(missed.units[0].burn == 0 && missed.units[0].last == nil && missed.units[0].shield == 100)
     precondition(missed.forts[0].timer > 0 && missed.forts[0].shots == 1)
     var fourth = duel(.archer, [3, 1], steps: 0)
     fourth.forts[0].shots = 3
     fourth.attackState = 33
-    let guaranteed = damage(fourth.advance(starter))
+    let guaranteed = damage(fourth.land(starter))
     precondition(guaranteed.count == 2 && guaranteed.allSatisfy { $0.result == .deadshot && $0.amount == 96 })
     precondition(!fourth.forts[0].deadshotReady)
     // Each target rolls independently. Death caps the number at the loss of remaining health.
     var blast = duel(.kiln, steps: 0)
     blast.attackState = 0
     blast.units[0].hp = 3
-    let comets = damage(blast.advance(starter))
+    let comets = damage(blast.land(starter))
     precondition(comets.map(\.amount) == [3, 39] && comets.map(\.result) == [.hit, .critical])
     precondition(comets.allSatisfy { $0.delivery == .ember })
     let shieldHit = damage(arena(.archer, kinds: [.warden]) { $0.shield = 100 }.1)
@@ -407,7 +418,8 @@ import Foundation
     precondition(overflow.first?.amount == 24) // 10 shield and 14 health.
     let armour = damage(arena(.archer, kinds: [.golem]).1)
     precondition(abs(armour[0].amount - 12 * Foe.golem.armour) < 0.001)
-    let periodic = damage(arena(.kiln, [1, 0], steps: 2).1).filter { $0.delivery == .ongoing }
+    var burning = arena(.kiln, [1, 0]).0
+    let periodic = damage(burning.advance(starter)).filter { $0.delivery == .ongoing }
     precondition(periodic.count == 2 && periodic.allSatisfy { $0.result == .hit })
     var skill = duel(.archer, steps: 0)
     let castHits = damage(skill.cast(starter))
@@ -419,8 +431,8 @@ import Foundation
     var hidden = Profile()
     hidden.damageNumbers = false
     for _ in 0..<120 {
-      let a = damage(crit.advance(starter))
-      let b = damage(resumedHits.advance(hidden))
+      let a = damage(crit.land(starter))
+      let b = damage(resumedHits.land(hidden))
       precondition(a == b && crit.attackState == resumedHits.attackState)
     }
     // Ember on a chilled foe: Thermal Shock consumes both and bursts.
@@ -464,7 +476,7 @@ import Foundation
       b.units = [Unit(id: 1, kind: .wisp, maxHP: 1000, hp: 500, distance: 700)]
       b.pending = [.goblin]
       b.spawnIn = 100
-      _ = b.advance(p)
+      _ = b.land(p)
       return b.units[0].hp
     }
     precondition(skyshot(.kiln) == 500 && skyshot(.rime) == 500 && skyshot(.archer) < 500)
@@ -692,6 +704,7 @@ import Foundation
     _ = veil.advance(Profile())
     precondition(veil.breach?.unseen == true && veil.diagnosis.contains("Hawkeye"), veil.diagnosis)
     try gear(open, duel, damage)
+    stash(open)
     print("Levels, runes, reactions, new foes, heroics, placement, paths, combat, rewards, losses, idle cap and mid-wave restore passed")
   }
   /// Gear in battle, loot drops, settlement and the version 2 migration.
@@ -714,7 +727,7 @@ import Foundation
     // Might and the family's affinity multiply tower damage.
     let strong = wearing([Item(slot: .gloves, rarity: .legendary, ilvl: 34, stats: [.might, .affinity], school: .archer)])
     var a = fight(.archer), b = fight(.archer)
-    let (base, boosted) = (damage(a.advance(plain))[0], damage(b.advance(strong))[0])
+    let (base, boosted) = (damage(a.land(plain))[0], damage(b.land(strong))[0])
     precondition(base.result == boosted.result && abs(boosted.amount - base.amount * 1.19) < 1e-9)
     // Reach, haste and fortune.
     let rich = wearing([Item(slot: .helm, rarity: .rare, ilvl: 20, stats: [.fortune, .reach])])
@@ -730,7 +743,7 @@ import Foundation
     // Huntsman: 175% criticals with two pieces, and 5 more critical points for Archers and Ballistae with three.
     var hunted = fight(.archer)
     hunted.attackState = 29
-    let sure = damage(hunted.advance(wearing(armour(.huntsman, 3))))
+    let sure = damage(hunted.land(wearing(armour(.huntsman, 3))))
     precondition(sure[0].result == .critical && abs(sure[0].amount - 12 * 1.75) < 1e-9)
     precondition(Quest.hoard.met(wearing(armour(.huntsman, 3))) && !Quest.hoard.met(wearing(armour(.huntsman, 2))))
     // Rimeward lengthens chill; Pyre strengthens burns and blight.
@@ -738,7 +751,7 @@ import Foundation
     _ = cold.advance(wearing(armour(.rimeward, 2)))
     precondition(abs(cold.units[0].chill - 2.4 * 1.3) < 1e-9)
     var pyre = fight(.kiln, [1, 0])
-    _ = pyre.advance(wearing(armour(.pyre, 2)))
+    _ = pyre.land(wearing(armour(.pyre, 2)))
     precondition(pyre.units[0].burnDPS == 10)
     // Bellwarden: 2 s off the skill with two pieces; 30% harder with three.
     let starterFocus = 0.94
@@ -869,4 +882,67 @@ import Foundation
     precondition(again.profile.armory.worn == g.worn && again.version == 3)
   }
 
+}
+
+extension Battle {
+  /// One tick, then on until every shot fired in it has landed.
+  mutating func land(_ p: Profile) -> [Effect] {
+    var effects = advance(p)
+    while flights?.list.isEmpty == false { effects += advance(p) }
+    return effects
+  }
+}
+
+extension Rules {
+  /// Materials from the road, reforging and the Warden's tower sheet.
+  static func stash(_ open: Point) {
+    // A win pays one material per 10 kills plus 3, in the road's land. A loss pays only for kills.
+    var c = Campaign()
+    c.depart(0)
+    c.battle.phase = .won
+    c.battle.kills = 34
+    c.settle(roll: 99, chance: 99, pick: 99)
+    precondition(c.profile.held(.vale) == 6 && c.profile.held(.abbey) == 0)
+    precondition(c.haul?.notes.contains { $0.hasPrefix("+6 Briar Resin") } == true)
+    c.profile.clears.insert(2)
+    c.depart(3)
+    c.battle.phase = .lost
+    c.battle.kills = 9
+    c.settle(roll: 99, chance: 99, pick: 99)
+    precondition(c.profile.held(.abbey) == 0 && c.haul?.notes.contains { $0.contains("Cinder Ash") } == false)
+    // Every stat has a material, so no stat is out of reach.
+    precondition(Set(Material.allCases.flatMap(\.stats)) == Set(Stat.allCases))
+    // A new profile carries no materials.
+    var p = Profile()
+    let rare = Item(id: 7, slot: .helm, rarity: .rare, ilvl: 20, stats: [.might, .fortune])
+    p.armory.bag.append(rare)
+    precondition(!p.reforge(7, line: 1, to: .reach))  // No resin yet.
+    p.gather(.vale, 5)
+    precondition(!p.reforge(7, line: 1, to: .might))  // Already on the item.
+    precondition(!p.reforge(7, line: 2, to: .reach))  // No third line.
+    precondition(!p.reforge(7, line: 1, to: .affinity))  // Affinity names a tower.
+    precondition(p.reforge(7, line: 1, to: .reach) && p.held(.vale) == 2)
+    precondition(p.armory.bag[0].stats == [.might, .reach] && p.armory.bag[0].value(.reach) == 2)
+    // Affinity costs silver and names a tower; retuning it to another tower is a reforge too.
+    p.gather(.vault, 6)
+    precondition(p.reforge(7, line: 0, to: .affinity, school: .kiln) && p.armory.bag[0].school == .kiln)
+    precondition(!p.reforge(7, line: 0, to: .affinity, school: .kiln))
+    precondition(p.reforge(7, line: 0, to: .affinity, school: .storm) && p.held(.vault) == 0)
+    // Worn items reforge in place and the battle sees the change.
+    p.gather(.abbey, 3)
+    p.renown = 25  // The helm slot opens at level 2.
+    p.equip(7)
+    precondition(p.reforge(7, line: 0, to: .might) && p.armory.worn.last?.school == nil && p.stat(.might) == 2)
+    let roundTrip = try! JSONDecoder().decode(Profile.self, from: JSONEncoder().encode(p))
+    precondition(roundTrip.held(.abbey) == 0 && roundTrip.held(.vale) == 2)
+    // The sheet matches the battle's own range and damage formulas.
+    let geared = Item(id: 8, slot: .gloves, rarity: .legendary, ilvl: 34, stats: [.might, .affinity, .reach], school: .archer)
+    p.armory.worn.append(geared)
+    let s = p.sheet(.archer)
+    let b = Battle(mission: Mission(id: 0))
+    precondition(abs(s.range - b.reach(.archer, at: open, p)) < 1e-9)
+    precondition(abs(s.damage - 12 * (1 + Double(p.stat(.might) + p.stat(.affinity, .archer)) / 100)) < 1e-9)
+    precondition(p.sheet(.kiln).damage < 26 * (1 + Double(p.stat(.might) + 20) / 100))
+    print("Materials, reforging and the gear sheet passed")
+  }
 }

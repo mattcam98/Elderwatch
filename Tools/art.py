@@ -3,6 +3,7 @@
   python Tools/art.py towers archer [cells]   render a family and write Game/Art/ranks-<kind>.png and <kind>.png
   python Tools/art.py foes goblin             render a foe's walk frames and write Game/Art/<name>.png and walk-<name>.png
   python Tools/art.py heroes knight           render a hero portrait to Game/Art/<name>.png
+  python Tools/art.py portals                 render the road-start gates to Game/Art/portal-<land>[-side].png
   python Tools/art.py pack towers archer      repack from the last raw render without Blender
   python Tools/art.py review                  contact sheets, greyscale checks and field composites in .art/review
 
@@ -23,7 +24,8 @@ INK = (27, 22, 34)
 CELL = (192, 224)
 TOWERS = ["archer", "kiln", "rime", "storm", "sun", "thorn", "ballista", "belfry"]
 FOES = ["goblin", "wolf", "golem", "shade", "boss", "warden", "mender", "ram"]
-HEROES = ["knight", "ranger", "mage"] + ["gear-" + n for n in ("bell", "bow", "staff", "helm", "gloves", "mantle")]
+HEROES = ["knight", "ranger", "mage"] + ["gear-" + n for n in ("bell", "bow", "staff", "helm", "gloves", "mantle")] \
+    + ["mat-" + n for n in ("vale", "abbey", "vault")]
 
 
 def blender(group, name, cells=None):
@@ -122,6 +124,79 @@ def pack_hero(name):
     raw = os.path.join(WORK, "raw", "heroes")
     icon(Image.open(os.path.join(raw, frames("heroes", name)[0])).convert("RGBA"), 300).save(
         os.path.join(ART, f"{name}.png"), optimize=True)
+
+
+def portals():
+    """The gate at each road start: per land, a view facing the camera and one turned to the right."""
+    raw = blender("lands", "portal")
+    for k in range(6):
+        land, side = ("vale", "abbey", "vault")[k % 3], "-side" if k >= 3 else ""
+        img = outline(Image.open(os.path.join(raw, f"portal-{k:02d}.png")).convert("RGBA"))
+        shrink(img, (img.width // 2, img.height // 2)).save(os.path.join(ART, f"portal-{land}{side}.png"), optimize=True)
+    portal_review()
+
+
+# Field.portalWidth / 224, and where the vortex sits in the sprite: its centre above the ground
+# point and its width, in sprite pixels (1 world unit is 80 px).
+PORTAL_SCALE, PORTAL_HEART, PORTAL_WELL = 200 / 224, 0.99 * 80 * np.cos(np.radians(32)), 1.24 * 80
+
+
+def portal_spots(paths):
+    """Python twin of Field.drawPortals: the first point of each distinct road far enough inside the
+    board for the whole gate to show, and whether the road there runs more across than down."""
+    spots = []
+    for path in paths:
+        pts = [(ax + (bx - ax) * k / n, ay + (by - ay) * k / n)
+               for (ax, ay), (bx, by) in zip(path, path[1:])
+               for n in [max(1, int(np.hypot(bx - ax, by - ay) / 4))] for k in range(n)]
+        i = next((i for i, (x, y) in enumerate(pts) if 85 <= x <= 1001 and 150 <= y <= 1298), None)
+        if i is None or any(np.hypot(pts[i][0] - x, pts[i][1] - y) < 1 for x, y, _ in spots):
+            continue
+        (x, y), (nx, ny) = pts[i], pts[min(i + 6, len(pts) - 1)]
+        spots.append((x, y, (1 if nx > x else -1) if abs(nx - x) > abs(ny - y) else 0))
+    return spots
+
+
+def portal_review():
+    """Each land with its gates, the swirl and glow composited as Field draws them, one goblin still
+    behind the vortex and one stepping out, at board size and at a 390-point phone's 1x."""
+    import json
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import fx
+    out = os.path.join(WORK, "review")
+    os.makedirs(out, exist_ok=True)
+    maps = json.load(open(os.path.join(WORK, "maps.json")))["lands"]
+    goblin = Image.open(os.path.join(ART, "walk-goblin.png")).convert("RGBA")
+    goblin = goblin.crop((0, 0, goblin.height, goblin.height)).resize((82, 82), Image.LANCZOS)
+    for land in ("vale", "abbey", "vault"):
+        land_img = Image.open(os.path.join(ART, f"land-{land}.jpg")).convert("RGBA")
+        bleed = (land_img.width - 1086) // 2  # the painting runs past each side of the board
+        land_img = land_img.crop((bleed, 0, bleed + 1086, land_img.height))
+        pad = 200  # room for fx.add, which does not clip at the edges
+        scene = Image.new("RGBA", (land_img.width + 2 * pad, land_img.height + 2 * pad), (13, 10, 13, 255))
+        scene.alpha_composite(land_img, (pad, pad))
+        for x, y, across in portal_spots(maps[land]["paths"]):
+            x, y = x + pad, y + pad
+            art = Image.open(os.path.join(ART, f"portal-{land}{'-side' if across else ''}.png")).convert("RGBA")
+            if across < 0:
+                art = art.transpose(Image.FLIP_LEFT_RIGHT)
+            art = art.resize((round(art.width * PORTAL_SCALE), round(art.height * PORTAL_SCALE)), Image.LANCZOS)
+            dx, dy = (across * 60, 0) if across else (0, 60)
+            foe = goblin.transpose(Image.FLIP_LEFT_RIGHT) if across < 0 else goblin
+            scene.alpha_composite(foe, (round(x - dx - 41), round(y - dy - 82 * 0.88)))  # behind: hidden
+            scene.alpha_composite(art, (round(x - art.width / 2), round(y - art.height + 64 * PORTAL_SCALE)))
+            w = PORTAL_WELL * PORTAL_SCALE * 0.9
+            sx = 0.5 if across else 1
+            heart = (x, y - PORTAL_HEART * PORTAL_SCALE)
+            swirl = fx.tint("swirl", (184, 115, 255)).rotate(40).resize((round(w * sx), round(w)), Image.LANCZOS)
+            halo = fx.tint("mote", (150, 90, 240)).resize((round(w * 1.5 * sx), round(w * 1.7)), Image.LANCZOS)
+            scene = fx.add(scene, swirl, heart)
+            scene = fx.add(scene, halo, heart, 0.4)
+            scene.alpha_composite(foe, (round(x + dx * 0.8 - 41), round(y + dy * 0.8 - 82 * 0.88)))  # stepping out
+        scene = scene.crop((pad, pad, pad + land_img.width, pad + land_img.height))
+        scene.save(os.path.join(out, f"portals-{land}.png"))
+        scene.resize((390, round(390 * scene.height / scene.width)), Image.LANCZOS).save(
+            os.path.join(out, f"portals-{land}-phone-1x.png"))
 
 
 # MARK: Review
@@ -242,9 +317,14 @@ def lands(name):
         sys.exit("Blender failed")
     import json
     layout = json.load(open(maps))["lands"][name]
-    img = Image.open(png).convert("RGB").resize((1086, 1448), Image.LANCZOS)
+    raw_img = Image.open(png).convert("RGB")
+    # land.py bakes real terrain past the side edges; map x = pixel x - bleed.
+    wide = round(raw_img.width * 1448 / raw_img.height)
+    bleed = (wide - 1086) // 2
+    img = raw_img.resize((wide, 1448), Image.LANCZOS)
     a = np.asarray(img, dtype=np.float32) / 255
-    yy, xx = np.mgrid[0:1448, 0:1086].astype(np.float32)
+    yy, xx = np.mgrid[0:1448, 0:wide].astype(np.float32)
+    xx -= bleed
     portal = np.array(PORTAL[name], dtype=np.float32) / 255
     for ex, ey in layout["entries"]:
         ex, ey = min(max(ex, 0), 1086), min(max(ey, 0), 1448)
@@ -268,6 +348,10 @@ def main():
         for name in (a[1:] or ["vale", "abbey", "vault"]):
             lands(name)
             print("baked", name)
+        return
+    if a[0] == "portals":
+        portals()
+        print("rendered portals")
         return
     if a[0] == "review":
         review(a[1] if len(a) > 1 else None)

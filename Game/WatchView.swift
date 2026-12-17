@@ -117,8 +117,10 @@ struct WatchView: View {
         ZStack {
           battle(compact, deck: deck)
           // Tab pages cover the battle and deck but leave the tab bar in place.
+          // Only opening or closing the tab layer fades; tab to tab swaps at once, since a
+          // crossfade between two opaque pages lets the battle show through at the midpoint.
           if let page = game.page, page.isTab {
-            Panels(game: game, page: page).id(page)
+            ZStack { Panels(game: game, page: page).id(page).transition(.identity) }
               .transition(game.reducedMotion ? .identity : .opacity)
           }
         }

@@ -164,7 +164,17 @@ Ore buys **commissions**: a rare item of the player's choice at their best item 
 
 ### Changing gear
 
-Gear changes between waves, like runes and the roster. The Warden page shows each slot, the skill and its effect, total stats and active set bonuses. Tapping a bag item compares it line by line with what is worn in that slot.
+Gear changes between waves, like runes and the roster. The Gear page is a character sheet: the armour slots frame the Warden's portrait on the left, the weapon and both charms on the right. Every slot is a square framed in its rarity's colour, with the item level in a corner and a gold dot on set pieces. Empty slots show their shape faintly, and locked slots name their level. Below it, a sheet in four bands reads the gear back as play: **Skill** (spell, effect and the weapon's effect), **Attributes** (each stat, what it does and its total, bonuses in green), **Towers** (each roster tower's damage, time between attacks, range and critical chance with gear, before paths, runes and high ground) and **Sets** (pieces worn and which bonuses are active). The tower numbers come from `Profile.sheet`, which uses the battle's own formulas, and a rules test holds the two together.
+
+The Bag page is a grid of 30 framed spaces, with a faint crest in empty spaces. Filters (all, weapons, armour, charms) and a sort (rarity, slot, item level, newest) keep a full bag readable. Tapping a piece compares it line by line with what is worn in that slot. Below the grid sit the materials with their stack counts, and the ore total.
+
+### Materials and reforging
+
+Foes leave their land's material: **Briar Resin** in Thornvale, **Cinder Ash** in Cinder Abbey, **Choir Silver** in the Deep Choir. A watch pays one per 10 kills and three more for a win, on any road type except the training yard, and the haul names the amount. Materials stack without limit and take no bag space.
+
+Materials pay for **reforging**: tap a line on any worn or bag piece and choose a stat it lacks. The new line takes the item's own strength for that stat, so item level and rarity still matter. Each stat belongs to one material: resin for Haste, Reach and Fortune, ash for Might and Precision, silver for Focus and Affinity. A reforge costs 2, 3, 4 or 6 of it, by rarity. An Affinity line names a roster tower, and retuning it to another tower is also a reforge.
+
+Why: drops decide which pieces a player has, but a single bad line used to make a good item useless. Reforging turns that into a choice about the defence (more Reach for a Frost build, Affinity for the lead tower), and it gives each land a reason to be replayed. Every stat has a route, so no stat is dead. Stat values and combat formulas did not change, so Balance needs no new targets. In-battle consumables were left out: they would add another button to every wave and need field work.
 
 ### Older saves
 

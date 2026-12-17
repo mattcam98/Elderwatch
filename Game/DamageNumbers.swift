@@ -14,12 +14,12 @@ import SpriteKit
     ongoing.removeAll(keepingCapacity: true)
   }
 
-  func receive(_ hit: Damage, tick: Int, delay: TimeInterval, still: Bool) {
+  func receive(_ hit: Damage, tick: Int, still: Bool) {
     if hit.delivery == .ongoing {
       let prior = ongoing[hit.id]
       ongoing[hit.id] = (prior?.first ?? tick, tick, hit, (prior?.total ?? 0) + hit.amount)
     } else {
-      show(hit, amount: hit.amount, delay: still ? 0 : delay, still: still)
+      show(hit, amount: hit.amount, still: still)
     }
   }
 
@@ -28,7 +28,7 @@ import SpriteKit
     guard !ongoing.isEmpty else { return }
     for (id, value) in ongoing where tick - value.first >= 18 || tick - value.last > 1 || !alive.contains(id) {
       ongoing[id] = nil
-      show(value.hit, amount: value.total, delay: 0, still: still)
+      show(value.hit, amount: value.total, still: still)
     }
   }
 
@@ -81,7 +81,7 @@ import SpriteKit
 
   private func width(_ node: SKNode) -> CGFloat { ((node as? Number)?.width ?? 0) / 2 }
 
-  private func show(_ hit: Damage, amount: Double, delay: TimeInterval, still: Bool) {
+  private func show(_ hit: Damage, amount: Double, still: Bool) {
     let crit = hit.result.critical
     let miss = hit.result == .miss
     let active = layer.children
@@ -133,7 +133,7 @@ import SpriteKit
       ]))
     }
     number.run(.sequence([
-      .wait(forDuration: delay), .fadeAlpha(to: miss ? 0.8 : 1, duration: 0),
+      .fadeAlpha(to: miss ? 0.8 : 1, duration: 0),
       .group(actions), .removeFromParent(),
     ]))
   }

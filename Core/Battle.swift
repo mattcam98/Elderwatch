@@ -60,6 +60,25 @@ struct Hazard: Codable {
   var kind = 0
 }
 
+/// Blows still in the air. Each lands when its shot arrives, on whatever stands there by then.
+/// Saves keep none: a watch restored mid-fight loses at most a third of a second of blows.
+struct Flights: Codable {
+  struct Flight {
+    var time: Double
+    /// The foe a blow is meant for, and its damage before armour, so towers can pass over the doomed.
+    var foe: Int?, blow = 0.0
+    let land: (inout Battle, Profile, inout [Effect]) -> Void
+  }
+  var list = [Flight]()
+  func incoming(_ id: Int) -> Double { list.reduce(0) { $1.foe == id ? $0 + $1.blow : $0 } }
+  init() {}
+  init(from decoder: Decoder) {}
+  func encode(to encoder: Encoder) throws {
+    var c = encoder.singleValueContainer()
+    try c.encodeNil()
+  }
+}
+
 enum Strike {
   case arrows, meteor, freeze, flare, skybolt, phoenix, blizzard, gale, beam
   case roots, wither, peal, gatebell, bolt
@@ -139,6 +158,24 @@ struct Battle: Codable {
   /// Gear found this watch, and the seed its drops are drawn from. Optional so older battles decode.
   var found: [Item]?
   var lootSeed: UInt64?
+  var flights: Flights?
+
+  /// Holds a blow until its shot arrives.
+  private mutating func fly(
+    _ time: Double, foe: Int? = nil, blow: Double = 0, _ land: @escaping (inout Battle, Profile, inout [Effect]) -> Void
+  ) {
+    if flights == nil { flights = Flights() }
+    flights?.list.append(.init(time: time, foe: foe, blow: blow, land: land))
+  }
+  /// Holds a blow for one foe. It lands only if that foe still stands when the shot arrives.
+  private mutating func fly(
+    _ time: Double, to id: Int, blow: Double, _ land: @escaping (inout Battle, Int, Profile, inout [Effect]) -> Void
+  ) {
+    fly(time, foe: id, blow: blow) { b, p, events in
+      guard let i = b.units.firstIndex(where: { $0.id == id && $0.hp > 0 }) else { return }
+      land(&b, i, p, &events)
+    }
+  }
 
   private mutating func rollAttack(_ fort: Fort, _ bonus: Int = 0) -> AttackResult {
     let next = (attackState ?? UInt64(mission.id)) &+ 0x9E3779B97F4A7C15
@@ -583,7 +620,20 @@ struct Battle: Codable {
   // MARK: Simulation
 
   /// Picks a target for a tower using its aim, among foes it can see within reach.
+  /// Road per second, slowed by chill and snares.
+  private func pace(_ u: Unit) -> Double {
+    u.kind.speed * (mission.tier == 1 ? 1.2 : 1) * (u.chill > 0 ? u.slow : 1) * (u.snare > 0 ? u.snareFactor : 1)
+  }
+  /// Where a foe will be once a lobbed shot lands, so shells and spells fall on it, not behind it.
+  private func lead(_ i: Int, _ time: Double) -> Point {
+    var u = units[i]
+    if u.stun <= 0 { u.distance += time * pace(u) }
+    return position(u)
+  }
   private func target(_ f: Fort, _ pool: [Int], _ positions: [Point]) -> Int? {
+    // Pass over foes that blows already in the air will kill, unless no one else is in reach.
+    let live = flights.map { air in pool.filter { units[$0].hp + units[$0].shield > air.incoming(units[$0].id) } } ?? pool
+    let pool = live.isEmpty ? pool : live
     switch f.aim {
     case .first: return pool.min { remaining(units[$0]) < remaining(units[$1]) }
     case .last: return pool.max { remaining(units[$0]) < remaining(units[$1]) }
@@ -663,9 +713,7 @@ struct Battle: Codable {
       }
       let inspired =
         heraldAt.map { position(units[i]).distance($0) < 360 && units[i].kind != .boss } ?? false
-      let speed = units[i].kind.speed * (mission.tier == 1 ? 1.2 : 1)
-      let slow = (units[i].chill > 0 ? units[i].slow : 1) * (units[i].snare > 0 ? units[i].snareFactor : 1)
-      if units[i].stun <= 0 { units[i].distance += dt * speed * slow * (inspired ? 1.24 : 1) }
+      if units[i].stun <= 0 { units[i].distance += dt * pace(units[i]) * (inspired ? 1.24 : 1) }
       units[i].chill = max(0, units[i].chill - dt)
       units[i].stun = max(0, units[i].stun - dt)
       units[i].shock = max(0, units[i].shock - dt)
@@ -715,6 +763,17 @@ struct Battle: Codable {
       }
     }
     hazards.removeAll { $0.time <= 0 }
+    if let queue = flights?.list, !queue.isEmpty {
+      var landed = [Flights.Flight]()
+      flights?.list = queue.compactMap { shot in
+        var shot = shot
+        shot.time -= dt
+        if shot.time > 0 { return shot }
+        landed.append(shot)
+        return nil
+      }
+      for shot in landed { shot.land(&self, profile, &events) }
+    }
 
     let frostbite = profile.wears(.frostbite)
     let haste = 1 + Double(profile.stat(.haste)) / 100
@@ -759,22 +818,31 @@ struct Battle: Codable {
         if fort.has(1, 1), let second = target(fort, visible.filter { $0 != primary }, positions) {
           hits.append(second)
         }
+        let volley = hits.map { units[$0].id }
+        let pierce = fort.has(0, 1)
+        let base = fort.kind.damage + (pierce ? 4 : 0)
         for i in hits {
           let result = rollAttack(fort, support.crit)
           events.append(.shot(f, fort.at, positions[i], .archer, result.critical))
-          if result != .miss && i == primary && rune == .seeker && forts[f].shots % 6 == 0 { sear(i, 3) }
-          if result != .miss && units[i].sear > 0 { react(.pinpoint, i, profile, &events) }
-          let base = fort.kind.damage + (fort.has(0, 1) ? 4 : 0)
-          hurt(i, base, .archer, profile, &events, pierce: fort.has(0, 1), result: result, delivery: .arrow)
-          guard result != .miss else { continue }
-          if profile.wears(.brand) { ignite(i, 2, 6, profile, &events) }
-          if rune == .ricochet,
-            let bounce = visible.filter({ !hits.contains($0) && units[$0].hp > 0 })
-              .min(by: { positions[$0].distance(positions[i]) < positions[$1].distance(positions[i]) }),
-            positions[bounce].distance(positions[i]) <= 140
-          {
-            events.append(.shot(-1, positions[i], positions[bounce], .archer, false))
-            hurt(bounce, base * 0.35, .archer, profile, &events, pierce: fort.has(0, 1), delivery: .arrow)
+          let seek = result != .miss && i == primary && rune == .seeker && forts[f].shots % 6 == 0
+          fly(Tower.archer.flight(fort.at, positions[i]), to: units[i].id, blow: base * result.multiplier) { b, i, p, events in
+            if seek { b.sear(i, 3) }
+            if result != .miss && b.units[i].sear > 0 { b.react(.pinpoint, i, p, &events) }
+            b.hurt(i, base, .archer, p, &events, pierce: pierce, result: result, delivery: .arrow)
+            guard result != .miss else { return }
+            if p.wears(.brand) { b.ignite(i, 2, 6, p, &events) }
+            guard rune == .ricochet else { return }
+            let from = b.position(b.units[i])
+            let spots = b.units.map { u in volley.contains(u.id) || u.hp <= 0 || (!sees && u.kind.veiled && u.sear <= 0) ? nil : b.position(u) }
+            guard
+              let bounce = spots.indices.filter({ spots[$0] != nil })
+                .min(by: { spots[$0]!.distance(from) < spots[$1]!.distance(from) }),
+              let to = spots[bounce], to.distance(from) <= 140
+            else { return }
+            events.append(.shot(-1, from, to, .archer, false))
+            b.fly(Tower.archer.flight(from, to), to: b.units[bounce].id, blow: base * 0.35) { b, i, p, events in
+              b.hurt(i, base * 0.35, .archer, p, &events, pierce: pierce, delivery: .arrow)
+            }
           }
         }
       case .kiln:
@@ -782,30 +850,35 @@ struct Battle: Codable {
         forts[f].timer = delay
         var blast = 120.0 * (fort.has(0, 2) ? 1.4 : 1) * (profile.wears(.resin) ? 1.5 : 1)
         blast = min(blast, 240)
-        var targets = [(positions[primary], 1.0, blast)]
+        let fall = Tower.kiln.flight(fort.at, fort.at)
+        var targets = [(lead(primary, fall), 1.0, blast)]
         if rune == .twin,
           let other = target(
             fort, visible.filter { positions[$0].distance(positions[primary]) > blast }, positions)
         {
-          targets.append((positions[other], 0.6, blast * 0.8))
+          targets.append((lead(other, fall), 0.6, blast * 0.8))
         }
+        let crit = support.crit
         for (k, (at, scale, size)) in targets.enumerated() {
           events.append(.shot(k == 0 ? f : -1, fort.at, at, .kiln, k > 0))
+          // The field holds this flash until the shell lands.
           events.append(.blast(at, size))
-          for i in units.indices
-          where !units[i].kind.flies && units[i].hp > 0 && positions[i].distance(at) <= size {
-            let tough = [.golem, .golemling, .boss, .ram].contains(units[i].kind)
-            let result = rollAttack(fort, support.crit)
-            hurt(i, fort.kind.damage * scale * (tough && fort.has(1, 1) ? 1.6 : 1), .kiln, profile, &events, result: result, delivery: .ember)
-            guard result != .miss else { continue }
-            if fort.has(0, 1) || rune == .pitch {
-              ignite(i, 3, 8 + (rune == .pitch ? 4 : 0), profile, &events)
+          fly(Tower.kiln.flight(fort.at, at)) { b, p, events in
+            for i in b.units.indices
+            where !b.units[i].kind.flies && b.units[i].hp > 0 && b.position(b.units[i]).distance(at) <= size {
+              let tough = [.golem, .golemling, .boss, .ram].contains(b.units[i].kind)
+              let result = b.rollAttack(fort, crit)
+              b.hurt(i, fort.kind.damage * scale * (tough && fort.has(1, 1) ? 1.6 : 1), .kiln, p, &events, result: result, delivery: .ember)
+              guard result != .miss else { continue }
+              if fort.has(0, 1) || rune == .pitch {
+                b.ignite(i, 3, 8 + (rune == .pitch ? 4 : 0), p, &events)
+              }
+              if fort.has(1, 2) { b.stun(i, 0.35) }
+              if p.wears(.lantern) { b.chill(i, 1.5, p, &events) }
             }
-            if fort.has(1, 2) { stun(i, 0.35) }
-            if profile.wears(.lantern) { chill(i, 1.5, profile, &events) }
-          }
-          if fort.has(0, 3) {
-            hazards.append(Hazard(at: at, radius: size * 0.8, time: 3, dps: 24))
+            if fort.has(0, 3) {
+              b.hazards.append(Hazard(at: at, radius: size * 0.8, time: 3, dps: 24))
+            }
           }
         }
       case .rime:
@@ -925,11 +998,14 @@ struct Battle: Codable {
         }
         for (k, i) in hits.enumerated() {
           let result = rollAttack(fort, support.crit)
-          events.append(.shot(k == 0 ? f : -1, k == 0 ? fort.at : positions[primary], positions[i], .thorn, result.critical))
-          hurt(i, fort.kind.damage, .thorn, profile, &events, result: result, delivery: .arrow)
-          guard result != .miss else { continue }
-          blight(i, fort.has(0, 1) ? 2 : 1, cap: cap, profile)
-          if fort.has(1, 1) { snare(i, 1.5, 0.75) }
+          let from = k == 0 ? fort.at : positions[primary]
+          events.append(.shot(k == 0 ? f : -1, from, positions[i], .thorn, result.critical))
+          fly(Tower.thorn.flight(from, positions[i]), to: units[i].id, blow: fort.kind.damage * result.multiplier) { b, i, p, events in
+            b.hurt(i, fort.kind.damage, .thorn, p, &events, result: result, delivery: .arrow)
+            guard result != .miss else { return }
+            b.blight(i, fort.has(0, 1) ? 2 : 1, cap: cap, p)
+            if fort.has(1, 1) { b.snare(i, 1.5, 0.75) }
+          }
         }
         if fort.has(1, 2) && forts[f].shots % 3 == 0 && hazards.count < 24 {
           hazards.append(Hazard(at: positions[primary], radius: 70, time: 3, dps: 8, kind: 3))
@@ -979,6 +1055,7 @@ struct Battle: Codable {
       phase = wave == mission.waves ? .won : .ready
       rest = Self.restTime
       hazards.removeAll()
+      flights = nil
       if phase == .ready { gold += clearGold(profile) }
       cooldown = max(0, cooldown - 6)
     }
@@ -998,10 +1075,13 @@ struct Battle: Codable {
     let chain = p.rune(.ballista) == .chainshot ? 25.0 : 0
     for (n, i) in ordered.enumerated() {
       let result = rollAttack(fort, crit)
-      hurt(i, base * power, .ballista, p, &events, result: result, delivery: .arrow)
-      guard result != .miss else { continue }
-      if pin && n == 0 && fort.has(0, 2) { stun(i, 0.8) }
-      knock(i, max(push, chain))
+      // The bolt strikes each foe on its line as it passes.
+      fly(Tower.ballista.flight(fort.at, positions[i]), to: units[i].id, blow: base * power * result.multiplier) { b, i, p, events in
+        b.hurt(i, base * power, .ballista, p, &events, result: result, delivery: .arrow)
+        guard result != .miss else { return }
+        if pin && n == 0 && fort.has(0, 2) { b.stun(i, 0.8) }
+        b.knock(i, max(push, chain))
+      }
     }
   }
 
@@ -1078,19 +1158,27 @@ struct Battle: Codable {
     case (.archer, false):
       // Arrowstorm: the point with the most foes around it.
       guard let centre = densest(near, positions, 130) else { return }
-      let at = positions[centre]
+      let at = lead(centre, 0.3)
       forts[f].ability = 7
       events.append(.strike(at, 130, .arrows))
-      for i in units.indices where positions[i].distance(at) <= 130 { hurt(i, 60, .archer, p, &events, delivery: .arrowstorm) }
+      fly(0.3) { b, p, events in
+        for i in b.units.indices where b.position(b.units[i]).distance(at) <= 130 {
+          b.hurt(i, 60, .archer, p, &events, delivery: .arrowstorm)
+        }
+      }
     case (.kiln, false):
       guard let strongest = visible.max(by: { units[$0].hp < units[$1].hp }) else { return }
-      let at = positions[strongest]
+      let at = lead(strongest, 0.4)
       forts[f].ability = 10
       events.append(.strike(at, 120, .meteor))
-      hurt(strongest, 320, .kiln, p, &events, delivery: .meteor)
-      for i in units.indices where i != strongest && !units[i].kind.flies && positions[i].distance(at) <= 120 {
-        hurt(i, 90, .kiln, p, &events, delivery: .meteor)
-        ignite(i, 3, 10, p, &events)
+      let id = units[strongest].id
+      fly(0.4) { b, p, events in
+        if let i = b.units.firstIndex(where: { $0.id == id }) { b.hurt(i, 320, .kiln, p, &events, delivery: .meteor) }
+        for i in b.units.indices
+        where b.units[i].id != id && !b.units[i].kind.flies && b.position(b.units[i]).distance(at) <= 120 {
+          b.hurt(i, 90, .kiln, p, &events, delivery: .meteor)
+          b.ignite(i, 3, 10, p, &events)
+        }
       }
     case (.rime, false):
       forts[f].ability = 8

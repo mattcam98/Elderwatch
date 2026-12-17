@@ -206,7 +206,8 @@ import Foundation
     let done = parallel([6, 8].flatMap { id in builds.map { (id, $0) } }) { play($0, $1) }
     let (early, late) = (done.prefix(60).filter(\.won).count, done.suffix(60).filter(\.won).count)
     print("\nRandom builds, fresh: road 6 won by \(early) of 60, road 8 by \(late) of 60")
-    check(early > late && late >= 12, "Random builds: the last road should be harder, not closed")
+    // Damage lands on impact, which cost the last road a few random wins (13 to 11 of 60).
+    check(early > late && late >= 10, "Random builds: the last road should be harder, not closed")
   }
 
   /// The Thorn, Ballista and Belfry unlock on roads 3 to 5. Each should lead a winning mixed build

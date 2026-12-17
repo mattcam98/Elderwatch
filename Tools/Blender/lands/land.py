@@ -33,6 +33,10 @@ SCALE = int(args[3]) if len(args) > 3 else 2
 DATA = json.load(open(SRC))
 L = DATA["lands"][LAND]
 W, H, HALF = int(DATA["width"]), int(DATA["height"]), DATA["roadHalf"]
+# Real terrain past the left and right edges. On a phone wider than the board the field shows up to
+# a fifth of the board's width on each side (Field.fit), so the bake carries the land that far.
+BLEED = 220
+WB = W + 2 * BLEED
 FOOT = 38.0  # Layout.footprint
 TILT = math.radians(30)
 C, S, T = math.cos(TILT), math.sin(TILT), math.tan(TILT)
@@ -52,7 +56,7 @@ LOOK = {
 
 # MARK: Fields, one sample per map point, rows from the top.
 
-gx = np.arange(W, dtype=np.float32) + 0.5
+gx = np.arange(-BLEED, W + BLEED, dtype=np.float32) + 0.5
 gy = np.arange(H, dtype=np.float32) + 0.5
 X, Y = np.meshgrid(gx, gy)
 
@@ -85,12 +89,15 @@ def vnoise(size, seed, px=None, py=None):
     py = Y if py is None else py
     r = np.random.default_rng(seed)
     nx, ny = int(W / size) + 3, int(H / size) + 3
-    lat = r.random((ny, nx)).astype(np.float32)
+    # The bleed's lattice is drawn after the board's, so the board keeps its own noise.
+    pad = int(BLEED / size) + 2
+    lat = r.random((ny, nx))
+    lat = np.hstack([r.random((ny, pad)), lat, r.random((ny, pad))]).astype(np.float32)
     fx, fy = px / size, py / size
     ix, iy = np.floor(fx).astype(int), np.floor(fy).astype(int)
     tx, ty = fx - ix, fy - iy
     tx, ty = tx * tx * (3 - 2 * tx), ty * ty * (3 - 2 * ty)
-    ix, iy = np.clip(ix, 0, nx - 2), np.clip(iy, 0, ny - 2)
+    ix, iy = np.clip(ix + pad, 0, nx + 2 * pad - 2), np.clip(iy, 0, ny - 2)
     a, b = lat[iy, ix], lat[iy, ix + 1]
     c, d = lat[iy + 1, ix], lat[iy + 1, ix + 1]
     return (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty
@@ -110,6 +117,8 @@ def voronoi(size, seed, jitter=0.9):
     r = np.random.default_rng(seed)
     ny, nx = int(H / size) + 3, int(W / size) + 3
     fx, fy, val = r.random((ny, nx)), r.random((ny, nx)), r.random((ny, nx))
+    pad = int(BLEED / size) + 2
+    fx, fy, val = (np.hstack([r.random((ny, pad)), a, r.random((ny, pad))]) for a in (fx, fy, val))
     cx, cy = X / size, Y / size
     ix, iy = np.floor(cx).astype(int), np.floor(cy).astype(int)
     d1 = np.full(X.shape, 9.0, np.float32)
@@ -117,7 +126,7 @@ def voronoi(size, seed, jitter=0.9):
     v = np.zeros(X.shape, np.float32)
     for oy in (-1, 0, 1):
         for ox in (-1, 0, 1):
-            jx, jy = np.clip(ix + ox, 0, nx - 1), np.clip(iy + oy, 0, ny - 1)
+            jx, jy = np.clip(ix + ox + pad, 0, nx + 2 * pad - 1), np.clip(iy + oy, 0, ny - 1)
             px = ix + ox + 0.5 + (fx[jy, jx] - 0.5) * jitter
             py = iy + oy + 0.5 + (fy[jy, jx] - 0.5) * jitter
             d = np.hypot(cx - px, cy - py)
@@ -128,9 +137,27 @@ def voronoi(size, seed, jitter=0.9):
     return v, d1 * size, (d2 - d1) * size * 0.5
 
 
+# Roads that enter from a side, and rivers that cross the board, carry on through the bleed. Props still
+# follow the layout's own lines, so the board's dressing is unchanged.
+def bleed_path(path):
+    path = [tuple(p) for p in path]
+    for end, nxt, at in ((path[0], path[1], 0), (path[-1], path[-2], len(path))):
+        if not 0 <= end[0] <= W:
+            dx, dy = end[0] - nxt[0], end[1] - nxt[1]
+            k = (BLEED + 80) / max(math.hypot(dx, dy), 1e-9)
+            path.insert(at, (end[0] + dx * k, end[1] + dy * k))
+    return path
+
+
+ROADS = [bleed_path(p) for p in L["paths"]]
+# Only water that crosses the board runs on; a pool at one edge stops at the wall.
+WATER = [[(x - BLEED - 10 if x <= 0 else x + BLEED + 10 if x >= W else x, y) for x, y in pts]
+         if min(x for x, _ in pts) <= 0 and max(x for x, _ in pts) >= W else pts for pts in L["water"]]
+
+
 def road_dist(px, py):
     d = np.full(np.shape(px), 1e9, np.float32)
-    for path in L["paths"]:
+    for path in ROADS:
         for a, b in zip(path, path[1:]):
             d = np.minimum(d, seg_dist(px, py, a[0], a[1], b[0], b[1]))
     return d
@@ -138,7 +165,7 @@ def road_dist(px, py):
 
 road = road_dist(X, Y)
 water = np.full(X.shape, 1e9, np.float32)
-for p_ in L["water"]:
+for p_ in WATER:
     water = np.minimum(water, poly_dist(X, Y, p_))
 chasm = np.full(X.shape, 1e9, np.float32)
 for p_ in L["chasms"]:
@@ -146,11 +173,12 @@ for p_ in L["chasms"]:
 rise = np.full(X.shape, 1e9, np.float32)
 for cx_, cy_, r_ in L["rises"]:
     rise = np.minimum(rise, np.hypot(X - cx_, Y - cy_) - r_)
-edge = np.minimum(np.minimum(X, W - X), np.minimum(Y, H - Y))
+edge = np.minimum(np.minimum(X + BLEED, W + BLEED - X), np.minimum(Y, H - Y))
 
 ROWS, COLS = int(math.ceil((H - 4) / 8)), int(math.ceil((W - 4) / 8))
 GRID = np.array(L["grid"]).reshape(ROWS, COLS)
-CLS = GRID[np.minimum((Y // 8).astype(int), ROWS - 1), np.minimum((X // 8).astype(int), COLS - 1)]
+CLS = np.where((X < 0) | (X >= W), 3,
+               GRID[np.minimum((Y // 8).astype(int), ROWS - 1), np.clip((X // 8).astype(int), 0, COLS - 1)])
 BUILD = np.argwhere(GRID != 3)
 BX, BY = BUILD[:, 1] * 8 + 4.0, BUILD[:, 0] * 8 + 4.0
 
@@ -161,7 +189,7 @@ def room(x, y):
 
 
 def sample(field, x, y):
-    return float(field[int(np.clip(y, 0, H - 1)), int(np.clip(x, 0, W - 1))])
+    return float(field[int(np.clip(y, 0, H - 1)), int(np.clip(x, -BLEED, W + BLEED - 1)) + BLEED])
 
 
 def tall_ok(x, y, need=22, lane=10):
@@ -176,7 +204,7 @@ def tall_ok(x, y, need=22, lane=10):
 def low_ok(x, y):
     """Somewhere a low prop (fence, reeds, a gravestone) can stand: blocked ground off the lane."""
     xc, yc = min(max(x, 0), W - 1), min(max(y, 0), H - 1)
-    return sample(road, xc, yc) > HALF + 5 and CLS[int(yc), int(xc)] == 3 and sample(chasm, xc, yc) > 2
+    return sample(road, xc, yc) > HALF + 5 and CLS[int(yc), int(xc) + BLEED] == 3 and sample(chasm, xc, yc) > 2
 
 
 # MARK: Height. lift is slid north so it lands on its pixel; depth (water, chasm) is not.
@@ -199,7 +227,7 @@ depth -= 1.3 * smooth(5, -22 + jag, chasm)
 
 
 def ground_z(x, y):
-    xc, yc = int(np.clip(x, 0, W - 1)), int(np.clip(y, 0, H - 1))
+    xc, yc = int(np.clip(x, -BLEED, W + BLEED - 1)) + BLEED, int(np.clip(y, 0, H - 1))
     return float(lift[yc, xc]), float(depth[yc, xc])
 
 
@@ -243,22 +271,29 @@ def shade(A, k):
 def dots(A, mask, count, radius, colours, seed, E=None, glow=None, alpha=1.0):
     """Scatter small round dots where mask > 0.5: petals, leaves, pebbles, sparks."""
     r = np.random.default_rng(seed)
-    xs, ys = r.uniform(0, W, count * 3), r.uniform(0, H, count * 3)
-    keep = mask[ys.astype(int), xs.astype(int)] > r.random(count * 3)
-    xs, ys = xs[keep][:count], ys[keep][:count]
     cols = [hexf(c) for c in colours]
     ri = int(math.ceil(radius))
-    for k, (x, y) in enumerate(zip(xs, ys)):
-        rr = radius * r.uniform(0.6, 1.1)
-        x0, x1, y0, y1 = int(max(0, x - ri)), int(min(W, x + ri + 1)), int(max(0, y - ri)), int(min(H, y + ri + 1))
-        if x0 >= x1 or y0 >= y1:
-            continue
-        d = np.hypot(X[y0:y1, x0:x1] - x, Y[y0:y1, x0:x1] - y)
-        a = np.clip(rr + 0.5 - d, 0, 1) * alpha
-        c = cols[k % len(cols)] * r.uniform(0.9, 1.08)
-        A[y0:y1, x0:x1] = A[y0:y1, x0:x1] * (1 - a[..., None]) + c * a[..., None]
-        if E is not None and glow is not None:
-            E[y0:y1, x0:x1] += np.asarray(glow, np.float32) * a[..., None]
+
+    def scatter(xs, ys):
+        keep = mask[ys.astype(int), (xs + BLEED).astype(int)] > r.random(len(xs))
+        xs, ys = xs[keep][:len(xs) // 3], ys[keep][:len(xs) // 3]
+        for k, (x, y) in enumerate(zip(xs, ys)):
+            rr = radius * r.uniform(0.6, 1.1)
+            x0, x1 = int(max(0, x + BLEED - ri)), int(min(WB, x + BLEED + ri + 1))
+            y0, y1 = int(max(0, y - ri)), int(min(H, y + ri + 1))
+            if x0 >= x1 or y0 >= y1:
+                continue
+            d = np.hypot(X[y0:y1, x0:x1] - x, Y[y0:y1, x0:x1] - y)
+            a = np.clip(rr + 0.5 - d, 0, 1) * alpha
+            c = cols[k % len(cols)] * r.uniform(0.9, 1.08)
+            A[y0:y1, x0:x1] = A[y0:y1, x0:x1] * (1 - a[..., None]) + c * a[..., None]
+            if E is not None and glow is not None:
+                E[y0:y1, x0:x1] += np.asarray(glow, np.float32) * a[..., None]
+
+    scatter(r.uniform(0, W, count * 3), r.uniform(0, H, count * 3))
+    n = int(count * 3 * 2 * BLEED / W)
+    side = r.random(n) < 0.5
+    scatter(np.where(side, r.uniform(-BLEED, 0, n), r.uniform(W, W + BLEED, n)), r.uniform(0, H, n))
 
 
 # Common masks.
@@ -510,7 +545,7 @@ def paint_vault():
 
 def upload(name, A, linear=False, alpha=None):
     a = A if linear else np.where(A <= 0.04045, A / 12.92, ((np.clip(A, 0, None) + 0.055) / 1.055) ** 2.4)
-    img = bpy.data.images.new(name, W, H, alpha=True, float_buffer=True)
+    img = bpy.data.images.new(name, WB, H, alpha=True, float_buffer=True)
     img.colorspace_settings.name = "Non-Color"
     img.alpha_mode = "CHANNEL_PACKED"
     alpha = np.ones(a.shape[:2], np.float32) if alpha is None else alpha
@@ -521,7 +556,7 @@ def upload(name, A, linear=False, alpha=None):
 
 
 def bilinear(field, x, y):
-    x = np.clip(x - 0.5, 0, W - 1.001)
+    x = np.clip(x - 0.5 + BLEED, 0, WB - 1.001)
     y = np.clip(y - 0.5, 0, H - 1.001)
     i, j = np.floor(y).astype(int), np.floor(x).astype(int)
     ty, tx = y - i, x - j
@@ -532,7 +567,7 @@ def bilinear(field, x, y):
 
 def ground(albedo, glow):
     step = 5.0
-    xs = np.arange(-30, W + 31, step)
+    xs = np.arange(-30 - BLEED, W + BLEED + 31, step)
     ys = np.arange(-30, H + 31, step)
     MX, MY = np.meshgrid(xs, ys)
     jit = np.random.default_rng(9)
@@ -554,7 +589,7 @@ def ground(albedo, glow):
     vi = np.zeros(len(me.loops), np.int64)
     me.loops.foreach_get("vertex_index", vi)
     flat_x, flat_y = MX.ravel()[vi], MY.ravel()[vi]
-    loops[0::2] = flat_x / W
+    loops[0::2] = (flat_x + BLEED) / WB
     loops[1::2] = 1 - flat_y / H
     uv.data.foreach_set("uv", loops)
     ob = bpy.data.objects.new("ground", me)
@@ -637,7 +672,7 @@ def ground_material(albedo, glow):
 # MARK: Water: a refracting, faintly rippled surface, foam at the shore.
 
 def water_surface():
-    for k, pts in enumerate(L["water"]):
+    for k, pts in enumerate(WATER):
         bm = bmesh.new()
         verts = [bm.verts.new(wp(x, y, -0.035)) for x, y in pts]
         f = bm.faces.new(verts)
@@ -1249,7 +1284,7 @@ def outcrops():
 # MARK: Bake
 
 def build():
-    kit.stage(W, H, W / 100, H / 2, scale=SCALE, samples=160)
+    kit.stage(WB, H, WB / 100, H / 2, scale=SCALE, samples=160)
     scene = bpy.context.scene
     scene.render.film_transparent = False
     cam = scene.camera

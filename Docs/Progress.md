@@ -59,7 +59,7 @@ Toolchain: Xcode 27.3 (27C47), iOS 27.0 Simulator, iPhone 16 Pro (iOS 27.3) pair
 
 ### Decisions
 
-- **Proportional board.** The 1086 × 1448 board used to stretch to fit the field, by 23% on an iPhone SE and 8% on an iPhone 17. The scene now takes the view's aspect, a camera centres the board, and the spare edge shows the board's own edge mirrored and dimmed. Lanes continue past the frame and foes walk in from it. Margins at the computed field size: SE 3 about 35 pt a side, 13 mini and 17 about 8–15 pt, 17 Pro Max about 3 pt. Beyond 1.4× the board's aspect the scene stretches again rather than show more mirror than board.
+- **Proportional board.** The 1086 × 1448 board used to stretch to fit the field, by 23% on an iPhone SE and 8% on an iPhone 17. The scene now takes the view's aspect and a camera centres the board. The land bakes carry real terrain 220 points past each side, so the spare edge shows the land itself; it used to show the board's edge mirrored and dimmed. Lanes and the Vale river continue past the frame and foes walk in from it. Margins at the computed field size: SE 3 about 35 pt a side, 13 mini and 17 about 8–15 pt, 17 Pro Max about 3 pt. Beyond 1.4× the board's aspect, where the painting ends, the scene stretches again.
 - **Interruptions pause.** Going inactive or to the background mid-wave opens the pause menu, and a mid-wave save reopens paused. The screen stays awake only while a wave is fought.
 - **HUD refresh.** At most 5 Hz, and only when a shown value changed. A full SwiftUI pass cost more than a simulation step on the phone.
 - **Walk cycles** are advanced in `Field.sync` from one clock, at simulation speed, instead of one repeating action per foe. Feet keep pace at 2×.

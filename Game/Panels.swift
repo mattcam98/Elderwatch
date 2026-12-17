@@ -19,6 +19,9 @@ struct Panels: View {
   @State private var pickedRune: Rune?
   @State private var pickedItem: Int?
   @State private var armedSalvage: Int?
+  @State private var reforgeLine: Int?
+  @State private var bagSort = 0
+  @State private var bagFilter = 0
   @State private var contentHeight: CGFloat = 2000
   private var p: Profile { game.run.profile }
   private var b: Battle { game.run.battle }
@@ -412,124 +415,226 @@ struct Panels: View {
       })
   }
 
+  /// The character sheet: worn slots framed around the portrait, then what the gear does to the towers.
   var gear: some View {
     Group {
       LevelTrack(profile: p).padding(12).plaque()
-      VStack(alignment: .leading, spacing: 10) {
-        HStack(spacing: 12) {
-          Art(p.face.rawValue).frame(width: 60, height: 64)
-          VStack(alignment: .leading, spacing: 2) {
-            TextField(p.face.warden, text: name)
-              .font(.watchName).textInputAutocapitalization(.words).autocorrectionDisabled()
-              .submitLabel(.done).onSubmit { game.changed() }
-              .accessibilityLabel("Warden name")
-            Text("The Warden • \(p.face.name)").font(.detail).foregroundStyle(Color.mist)
-          }
-        }
-        HStack(spacing: 8) {
-          ForEach(Look.allCases, id: \.self) { look in
-            Button {
-              game.run.profile.look = look
-              update()
-            } label: {
-              VStack(spacing: 2) {
-                Art(look.rawValue).frame(height: 40)
-                Text(look.name).font(.tag).foregroundStyle(p.face == look ? Color.paper : Color.mist)
-              }
-              .frame(maxWidth: .infinity).padding(.vertical, 6).plaque(p.face == look)
-            }
-            .accessibilityLabel("\(look.name) look")
-            .accessibilityAddTraits(p.face == look ? .isSelected : [])
-          }
-        }
-      }
-      .padding(12).plaque()
-      VStack(alignment: .leading, spacing: 4) {
-        HStack(alignment: .firstTextBaseline) {
-          Text(p.arm.spell).font(.rowTitle).foregroundStyle(Color.gold)
-          Spacer()
-          Pill("Skill", .gold)
-        }
-        detail(p.arm.effect)
-        if let perk = p.armory.worn.first(where: { $0.slot == .weapon })?.perk {
-          Text(perk.name).font(.hud).padding(.top, 2)
-          detail(perk.perk)
-        }
-      }
-      .padding(12).frame(maxWidth: .infinity, alignment: .leading).plaque()
-      GroupLabel(
-        title: "Worn",
-        note: canChange ? "Your weapon sets the skill. Tap a piece to compare or remove it." : "Change gear between waves.")
-      VStack(spacing: 6) {
-        ForEach([Slot.weapon, .helm, .gloves, .mantle], id: \.self) { slot in
-          gearRow(p.armory.worn.first { $0.slot == slot }, slot: slot)
-        }
-        let charms = p.armory.worn.filter { $0.slot == .charm }
-        gearRow(charms.first, slot: .charm)
-        gearRow(charms.dropFirst().first, slot: .charm, second: true)
-      }
+      doll
       if let item = picked, p.armory.worn.contains(item) { itemCard(item) }
+      HStack(spacing: 8) {
+        ForEach(Look.allCases, id: \.self) { look in
+          Button {
+            game.run.profile.look = look
+            update()
+          } label: {
+            HStack(spacing: 6) {
+              Art(look.rawValue).frame(width: 26, height: 28)
+              Text(look.name).font(.tag).foregroundStyle(p.face == look ? Color.paper : Color.mist)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44).plaque(p.face == look)
+          }
+          .accessibilityLabel("\(look.name) look")
+          .accessibilityAddTraits(p.face == look ? .isSelected : [])
+        }
+      }
       totals
     }
   }
 
+  /// Armour down the left, the weapon and charms down the right, the Warden between them.
+  var doll: some View {
+    let charms = p.armory.worn.filter { $0.slot == .charm }
+    let worn = { (slot: Slot) in p.armory.worn.first { $0.slot == slot } }
+    return VStack(spacing: 8) {
+      HStack(alignment: .center, spacing: 8) {
+        VStack(spacing: 10) {
+          ForEach([Slot.helm, .mantle, .gloves], id: \.self) { wornSlot(worn($0), slot: $0) }
+        }
+        VStack(spacing: 2) {
+          Art(p.face.rawValue).frame(maxWidth: .infinity).frame(height: 150)
+            .background(RadialGradient(
+              colors: [Color.brass.opacity(0.28), .clear], center: .center, startRadius: 4, endRadius: 90))
+          TextField(p.face.warden, text: name)
+            .font(.watchName).multilineTextAlignment(.center)
+            .textInputAutocapitalization(.words).autocorrectionDisabled()
+            .submitLabel(.done).onSubmit { game.changed() }
+            .accessibilityLabel("Warden name")
+          Text("Level \(p.level) • \(p.face.name)").font(.detail).foregroundStyle(Color.mist)
+        }
+        VStack(spacing: 10) {
+          wornSlot(worn(.weapon), slot: .weapon)
+          wornSlot(charms.first, slot: .charm)
+          wornSlot(charms.dropFirst().first, slot: .charm, second: true)
+        }
+      }
+      detail(canChange ? "Tap a slot to compare, reforge or remove it." : "Change gear between waves.")
+        .frame(maxWidth: .infinity)
+    }
+    .padding(12).plaque()
+  }
+
+  /// One framed slot on the sheet with its name underneath.
+  func wornSlot(_ item: Item?, slot: Slot, second: Bool = false) -> some View {
+    let level = second ? 7 : slot.level
+    let open = second ? p.slots == 2 : p.unlocked(slot)
+    let label = slot == .charm ? (second ? "Charm II" : "Charm I") : slot.name
+    let lock = "locked until level \(level)" + (second ? " or a delve" : "")
+    let vacant = "\(label), " + (open ? "empty" : lock)
+    return Button {
+      pick(item)
+    } label: {
+      VStack(spacing: 3) {
+        slotTile(item, slot: slot, open: open, selected: item != nil && item?.id == pickedItem)
+        Text(open ? label : "Level \(level)").font(.tag).foregroundStyle(Color.mist).lineLimit(1).fixedSize()
+      }
+    }
+    .disabled(item == nil)
+    .accessibilityLabel(
+      item.map { "\(label), \($0.rarity.name) \($0.name). " + summary($0).replacingOccurrences(of: " • ", with: ", ") }
+        ?? vacant)
+  }
+
+  func pick(_ item: Item?) {
+    guard let item else { return }
+    pickedItem = pickedItem == item.id ? nil : item.id
+    armedSalvage = nil
+    reforgeLine = nil
+    game.feedback()
+  }
+
+  /// A framed square: the rarity's colour on the border, item level in the corner,
+  /// the slot's own shape faintly when empty and the crest in an empty bag space.
+  func slotTile(_ item: Item?, slot: Slot?, open: Bool = true, selected: Bool = false, size: CGFloat = 54) -> some View {
+    let frame = RoundedRectangle(cornerRadius: 8, style: .continuous)
+    return ZStack {
+      frame.fill(Color.ink)
+      if let item {
+        frame.fill(RadialGradient(
+          colors: [item.rarity.colour.opacity(0.22), .clear], center: .center, startRadius: 2, endRadius: size * 0.6))
+        ItemIcon(item: item, slot: item.slot, size: size * 0.74)
+      } else if !open {
+        Mark("lock", size * 0.36).opacity(0.5)
+      } else if let slot {
+        ItemIcon(item: nil, slot: slot, size: size * 0.6).saturation(0).opacity(0.22)
+      } else {
+        Mark("crest", size * 0.5).saturation(0).opacity(0.1)
+      }
+    }
+    .frame(width: size, height: size)
+    .overlay(frame.strokeBorder(item?.rarity.colour ?? Color.line, lineWidth: item == nil ? 1 : 2))
+    .overlay(frame.inset(by: -3).stroke(Color.gold, lineWidth: selected ? 2 : 0))
+    .overlay(alignment: .bottomTrailing) {
+      if let item {
+        Text("\(item.ilvl)").font(.tag.monospacedDigit()).foregroundStyle(Color.paper)
+          .padding(.horizontal, 3).background(Color.ink.opacity(0.85), in: .rect(cornerRadius: 3)).padding(3)
+      }
+    }
+    .overlay(alignment: .topLeading) {
+      if item?.set != nil { Circle().fill(Color.gold).frame(width: 6).padding(5) }
+    }
+  }
+
+  private static let sorts = ["Rarity", "Slot", "Item level", "Newest"]
+  private static let filters = ["All", "Weapons", "Armour", "Charms"]
+
+  /// Every bag space, filled or not, then the materials and the purse.
   var bag: some View {
     Group {
-      let items = p.armory.bag.sorted {
-        ($0.rarity, -$0.slot.index, $0.ilvl) > ($1.rarity, -$1.slot.index, $1.ilvl)
+      let items = p.armory.bag.filter { item in
+        switch bagFilter {
+        case 1: item.slot == .weapon
+        case 2: [.helm, .gloves, .mantle].contains(item.slot)
+        case 3: item.slot == .charm
+        default: true
+        }
+      }
+      .sorted { a, b in
+        switch bagSort {
+        case 1: (-a.slot.index, a.rarity, a.ilvl) > (-b.slot.index, b.rarity, b.ilvl)
+        case 2: (a.ilvl, a.rarity) > (b.ilvl, b.rarity)
+        case 3: a.id > b.id
+        default: (a.rarity, -a.slot.index, a.ilvl) > (b.rarity, -b.slot.index, b.ilvl)
+        }
       }
       GroupLabel(
-        title: "Bag", value: "\(items.count) / \(Gear.capacity)",
+        title: "Bag", value: "\(p.armory.bag.count) / \(Gear.capacity)",
         note: !canChange
           ? "Change gear between waves."
-          : items.count >= Gear.capacity
+          : p.armory.bag.count >= Gear.capacity
             ? "Your bag is full. New finds become ore until you salvage something."
             : "Tap a piece to compare it with what you wear.")
+      HStack(spacing: 6) {
+        ForEach(Self.filters.indices, id: \.self) { k in
+          Button {
+            bagFilter = k
+            game.feedback()
+          } label: {
+            Pill(Self.filters[k], k == bagFilter ? .gold : .mist, filled: k == bagFilter).frame(minHeight: 44)
+          }
+          .accessibilityAddTraits(k == bagFilter ? .isSelected : [])
+        }
+        Spacer(minLength: 0)
+        Menu {
+          Picker("Sort", selection: $bagSort) {
+            ForEach(Self.sorts.indices, id: \.self) { Text(Self.sorts[$0]).tag($0) }
+          }
+        } label: {
+          Pill("Sort • " + Self.sorts[bagSort]).frame(minHeight: 44)
+        }
+        .accessibilityLabel("Sort by " + Self.sorts[bagSort])
+      }
       if let item = picked, p.armory.bag.contains(item) { itemCard(item) }
+      // Filtering hides the empty spaces so matches stay together.
+      let spaces = bagFilter == 0 ? Gear.capacity : max(items.count, 1)
+      LazyVGrid(columns: Array(repeating: GridItem(.fixed(50), spacing: 6), count: 6), spacing: 6) {
+        ForEach(0..<spaces, id: \.self) { k in
+          if k < items.count {
+            let item = items[k]
+            Button { pick(item) } label: {
+              slotTile(item, slot: nil, selected: item.id == pickedItem, size: 50)
+            }
+            .accessibilityLabel("\(item.rarity.name) \(item.name). " + summary(item).replacingOccurrences(of: " • ", with: ", "))
+          } else {
+            slotTile(nil, slot: nil, size: 50).accessibilityHidden(true)
+          }
+        }
+      }
+      .padding(10).frame(maxWidth: .infinity).plaque()
       if items.isEmpty {
-        empty("Foes and bosses drop gear on the road. Finds wait here.", "forge")
+        empty(bagFilter == 0 ? "Foes and bosses drop gear on the road. Finds wait here." : "Nothing of that kind in your bag.", "forge")
       }
-      VStack(spacing: 6) {
-        ForEach(items) { gearRow($0, slot: $0.slot) }
+      GroupLabel(title: "Materials", note: "Foes leave their land’s material. Spend it to reforge a stat line.")
+      HStack(spacing: 8) {
+        ForEach(Material.allCases, id: \.self) { m in
+          VStack(spacing: 4) {
+            ZStack(alignment: .bottomTrailing) {
+              RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.ink)
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.line))
+              Art(m.art).padding(6).opacity(p.held(m) > 0 ? 1 : 0.35)
+              Text("\(p.held(m))").font(.tag.monospacedDigit()).padding(4)
+            }
+            .frame(width: 50, height: 50)
+            Text(m.name).font(.tag).lineLimit(1).minimumScaleFactor(0.8)
+            Text(m.stats.map(\.name).joined(separator: " • ")).font(.tag).foregroundStyle(Color.mist)
+              .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+          }
+          .frame(maxWidth: .infinity).padding(.vertical, 8).plaque()
+          .accessibilityElement(children: .ignore)
+          .accessibilityLabel("\(m.name), \(p.held(m)). Reforges " + m.stats.map(\.name).joined(separator: ", "))
+        }
       }
+      HStack(spacing: 6) {
+        Spacer()
+        Art("coin").frame(width: 18, height: 18)
+        Text("\(p.ore) ore").font(.hud.monospacedDigit()).foregroundStyle(Color.gold)
+      }
+      .accessibilityElement(children: .combine)
     }
   }
 
   private var picked: Item? {
     guard let pickedItem else { return nil }
     return (p.armory.worn + p.armory.bag).first { $0.id == pickedItem }
-  }
-
-  /// A worn slot or a bag item. Empty and locked slots say when they open.
-  func gearRow(_ item: Item?, slot: Slot, second: Bool = false) -> some View {
-    let level = second ? 7 : slot.level
-    let open = second ? p.slots == 2 : p.unlocked(slot)
-    let worn = item.map { p.armory.worn.contains($0) } ?? true
-    let label = slot == .charm && worn ? (second ? "Charm II" : "Charm I") : slot.name
-    return Button {
-      guard let item else { return }
-      pickedItem = pickedItem == item.id ? nil : item.id
-      armedSalvage = nil
-      game.feedback()
-    } label: {
-      Row(
-        title: item?.name ?? (open ? "Empty" : "Opens at level \(level)" + (second ? " or a delve" : "")),
-        subtitle: item.map(summary) ?? label, tint: item?.rarity.colour ?? .mist,
-        selected: item != nil && item?.id == pickedItem
-      ) {
-        ItemIcon(item: item, slot: slot).opacity(item == nil ? 0.45 : 1)
-      } trailing: {
-        if !open {
-          Mark("lock", 18).opacity(0.7)
-        } else if let item {
-          Pill(item.rarity.name, item.rarity.colour)
-        }
-      }
-    }
-    .disabled(item == nil)
-    .accessibilityLabel(
-      item.map { "\(label), \($0.rarity.name) \($0.name). " + summary($0).replacingOccurrences(of: " • ", with: ", ") }
-        ?? "\(label), " + (open ? "empty" : "locked until level \(level)"))
   }
 
   func summary(_ item: Item) -> String {
@@ -573,7 +678,23 @@ struct Panels: View {
             .font(.detail).foregroundStyle(Color.mist)
         }
       }
-      ForEach(item.lines, id: \.self) { Text($0).font(.hud) }
+      ForEach(item.stats.indices, id: \.self) { k in
+        Button {
+          reforgeLine = reforgeLine == k ? nil : k
+          game.feedback()
+        } label: {
+          HStack(spacing: 6) {
+            Text(item.lines[k]).font(.hud).foregroundStyle(Color.paper)
+            Spacer(minLength: 4)
+            if canChange { Mark("forge", 16).opacity(reforgeLine == k ? 1 : 0.45) }
+          }
+          .frame(minHeight: 32).contentShape(Rectangle())
+        }
+        .disabled(!canChange)
+        .accessibilityLabel(item.lines[k])
+        .accessibilityHint(canChange ? "Reforge this line" : "")
+        if reforgeLine == k { reforge(item, line: k) }
+      }
       if let perk = item.perk { detail(perk.name + " • " + perk.perk) }
       if let set = item.set {
         let n = p.pieces(set)
@@ -637,26 +758,128 @@ struct Panels: View {
     .padding(12).frame(maxWidth: .infinity, alignment: .leading).plaque(true)
   }
 
-  /// Everything worn adds up: stats, tower affinities and set bonuses.
-  var totals: some View {
-    Group {
-      GroupLabel(title: "Total")
-      VStack(alignment: .leading, spacing: 4) {
-        let general = Stat.allCases.filter { $0 != .affinity && p.stat($0) > 0 }
-        ForEach(general, id: \.self) { Text($0.line(p.stat($0), nil)).font(.hud) }
-        ForEach(Tower.allCases.filter { p.stat(.affinity, $0) > 0 }, id: \.self) { t in
-          Text(Stat.affinity.line(p.stat(.affinity, t), t)).font(.hud)
-        }
-        ForEach(GearSet.allCases.filter { p.pieces($0) > 0 }, id: \.self) { set in
-          let n = p.pieces(set)
-          Text("\(set.name) • \(n) of 3").font(.hud).foregroundStyle(Color.gold).padding(.top, 4)
-          ForEach(0..<2, id: \.self) { k in
-            detail("(\(k + 2)) " + set.bonus[k]).opacity(n >= k + 2 ? 1 : 0.6)
+  /// The stats one line could become, each priced in its material. Affinity offers the roster's towers.
+  func reforge(_ item: Item, line: Int) -> some View {
+    let cost = item.rarity.reforge
+    let choices = Stat.allCases.flatMap { s -> [(Stat, Tower?)] in
+      guard s == .affinity else { return item.stats.contains(s) ? [] : [(s, nil)] }
+      guard item.stats[line] == .affinity || !item.stats.contains(.affinity) else { return [] }
+      return p.deck.filter { $0 != item.school }.map { (s, Optional($0)) }
+    }
+    return VStack(alignment: .leading, spacing: 6) {
+      detail("Choose a new line. Each costs \(cost) of its material.")
+      LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 6)], spacing: 6) {
+        ForEach(choices.indices, id: \.self) { k in
+          let s = choices[k].0, t = choices[k].1
+          let ready = p.held(s.material) >= cost
+          Button {
+            guard game.run.profile.reforge(item.id, line: line, to: s, school: t) else { return }
+            reforgeLine = nil
+            game.feedback("confirmation_001")
+            game.changed()
+          } label: {
+            HStack(spacing: 6) {
+              Art(s.material.art).frame(width: 22, height: 22).opacity(ready ? 1 : 0.4)
+              VStack(alignment: .leading, spacing: 0) {
+                Text(s.line(item.strength(s), t)).font(.detail).foregroundStyle(ready ? Color.paper : Color.mist)
+                Text("\(cost) \(s.material.name) • \(p.held(s.material)) held").font(.tag).foregroundStyle(Color.mist)
+              }
+              Spacer(minLength: 0)
+            }
+            .padding(8).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).plaque()
           }
+          .disabled(!ready)
+          .accessibilityLabel(s.line(item.strength(s), t) + ", \(cost) \(s.material.name), \(p.held(s.material)) held")
         }
       }
-      .padding(12).frame(maxWidth: .infinity, alignment: .leading).plaque()
     }
+    .padding(.vertical, 4)
+  }
+
+  /// A heading band that splits the sheet into sections.
+  func band(_ title: String) -> some View {
+    Text(title.uppercased()).font(.label).tracking(1.2).foregroundStyle(Color.gold)
+      .frame(maxWidth: .infinity, minHeight: 26)
+      .background(Color.raised, in: .rect(cornerRadius: 6, style: .continuous))
+      .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Color.brass.opacity(0.5)))
+      .padding(.top, 4)
+      .accessibilityAddTraits(.isHeader)
+  }
+  /// A stat, what it does, and its total. Bonuses show in green.
+  func statRow(_ name: String, _ note: String, _ value: String, up: Bool) -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: 8) {
+      Text(name).font(.hud).foregroundStyle(Color.gold)
+      Text(note).font(.detail).foregroundStyle(Color.mist).lineLimit(1).minimumScaleFactor(0.8)
+      Spacer(minLength: 4)
+      Text(value).font(.hud.monospacedDigit()).foregroundStyle(up ? Color.seaGlass : Color.mist)
+    }
+    .accessibilityElement(children: .combine)
+  }
+  func figure(_ value: String, _ unit: String, up: Bool) -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: 2) {
+      Text(value).font(.detail.monospacedDigit()).foregroundStyle(up ? Color.seaGlass : Color.paper)
+      Text(unit).font(.tag).foregroundStyle(Color.mist)
+    }
+  }
+
+  /// Everything worn adds up: the skill, each stat and what it does, each roster tower's attack with gear, and sets.
+  var totals: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      band("Skill")
+      HStack(alignment: .firstTextBaseline) {
+        Text(p.arm.spell).font(.rowTitle).foregroundStyle(Color.gold)
+        Spacer()
+        Pill(p.arm.name, .gold)
+      }
+      detail(p.arm.effect)
+      if let perk = p.armory.worn.first(where: { $0.slot == .weapon })?.perk {
+        Text(perk.name).font(.hud).padding(.top, 2)
+        detail(perk.perk)
+      }
+      band("Attributes")
+      ForEach(Stat.allCases.filter { $0 != .affinity }, id: \.self) { s in
+        let v = p.stat(s)
+        // The line's text without its number: "tower damage", "gold between waves".
+        statRow(s.name, String(s.line(0, nil).split(separator: " ", maxSplits: 1)[1]),
+          v == 0 ? "–" : s == .fortune ? "+\(v)" : "+\(v)%", up: v > 0)
+      }
+      let favoured = Tower.allCases.filter { p.stat(.affinity, $0) > 0 }
+      if favoured.isEmpty { statRow("Affinity", "one family’s damage", "–", up: false) }
+      ForEach(favoured, id: \.self) { t in
+        statRow("Affinity", t.name + " damage", "+\(p.stat(.affinity, t))%", up: true)
+      }
+      band("Towers")
+      detail("Each basic attack with your gear, before paths, runes and high ground.")
+      ForEach(p.deck, id: \.self) { t in
+        let s = p.sheet(t)
+        HStack(spacing: 10) {
+          Art(t.rawValue).frame(width: 30, height: 34)
+          VStack(alignment: .leading, spacing: 1) {
+            Text(t.name).font(.hud)
+            HStack(spacing: 10) {
+              figure(String(format: "%.1f", s.damage), "dmg", up: s.damage > t.damage)
+              figure(String(format: "%.2fs", s.delay), "", up: s.delay < t.delay)
+              figure("\(Int(s.range.rounded()))", "range", up: s.range > t.range)
+              figure("\(s.crit)%", "crit", up: s.crit > t.critChance)
+            }
+          }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(String(
+          format: "%@: %.1f damage every %.2f seconds, range %d, %d%% critical chance",
+          t.name, s.damage, s.delay, Int(s.range.rounded()), s.crit))
+      }
+      let sets = GearSet.allCases.filter { p.pieces($0) > 0 }
+      if !sets.isEmpty { band("Sets") }
+      ForEach(sets, id: \.self) { set in
+        let n = p.pieces(set)
+        Text("\(set.name) • \(n) of 3").font(.hud).foregroundStyle(Color.gold)
+        ForEach(0..<2, id: \.self) { k in
+          detail("(\(k + 2)) " + set.bonus[k]).opacity(n >= k + 2 ? 1 : 0.6)
+        }
+      }
+    }
+    .padding(12).frame(maxWidth: .infinity, alignment: .leading).plaque()
   }
 
   /// Every tower, with the five the shop offers marked. Locked towers name the road that frees them.

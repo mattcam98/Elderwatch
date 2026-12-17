@@ -2,6 +2,59 @@
 
 Built with Xcode 27.2 on Apple silicon. The selected simulator was iPhone 17 with iOS 27.0. Verification used local debug and unsigned device builds. No Apple account, production signing key or external distribution was used.
 
+## Playtest fixes: tab switching, damage on impact, real map edges • 17 December 2026
+
+Made on a Windows 11 PC with Swift 6.4 for Windows (Foundation only) and Blender 5.2. No Mac, simulator or device was available.
+
+Verified here:
+
+- Rules, Recruits, Balance, Pacing, RunPacing and Bench pass. They were run on a copy of the last commit with only this pass's `Core/` and `Tests/` changes, because other work was in progress in the same folder. A new Rules case checks that an arrow leaves the foe untouched on the tick it is loosed and hurts it on landing. The existing one-tick combat checks now wait for shots to land. Balance results are in [Balance](Balance.md#damage-on-impact--17-december-2026).
+- The three land bakes are 1526 × 1448: the board plus 220 points of real terrain on each side. The Vale road and river run on past the board. The Vault's edge pool stops at the cave wall. Inside the board the paintings match the previous bake apart from render noise, except near the side edges, which are no longer darkened.
+- `Field.swift`, `DamageNumbers.swift` and `WatchView.swift` parse. They were not type-checked.
+
+Needs a Mac, simulator or iPhone:
+
+- Tab switching: moving between bottom tabs should swap the page at once, with no flash of the battle behind it. Opening or closing the tab layer still fades.
+- Shots: damage numbers, hit flashes and health bars should change as each arrow, thorn, bolt or shell arrives, and foes should die on impact. Ember shells, Meteor and Arrowstorm should land on the pack rather than behind it.
+- Map edges: on an iPhone SE, 13 mini, 17 and 17 Pro Max, the field's sides should show continuous terrain, with no mirror and no dimmed band.
+
+## Warden sheet, bag and materials • 17 December 2026
+
+Made on a Windows 11 PC with Swift 6.4 for Windows (Foundation only) and Blender 5.2. No Mac, simulator or device was available.
+
+Verified here:
+
+- New Rules cases (`Rules.stash`) cover materials paid at settlement (one per 10 kills, three more for a win, in the road's land, nothing extra for a loss under 10 kills), every stat having a material, reforging (refused without enough material, for a stat already on the item, for a line that does not exist, and for Affinity without a tower), Affinity choosing and retuning its tower, reforging a worn piece changing the battle's stat totals, the stash surviving a save round trip, and `Profile.sheet` matching the battle's own range and damage formulas.
+- `bash Tools/check.sh` passes all six suites, run together with the projectile-flight and portal work in the same working tree. Combat numbers did not change, so Balance needed no new targets. Pacing is unchanged, because materials are a new currency and do not feed renown or ore.
+- Material icons for Briar Resin, Cinder Ash and Choir Silver were rendered with the Blender pipeline (`Tools/Blender/heroes/mat-*.py`, `python Tools/art.py heroes mat-vale`), checked next to the gear icons on the panel colour, and registered with `Tools/pbx.py` next to `gear-helm.png`.
+- `Game/Panels.swift` parses with the Swift compiler. An independent read of the change looked for type and API errors. It found no errors. On its advice, one long accessibility-label expression in `wornSlot` was split into separate `let` constants.
+
+Needs a Mac, simulator or iPhone:
+
+- Building `Game/Panels.swift`: the paper-doll Gear page, the sectioned sheet, the bag grid with filters, the sort menu and materials, and the reforge picker in the item card. None of it was type-checked.
+- Running `testDelveScreens`. It still looks for the "Thaw" text, a "Charm II, …" slot, the lantern in the bag and the Wear and Salvage buttons, all of which the new layout keeps.
+- Layout at phone width. The bag grid uses six 50-point columns (336 points), which should fit a 375-point phone inside the page padding. Check it at the largest accessibility text size, the portrait column between two slot columns, and the tower rows' four numbers on one line.
+- The material icons at 50-point and 22-point sizes on the panel colour.
+- Human playtests: whether players find reforging (it is behind a tap on a stat line), whether 2–6 materials per reforge against about 6 per win feels right, and whether the tower numbers on the sheet make the stats easier to understand.
+
+## Road-start portal gates • 17 December 2026
+
+Made on a Windows 11 PC with Swift 6.4 for Windows (Foundation only) and Blender 5.2. No Mac, simulator or device was available.
+
+Verified here:
+
+- `Tools/Blender/lands/portal.py` models each gate: two stacked stone pillars with violet runes, a nine-stone arch whose keystone holds a glowing shard, a threshold slab, crystal clusters and rubble. The opening holds a vortex that is bright at its heart and deep violet at its edge. There is one gate per land: moss and ivy for the vale, ember stone and bronze bands for the abbey, and slate with crystals for the vault. Each comes in two views: one facing the camera, and one turned 60° for roads that enter from a side. `python Tools/art.py portals` renders all six, saves `portal-<land>[-side].png` and writes composites to `.art/review/portals-<land>.png` and `-phone-1x.png`. `Tools/fx.py` draws the `fx-swirl` vortex.
+- Checked on all three lands at board size and at a 390-point phone's 1x, with the swirl and halo composited. Each composite has one goblin behind the gate, hidden by the vortex, and one stepping out onto the road. Gates read clearly at phone size. The vale's left-edge road gets the side view; every other road enters from the top. Abbey's two roads share one gate. Flyers start from the same entries, so they have no gates of their own. The map paths are unchanged.
+- The seven images are registered with `Tools/pbx.py` next to `fx-mote.png`, and `Game/Field.swift` parses.
+
+Needs a Mac, simulator or iPhone:
+
+- Building `Field.drawPortals`. It uses the same `sprite`/`glow` calls as the rest of the field, but it has not been type-checked.
+- Seeing it in motion. Gates sort with foes and towers at `5 + y / 1500`, so a foe spawning off the board should stay behind the vortex until it crosses the threshold, then walk out in front. The swirl should turn once every 9 s and the halo should pulse. With Reduce Motion both should hold still.
+- Gates stand far enough in for the whole gate to show on the board: thresholds sit at least 150 points below the top edge and 85 points in from either side. A foe spawning above the top edge should come into view behind the gate and walk out of it. On the vale's top-right road, the bend above the gate passes just beyond its right side, so a foe may show around that edge for a moment. The vale's side gate sits 85 points in from the left edge. Check that a foe coming in from the screen edge reads as entering through it.
+- A tower can still be placed beside a gate. If it overlaps the gate's side crystals, decide whether to block building there.
+- Gates are drawn above the delve dusk, as towers are, so they keep full brightness in delves.
+
 ## The Warden's gear • 17 December 2026
 
 Verified on a Windows 11 PC with Swift 6.4 for Windows (Foundation only) and Blender 5.2. No Mac, simulator or device was available for this pass.

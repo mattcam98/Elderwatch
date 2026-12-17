@@ -16,6 +16,16 @@ enum Tower: String, Codable, CaseIterable {
   var range: Double { [290, 250, 205, 265, 320, 245, 370, 195][index] }
   var delay: Double { [0.55, 1.6, 1.25, 1.3, 1.75, 0.85, 1.8, 2.5][index] }
   var damage: Double { [12, 26, 7, 19, 32, 6, 36, 12][index] }
+  /// Seconds a shot spends in the air. The field animates it over the same time, so blows land on contact.
+  func flight(_ from: Point, _ to: Point) -> Double {
+    switch self {
+    case .archer: from.distance(to) / 1900
+    case .thorn: from.distance(to) / 1500
+    case .ballista: from.distance(to) / 2600
+    case .kiln: 0.34
+    default: 0
+    }
+  }
   /// Percentages apply to each direct target of the basic attack.
   var hitChance: Int { [96, 100, 100, 100, 98, 100, 92, 100][index] }
   var critChance: Int { [8, 8, 5, 7, 10, 6, 12, 4][index] }

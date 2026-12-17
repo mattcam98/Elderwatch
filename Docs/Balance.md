@@ -1,5 +1,21 @@
 # Balance sweep
 
+## Damage on impact • 17 December 2026
+
+Arrows, thorns, Ballista bolts, Ember shells, Arrowstorm and Meteor now hurt when they land, not when they are loosed: 0.06 to 0.4 seconds later. Two rules keep that from wasting shots. A tower passes over a foe that blows already in the air will kill, counting its shield, unless no one else is in reach. Lobbed shells and spells aim where their target will be when they land.
+
+Wins against the previous sweep (Archers, Embers, Frost+Storm, Marksmen, Siege, Beacon, Tempest):
+
+| Table | Before | Now |
+|---|---|---|
+| Fresh | 9, 1, 3, 9, 9, 10, 9 | 8, 2, 3, 9, 9, 11, 8 |
+| Geared | 11, 2, 5, 11, 12, 11, 10 | 11, 2, 5, 11, 11, 11, 10 |
+| Heroic | 4, 0, 6, 5, 7, 9, 8 | 4, 0, 6, 4, 7, 9, 7 |
+| New towers, fresh | 5, 5, 4, 0, 1, 0 | 5, 5, 4, 0, 2, 0 |
+| New towers, geared | 6, 7, 6, 5, 2, 0 | 5, 7, 5, 5, 2, 0 |
+
+Every route minimum still holds, and Firelight still wins all 12 geared missions. Random builds win road 6 41 times in 60 (was 40) and road 8 11 times (was 13). The road 8 floor drops from 12 to 10: the last road is slightly harder now that blows take time to land.
+
 ## The Warden's gear • 17 December 2026
 
 Heroes, talents and relics became one Warden in found gear (see [Progression](Progression.md#the-warden-and-gear)). The scripts keep their placements; each now wears the kit a player would have by that road. Fresh runs wear the starter kit on the first road, uncommon finds on the other Pilgrimages and rares from the Night watches, in every slot their level opens. Geared runs wear one rarity better (rare, then epic), with a set matched to the build and the weapon effect it wants: Archers and Marksmen hunt in Huntsman's Garb, Embers and Siege in Pyre Regalia, Beacon in Bellwarden's Vestments, Frost and Tempest in Rimeward Plate. Heroic runs wear the epic kit.

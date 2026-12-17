@@ -189,8 +189,21 @@ def puff():
     save("puff", 0.3 + light * 0.4, a)
 
 
+def swirl():
+    # The gate's vortex: three arms winding into a white-hot heart. Field turns it slowly in the
+    # opening of each road-start gate (half width for the turned side view).
+    X, Y, r, t = grid(128, 128)
+    arms = (0.5 + 0.5 * np.cos(t * 3 + 9 * r)) ** 3
+    streaks = 0.75 + 0.25 * noise(128, 128, 6, 5)
+    core = 1 - smooth(0, 0.32, r)
+    edge = 1 - smooth(0.72, 0.98, r)
+    a = np.clip((arms * streaks * 0.85 * smooth(0.05, 0.3, r) + core) * edge, 0, 1)
+    g = 0.5 + 0.3 * arms * (1 - r) + 0.5 * core
+    save("swirl", g, a)
+
+
 def textures():
-    for make in (mote, ring, frost, rune, pillar, beam, shard, spark, puff):
+    for make in (mote, ring, frost, rune, pillar, beam, shard, spark, puff, swirl):
         make()
     print("drew effect textures")
 
@@ -242,7 +255,7 @@ def review():
     out = os.path.join(art.WORK, "review")
     os.makedirs(out, exist_ok=True)
     # 1. Every texture in three colours on dark and light ground, and every projectile.
-    names = ["mote", "ring", "frost", "rune", "pillar", "beam", "shard", "spark", "puff"]
+    names = ["mote", "ring", "frost", "rune", "pillar", "beam", "shard", "spark", "puff", "swirl"]
     colours = ["ember", "frost", "blight"]
     sheet = Image.new("RGBA", (len(names) * 140, len(colours) * 2 * 200 + 120), (58, 82, 48, 255))
     for row, ground in enumerate([(58, 82, 48), (30, 28, 40)]):

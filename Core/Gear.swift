@@ -57,6 +57,17 @@ enum Stat: String, Codable, CaseIterable {
     case .affinity: return "+\(v)% \(school?.name ?? "tower") damage"
     }
   }
+  /// The material that reforges a line into this stat.
+  var material: Material { [.abbey, .vale, .vale, .abbey, .vault, .vale, .vault][index] }
+}
+
+/// Reagents carried home from each land's foes. They stack, and pay for reforging. Raw values name the land and the art.
+enum Material: String, Codable, CaseIterable {
+  case vale, abbey, vault
+  var index: Int { Self.allCases.firstIndex(of: self)! }
+  var name: String { ["Briar Resin", "Cinder Ash", "Choir Silver"][index] }
+  var art: String { "mat-" + rawValue }
+  var stats: [Stat] { Stat.allCases.filter { $0.material == self } }
 }
 
 /// An item's special line. Charm effects keep the old relic names and raw values, so relic saves decode.
@@ -129,6 +140,8 @@ extension Rarity {
   var power: Double { [1, 1.1, 1.25, 1.4][rawValue + 1] }
   var lines: Int { [1, 2, 2, 3][rawValue + 1] }
   var salvage: Int { [1, 3, 8, 20][rawValue + 1] }
+  /// Materials to reforge one line.
+  var reforge: Int { [2, 3, 4, 6][rawValue + 1] }
 }
 
 /// A SplitMix64 stream for loot. Kept apart from the combat rolls.
@@ -157,10 +170,9 @@ struct Item: Codable, Hashable, Identifiable {
   var perk: Perk?
   var set: GearSet?
 
-  func value(_ s: Stat) -> Int {
-    guard stats.contains(s) else { return 0 }
-    return max(1, Int((s.base * Double(ilvl) / 10 * rarity.power).rounded()))
-  }
+  func value(_ s: Stat) -> Int { stats.contains(s) ? strength(s) : 0 }
+  /// What a line of this stat is worth on this item, whether or not it has one.
+  func strength(_ s: Stat) -> Int { max(1, Int((s.base * Double(ilvl) / 10 * rarity.power).rounded())) }
   var lines: [String] { stats.map { $0.line(value($0), school) } }
   var name: String {
     if slot == .charm, let perk { return perk.name }
@@ -338,5 +350,37 @@ extension Profile {
     crafts += 1
     stow(item)
     return armory.bag.last
+  }
+
+  func held(_ m: Material) -> Int { stash?[m] ?? 0 }
+  mutating func gather(_ m: Material, _ n: Int) { stash = (stash ?? [:]).merging([m: n], uniquingKeysWith: +) }
+  /// Rewrites one stat line on a worn or bag item, paid in the new stat's material.
+  /// Affinity names its tower, and an affinity line may be retuned to another tower.
+  @discardableResult
+  mutating func reforge(_ id: Int, line: Int, to s: Stat, school: Tower? = nil) -> Bool {
+    var gear = armory
+    let worn = gear.worn.firstIndex { $0.id == id }
+    guard let k = worn ?? gear.bag.firstIndex(where: { $0.id == id }) else { return false }
+    var item = worn != nil ? gear.worn[k] : gear.bag[k]
+    let cost = item.rarity.reforge
+    guard item.stats.indices.contains(line), (s == .affinity) == (school != nil),
+      item.stats[line] == .affinity && s == .affinity ? item.school != school : !item.stats.contains(s),
+      held(s.material) >= cost
+    else { return false }
+    item.stats[line] = s
+    if s == .affinity { item.school = school } else if !item.stats.contains(.affinity) { item.school = nil }
+    if worn != nil { gear.worn[k] = item } else { gear.bag[k] = item }
+    armory = gear
+    gather(s.material, -cost)
+    return true
+  }
+
+  /// A tower's basic attack with the Warden's gear, as the battle applies it before paths, runes and terrain.
+  func sheet(_ t: Tower) -> (damage: Double, delay: Double, range: Double, crit: Int) {
+    let damage = t.damage * (1 + Double(stat(.might) + stat(.affinity, t)) / 100)
+    let delay = t.delay / (1 + Double(stat(.haste)) / 100)
+    let range = t.range * (wears(.compass) ? 1.12 : 1) * (1 + Double(stat(.reach)) / 100)
+    let marks = pieces(.huntsman) >= 3 && (t == .archer || t == .ballista) ? 5 : 0
+    return (damage, delay, range, t.critChance + stat(.precision) + marks)
   }
 }

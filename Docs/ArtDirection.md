@@ -28,6 +28,7 @@ All renders come from [Tools/Blender](../Tools/Blender) through `python Tools/ar
 - Render at 2× and downsample in premultiplied space.
 - Foe strips: `walk-<name>.png`, square frames left to right, one continuous phase so the last frame loops into the first. Field plays the whole cycle in the time it takes to walk half a body width. The Warden has 8 frames: 0–3 shield intact, 4–7 broken.
 - Lands: Tools/Blender/lands/land.py bakes 1086 × 1448 from `.art/maps.json`, with the camera tilted 30° from vertical and ground stretched so map points land on their pixels. Art.py adds portal-coloured entry fog, a per-land vignette and a warm-to-cool grade, then saves JPEG quality 90. Props live in `lands/props.py`: tall ones only where building is already blocked (obstacles, edges, banks, rims), flat decals on open ground.
+- Portals: `lands/portal.py` renders a standing stone gate per land, with a violet vortex in its opening, in a 224 × 232 frame with the threshold 64 px up. It comes in two views: one facing the camera for roads that enter from the top, and one turned 60° for roads that enter from a side (Field mirrors it for leftward roads). Field draws it 200 points wide on each road, far enough in from the board edge for the whole gate to show (threshold at least 150 points down and 85 in), depth-sorts it with foes and turns `fx-swirl` in the opening.
 
 ## Combat effects
 
