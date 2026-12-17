@@ -10,6 +10,14 @@ private struct Battlefield: UIViewRepresentable {
     let view = SKView()
     // Every node sets an explicit depth, so SpriteKit may batch draws freely.
     view.ignoresSiblingOrder = true
+    #if DEBUG
+      // -draws overlays SpriteKit's draw, node and frame counters for batching checks.
+      if ProcessInfo.processInfo.arguments.contains("-draws") {
+        view.showsDrawCount = true
+        view.showsNodeCount = true
+        view.showsFPS = true
+      }
+    #endif
     field.fit(aspect: aspect)
     view.presentScene(field)
     return view

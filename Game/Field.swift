@@ -52,7 +52,14 @@ final class Field: SKScene {
     var shield: SKNode?
     /// An additive copy of the body, shown for a few frames when a blow lands.
     let glint: SKSpriteNode?
+    /// The walk cycle, advanced in `sync` rather than by a repeating action per foe.
+    var frames: [SKTexture] = []
+    var period = 1.0
+    var frame = -1
+    let phase = Double.random(in: 0..<1)
   }
+  /// Advances with the scene, at the simulation's speed, so feet keep pace at 2×.
+  private var gait = 0.0
   private var actors = [Int: Actor]()
   private var liveIDs = Set<Int>()
   private let impacts = SKNode()
@@ -240,11 +247,21 @@ final class Field: SKScene {
   // MARK: Textures
 
   /// Small pre-rendered textures replace SKShapeNode glow, which costs an off-screen pass.
+  private struct GlowKey: Hashable {
+    let shape: String
+    let rgba: UInt32
+  }
+  private var glows = [GlowKey: SKTexture]()
+  private var fxArt = [String: UIImage]()
   private func glow(_ shape: String, _ color: UIColor) -> SKTexture {
-    let key = shape + color.description
-    if let t = textures[key] { return t }
+    var r: CGFloat = 0, g: CGFloat = 0, bl: CGFloat = 0, a: CGFloat = 0
+    color.getRed(&r, green: &g, blue: &bl, alpha: &a)
+    func byte(_ v: CGFloat) -> UInt32 { UInt32(max(0, min(255, (v * 255).rounded()))) }
+    let id = GlowKey(shape: shape, rgba: byte(r) << 24 | byte(g) << 16 | byte(bl) << 8 | byte(a))
+    if let t = glows[id] { return t }
     let image: UIImage
-    if let path = Bundle.main.path(forResource: "fx-" + shape, ofType: "png"), let art = UIImage(contentsOfFile: path) {
+    if let art = fxArt[shape] ?? Bundle.main.path(forResource: "fx-" + shape, ofType: "png").flatMap(UIImage.init(contentsOfFile:)) {
+      fxArt[shape] = art
       // Greyscale effect art from Tools/fx.py, hard-lit over the colour: mid-grey takes the colour,
       // light greys go white-hot and dark greys deepen. The art's alpha is kept.
       let format = UIGraphicsImageRendererFormat()
@@ -267,7 +284,7 @@ final class Field: SKScene {
       }
     }
     let texture = SKTexture(image: image)
-    textures[key] = texture
+    glows[id] = texture
     return texture
   }
   /// A solid projectile rendered with the towers (Tools/fx.py), pointing right, `width` long.
@@ -301,8 +318,13 @@ final class Field: SKScene {
                      .group([.scale(to: 1, duration: 0.08), .fadeOut(withDuration: 0.16)]), .removeFromParent()]))
   }
   /// Two puffs that swell, drift up and thin out: smoke after fire, spores after blight.
+  /// Cosmetic particles allowed per frame. Mass volleys keep their hits, flashes and numbers
+  /// but drop the extra embers and smoke that would otherwise stack hundreds of nodes at once.
+  private static let flourishBudget = 48
+  private var flourish = 0
   private func smoke(_ p: CGPoint, _ color: UIColor, _ radius: CGFloat, delay: TimeInterval = 0) {
-    guard game?.reducedMotion == false else { return }
+    guard game?.reducedMotion == false, flourish < Self.flourishBudget else { return }
+    flourish += 2
     for k in 0..<2 {
       let puff = SKSpriteNode(texture: glow("puff", color))
       let side = radius * (k == 0 ? 0.9 : 0.65)
@@ -562,7 +584,6 @@ final class Field: SKScene {
       let frames = walk(u.kind.art, broken: u.broke)
       art = SKSpriteNode(texture: frames[0])
       art.size = CGSize(width: width, height: width * frames[0].size().height / frames[0].size().width)
-      pace(art, frames, u.kind)
       art.anchorPoint = CGPoint(x: 0.5, y: 0.12)
     }
     if u.kind.veiled { art.alpha = 0.55 }
@@ -597,9 +618,11 @@ final class Field: SKScene {
     let life = SKSpriteNode(color: UIColor(fx: 0.84, 0.3, 0.24), size: CGSize(width: bar.size.width - 4, height: 5))
     life.position.x = -life.size.width / 2
     life.anchorPoint.x = 0
-    life.zPosition = 0.1
+    // Bars sit in their own depth band above effects, and fills in the band above that, so all
+    // 130 bars draw in one batch and all fills in another instead of breaking every foe's batch.
+    life.zPosition = 1
     bar.addChild(life)
-    bar.zPosition = 0.2
+    bar.zPosition = 8
     root.addChild(bar)
     var glint: SKSpriteNode?
     if u.kind != .wisp {
@@ -609,10 +632,13 @@ final class Field: SKScene {
       copy.blendMode = .add
       copy.zPosition = 0.01
       copy.alpha = 0
+      // Hidden between blows, so 130 idle glints cost no draws.
+      copy.isHidden = true
       art.addChild(copy)
       glint = copy
     }
-    let actor = Actor(root: root, life: life, body: art, shield: shieldNode, glint: glint)
+    var actor = Actor(root: root, life: life, body: art, shield: shieldNode, glint: glint)
+    if u.kind != .wisp { pace(&actor, walk(u.kind.art, broken: u.broke), u.kind) }
     actors[u.id] = actor
     addChild(root)
     return actor
@@ -623,24 +649,45 @@ final class Field: SKScene {
   private func walk(_ name: String, broken: Bool) -> [SKTexture] {
     let key = "walk-\(name)\(broken ? "-broken" : "")"
     if let frames = walks[key] { return frames }
-    let strip = textures["walk-" + name] ?? SKTexture(imageNamed: "walk-" + name + ".png")
-    textures["walk-" + name] = strip
-    let count = max(1, Int((strip.size().width / strip.size().height).rounded()))
-    let range = count == 8 ? (broken ? 4..<8 : 0..<4) : 0..<count
-    let frames = range.map {
-      SKTexture(rect: CGRect(x: CGFloat($0) / CGFloat(count), y: 0, width: 1 / CGFloat(count), height: 1), in: strip)
+    let atlas = Self.foes  // Builds the atlas and the frame counts on first use.
+    let count = Self.walkFrames[name] ?? 0
+    let frames: [SKTexture]
+    if count > 0 {
+      let range = count == 8 ? (broken ? 4..<8 : 0..<4) : 0..<count
+      frames = range.map { atlas.textureNamed("walk-\(name)-\($0)") }
+    } else {
+      frames = [SKTexture(imageNamed: "walk-" + name + ".png")]
     }
     walks[key] = frames
     return frames
   }
 
+  /// Every walk frame of every foe in one runtime atlas, so a crowd of mixed foes draws in a
+  /// few batches rather than one draw per body.
+  private static var walkFrames = [String: Int]()
+  private static let foes: SKTextureAtlas = {
+    var images = [String: UIImage]()
+    for name in ["goblin", "wolf", "golem", "shade", "boss", "warden", "mender", "ram"] {
+      guard let path = Bundle.main.path(forResource: "walk-" + name, ofType: "png"),
+        let strip = UIImage(contentsOfFile: path)?.cgImage
+      else { continue }
+      let side = strip.height
+      let count = max(1, Int((Double(strip.width) / Double(side)).rounded()))
+      for i in 0..<count {
+        guard let frame = strip.cropping(to: CGRect(x: i * side, y: 0, width: side, height: side)) else { continue }
+        images["walk-\(name)-\(i)"] = UIImage(cgImage: frame)
+      }
+      walkFrames[name] = count
+    }
+    return SKTextureAtlas(dictionary: images)
+  }()
+
   /// Loops a walk cycle with roughly one stride per half body width, so feet keep pace with the lane.
-  private func pace(_ body: SKSpriteNode, _ frames: [SKTexture], _ kind: Foe) {
-    body.removeAction(forKey: "walk")
-    body.texture = frames[0]
-    guard game?.reducedMotion == false, frames.count > 1 else { return }
-    let period = min(1, max(0.3, Double(body.size.width) * 0.5 / kind.speed))
-    body.run(.repeatForever(.animate(with: frames, timePerFrame: period / Double(frames.count))), withKey: "walk")
+  private func pace(_ actor: inout Actor, _ frames: [SKTexture], _ kind: Foe) {
+    actor.body.texture = frames[0]
+    actor.frame = 0
+    actor.frames = game?.reducedMotion == false ? frames : [frames[0]]
+    actor.period = min(1, max(0.3, Double(actor.body.size.width) * 0.5 / kind.speed))
   }
 
   func sync(interpolation: Double = 1) {
@@ -649,7 +696,7 @@ final class Field: SKScene {
     liveIDs.removeAll(keepingCapacity: true)
     for u in b.units {
       liveIDs.insert(u.id)
-      let actor = actors[u.id] ?? actor(u)
+      var actor = actors[u.id] ?? actor(u)
       let node = actor.root
       var shown = u
       let start = previousDistances[u.id] ?? u.distance
@@ -674,22 +721,41 @@ final class Field: SKScene {
           || u.snare > 0
         body.colorBlendFactor = status ? 0.45 : boss ? 0.46 : 0
       }
+      var changed = false
       if let shield = actor.shield, u.shield <= 0, !shield.isHidden {
         shield.isHidden = true
-        pace(body, walk(u.kind.art, broken: true), u.kind)
+        pace(&actor, walk(u.kind.art, broken: true), u.kind)
+        changed = true
       }
       // A Siege Ram cracks at half health, a warning that its wolves are about to spill out.
       if u.kind == .ram, u.broke, body.userData?["cracked"] == nil {
         body.userData = ["cracked": true]
-        pace(body, walk(u.kind.art, broken: true), u.kind)
+        pace(&actor, walk(u.kind.art, broken: true), u.kind)
+        changed = true
       }
-      if let glint = actor.glint, glint.texture !== body.texture { glint.texture = body.texture }
+      if actor.frames.count > 1 {
+        let cycle = (gait / actor.period + actor.phase).truncatingRemainder(dividingBy: 1)
+        let frame = min(actor.frames.count - 1, Int(cycle * Double(actor.frames.count)))
+        if frame != actor.frame {
+          actor.frame = frame
+          body.texture = actor.frames[frame]
+          changed = true
+        }
+      }
+      if changed {
+        actors[u.id] = actor
+        if let glint = actor.glint, !glint.isHidden { glint.texture = body.texture }
+      }
       actor.life.xScale = max(0, u.hp / u.maxHP)
     }
-    for (i, actor) in actors where !liveIDs.contains(i) {
-      actor.root.removeFromParent()
-      actors[i] = nil
-      if fallen.remove(i) != nil && !reduced { pop(actor) }
+    if actors.count > liveIDs.count {
+      // Collect first: removing while iterating would copy the dictionary.
+      let gone = actors.keys.filter { !liveIDs.contains($0) }
+      for i in gone {
+        guard let actor = actors.removeValue(forKey: i) else { continue }
+        actor.root.removeFromParent()
+        if fallen.remove(i) != nil && !reduced { pop(actor) }
+      }
     }
     fallen.removeAll(keepingCapacity: true)
     numbers.flush(tick: game?.ticks ?? 0, alive: liveIDs, still: reduced)
@@ -741,7 +807,8 @@ final class Field: SKScene {
   private func embers(_ p: CGPoint, _ color: UIColor, count: Int, spread: CGFloat,
     delay: TimeInterval = 0, texture: String = "mote")
   {
-    guard game?.reducedMotion == false else { return }
+    guard game?.reducedMotion == false, flourish < Self.flourishBudget else { return }
+    flourish += count
     for k in 0..<count {
       let e = SKSpriteNode(texture: glow(texture, color))
       e.size = texture == "shard" ? CGSize(width: 12, height: 20) : CGSize(width: 16, height: 16)
@@ -847,14 +914,20 @@ final class Field: SKScene {
 
   // Use the projectile’s scene clock for the flash, the number and the chime. In particular,
   // doubling the simulation rate does not halve SpriteKit flight durations. Map changes cancel waits.
+  private static let hitFlash = SKAction.sequence([.unhide(), .fadeAlpha(to: 0.48, duration: 0), .fadeOut(withDuration: 0.08), .hide()])
+  private static let critFlash = SKAction.sequence([.unhide(), .fadeAlpha(to: 0.83, duration: 0), .fadeOut(withDuration: 0.14), .hide()])
+  private static func hitPulse(_ delay: TimeInterval) -> SKAction {
+    delay > 0 ? .sequence([.wait(forDuration: delay), hitFlash]) : hitFlash
+  }
+  private static func critPulse(_ delay: TimeInterval) -> SKAction {
+    delay > 0 ? .sequence([.wait(forDuration: delay), critFlash]) : critFlash
+  }
   private func contact(_ hit: Damage, delay: TimeInterval, lite: Bool) {
     guard hit.delivery != .ongoing && hit.result != .miss else { return }
-    if !lite, let glint = actors[hit.id]?.glint {
-      let pulse = SKAction.sequence([
-        .wait(forDuration: delay), .fadeAlpha(to: hit.result.critical ? 0.83 : 0.48, duration: 0),
-        .fadeOut(withDuration: hit.result.critical ? 0.14 : 0.08),
-      ])
-      glint.run(pulse)
+    if !lite, let actor = actors[hit.id], let glint = actor.glint {
+      // One pulse per foe at a time; a new blow replaces the last instead of stacking fades.
+      glint.texture = actor.body.texture
+      glint.run(hit.result.critical ? Self.critPulse(delay) : Self.hitPulse(delay), withKey: "glint")
     }
     guard hit.result.critical else { return }
     let at = hit.at.sk
@@ -1387,6 +1460,9 @@ final class Field: SKScene {
     private var meterFrames = [Double](), meterWork = [Double](), meterLast = 0.0, meterStart = 0.0
     private func meter(_ currentTime: TimeInterval, work: Double) {
       if meterLast > 0 { meterFrames.append((currentTime - meterLast) * 1000) }
+      if meterLast > 0, currentTime - meterLast > 0.04 || work > 0.012 {
+        print(String(format: "SPIKE frame %.1f ms work %.1f ms", (currentTime - meterLast) * 1000, work * 1000))
+      }
       meterLast = currentTime
       meterWork.append(work * 1000)
       if meterStart == 0 { meterStart = currentTime }
@@ -1431,6 +1507,7 @@ final class Field: SKScene {
     }
     let frame = previous == 0 ? 0 : min(0.2, currentTime - previous)
     previous = currentTime
+    flourish = 0
     if hitstop > 0 {
       // Hold the simulation for an impact frame. Effects keep moving at a crawl.
       hitstop -= frame
@@ -1448,6 +1525,7 @@ final class Field: SKScene {
       }
       game.step()
     }
+    gait += frame * Double(game.speed)
     sync(interpolation: elapsed / Battle.step)
   }
 }

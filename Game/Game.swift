@@ -46,6 +46,18 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
     tap.prepare()
   }
   private var dragging = false
+  private var lastHud = 0.0
+  private var lastHudKey = [Int]()
+  /// Everything the battle HUD shows that changes during a wave.
+  private var hud: [Int] {
+    let b = run.battle
+    return [
+      b.gold, b.lives, b.units.count, b.pending.count, b.wave, Int(ceil(b.cooldown)), b.silenced ? 1 : 0,
+      b.betweenPacks ? Int(ceil(b.spawnIn)) : -1, Int(ceil(b.rest)), income ?? -1,
+      b.units.first.map { $0.kind.index } ?? -1, b.pending.first.map { $0.index } ?? -1,
+      selected.flatMap { b.forts.indices.contains($0) && b.forts[$0].deadshotReady ? 1 : 0 } ?? -1,
+    ]
+  }
   fileprivate let audio = Soundscape()
   private var notice: Task<Void, Never>?
   private(set) var ticks = 0
@@ -198,6 +210,8 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
     {
       if let saved = read(file) ?? read(backup) {
         run = saved
+        // A save taken mid-wave reopens paused, so the fight never resumes before the player is ready.
+        if run.battle.phase == .fighting { page = .options }
       } else if newerSave(file) || newerSave(backup) {
         // A later version wrote this save. Keep it untouched for that version.
         blocked = true
@@ -212,8 +226,6 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
         note = "Save unreadable • starting a new watch"
       }
     }
-    // A save taken mid-wave reopens paused, so the fight never resumes before the player is ready.
-    if run.battle.phase == .fighting { page = .options }
     field.game = self
     field.loadMap()
     Task { [audio] in await audio.preload() }
@@ -252,21 +264,31 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
     else { return nil }
     return saved
   }
-  func save() {
+  /// Saves run on a serial queue: encoding a crowded battle takes several milliseconds,
+  /// which would otherwise land in a frame. Leaving the app waits for the write to finish.
+  private let disk = DispatchQueue(label: "com.mattcam.Elderwatch.save", qos: .utility)
+  func save(waiting: Bool = false) {
     guard !blocked else { return }
-    do {
-      try FileManager.default.createDirectory(
-        at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-      if foreground { run.lastSeen = Date() }
-      let data = try JSONEncoder().encode(run)
-      // The backup holds the previous good save, so one bad write can't take both.
-      if FileManager.default.fileExists(atPath: file.path) {
-        try? FileManager.default.removeItem(at: backup)
-        try? FileManager.default.copyItem(at: file, to: backup)
+    if foreground { run.lastSeen = Date() }
+    let snapshot = run, file = file, backup = backup
+    let write: @Sendable () -> Void = { [weak self] in
+      do {
+        let fm = FileManager.default
+        try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let data = try JSONEncoder().encode(snapshot)
+        // The backup holds the previous good save, so one bad write can't take both.
+        if fm.fileExists(atPath: file.path) {
+          try? fm.removeItem(at: backup)
+          try? fm.copyItem(at: file, to: backup)
+        }
+        try data.write(to: file, options: .atomic)
+      } catch {
+        Task { @MainActor in self?.note = "Couldn’t save • check device storage" }
       }
-      try data.write(to: file, options: .atomic)
-    } catch { note = "Couldn’t save • check device storage" }
+    }
+    if waiting { disk.sync(execute: write) } else { disk.async(execute: write) }
   }
+
   func lifecycle(_ phase: ScenePhase) {
     foreground = phase == .active
     field.resetClock()
@@ -276,14 +298,14 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
       if run.battle.phase == .fighting && page == nil { page = .options }
       if phase == .inactive {
         run.lastSeen = Date()
-        save()
+        save(waiting: true)
       }
     }
     UIApplication.shared.isIdleTimerDisabled = phase == .active && run.battle.phase == .fighting
     if phase == .background {
       wasAway = true
       run.lastSeen = Date()
-      save()
+      save(waiting: true)
     }
     if phase == .active, wasAway {
       wasAway = false
@@ -579,8 +601,18 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
         field.supportPulse(.storm)
       }
       changed()
-    } else if ticks % 6 == 0 {
-      refresh()
+    } else {
+      // The HUD redraws at most five times a second, and only when something it shows changed.
+      // A full SwiftUI pass costs several milliseconds on a phone, more than a simulation step.
+      let now = CACurrentMediaTime()
+      if now - lastHud >= 0.2 {
+        lastHud = now
+        let key = hud
+        if key != lastHudKey {
+          lastHudKey = key
+          refresh()
+        }
+      }
       if ticks % 300 == 0 { save() }
     }
     if events.contains(where: {
