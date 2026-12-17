@@ -223,7 +223,8 @@ struct Segments: View {
         } label: {
           Text(items[i]).font(.hud).lineLimit(1).minimumScaleFactor(0.8)
             .foregroundStyle(on ? Color.paper : Color.mist)
-            .frame(maxWidth: .infinity, minHeight: 34)
+            .frame(maxWidth: .infinity, minHeight: 38)
+            .contentShape(Rectangle())
             .background {
               if on { inner.fill(Color.raised).overlay(inner.strokeBorder(Color.brass.opacity(0.85))) }
             }

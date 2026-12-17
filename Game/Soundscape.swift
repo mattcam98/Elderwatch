@@ -24,6 +24,13 @@ actor Soundscape {
     return result
   }
 
+  /// Loads every cue up front, so the first tap, build or crit plays without a file read.
+  func preload() {
+    let names = (Bundle.main.urls(forResourcesWithExtension: "wav", subdirectory: nil) ?? [])
+      .map { $0.deletingPathExtension().lastPathComponent }
+    for name in names { _ = player(name) }
+  }
+
   /// Frequent combat cues vary slightly in playback speed and level so repeats don't grate.
   private static let varied: Set<String> = ["spark", "crit", "react"]
   private static let levels: [String: Float] = [

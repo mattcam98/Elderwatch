@@ -1,3 +1,4 @@
+import AVFoundation
 import SpriteKit
 import SwiftUI
 
@@ -21,9 +22,30 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
   var reducedMotion: Bool { UIAccessibility.isReduceMotionEnabled || run.profile.economy }
   var active: Bool { foreground && page == nil && !run.battle.finished }
   var fps: Int {
-    if run.battle.phase != .fighting { return 20 }
-    return run.profile.economy || ProcessInfo.processInfo.isLowPowerModeEnabled ? 30 : 60
+    // Placing and inspecting towers need smooth feedback even between waves.
+    if run.battle.phase != .fighting && pick == nil && selected == nil { return 20 }
+    let hot = ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
+    return run.profile.economy || hot || ProcessInfo.processInfo.isLowPowerModeEnabled ? 30 : 60
   }
+  // Prepared generators answer within a frame; a fresh one can take tens of milliseconds.
+  private let tap = UIImpactFeedbackGenerator(style: .light)
+  private let thud = UIImpactFeedbackGenerator(style: .heavy)
+  private let warn = UINotificationFeedbackGenerator()
+  private var lastHaptic = 0.0
+  /// At most one haptic every 80 ms, so a burst of breaches or cracks stays one clear pulse.
+  private func buzz(_ fire: () -> Void) {
+    guard run.profile.haptics else { return }
+    let now = CACurrentMediaTime()
+    guard now - lastHaptic >= 0.08 else { return }
+    lastHaptic = now
+    fire()
+  }
+  /// Called when a finger lands on the field or a wave starts.
+  func prepareHaptics() {
+    guard run.profile.haptics else { return }
+    tap.prepare()
+  }
+  private var dragging = false
   fileprivate let audio = Soundscape()
   private var notice: Task<Void, Never>?
   private(set) var ticks = 0
@@ -33,6 +55,9 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
   fileprivate var lastReact = -30
   private var lastCrit = -1.0
   private var blocked = false
+  #if DEBUG
+    private var stress = false
+  #endif
   private var file = URL.applicationSupportDirectory.appendingPathComponent("Watch-v1.json")
   private var backup: URL { file.appendingPathExtension("backup") }
 
@@ -127,6 +152,37 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
         run.profile.socket(.phoenix)
         run.depart(0, heroic: true)
       }
+      if ProcessInfo.processInfo.arguments.contains("-stress") {
+        // The worst case for profiling: 16 ranked towers of every kind on the Deep Choir,
+        // with the road kept at 130 tough foes. No hearts are lost and nothing is saved.
+        file = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        run.profile.clears = Set(0..<9)
+        run.profile.renown = 400
+        run.depart(8)
+        run.battle.mission.trial = true
+        run.battle.gold = 1_000_000
+        let kinds: [Tower] = [.archer, .kiln, .rime, .storm, .sun, .thorn, .ballista, .belfry]
+        var spots = [Point]()
+        for y in stride(from: 120.0, to: 1330, by: 46) {
+          for x in stride(from: 90.0, to: 1000, by: 46) {
+            let p = Point(x, y), gap = run.battle.layout.road(p)
+            if gap > 100 && gap < 150 && run.battle.layout.ground(p) == .open { spots.append(p) }
+          }
+        }
+        var n = 0
+        for (i, p) in spots.enumerated() where n < 16 && i % 3 == 0 {
+          if run.battle.build(kinds[n % 8], at: p, profile: run.profile) {
+            for path in [n % 2, 1 - n % 2] {
+              for _ in 0..<(path == n % 2 ? 3 : 1) { run.battle.upgrade(run.battle.forts.count - 1, path) }
+            }
+            n += 1
+          }
+        }
+        run.battle.wave = 11
+        run.battle.start()
+        stress = true
+        speed = 2
+      }
       if ProcessInfo.processInfo.arguments.contains("-delve") {
         // A disposable late-game save: all roads cleared, rank 5, one delve done.
         file = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -142,13 +198,33 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
     {
       if let saved = read(file) ?? read(backup) {
         run = saved
-      } else {
+      } else if newerSave(file) || newerSave(backup) {
+        // A later version wrote this save. Keep it untouched for that version.
         blocked = true
-        note = "Save unreadable • playing without saving"
+        note = "Save from a newer version • playing without saving"
+      } else {
+        // Keep the unreadable files for inspection and start again rather than never saving.
+        for url in [file, backup] where FileManager.default.fileExists(atPath: url.path) {
+          let kept = url.appendingPathExtension("corrupt")
+          try? FileManager.default.removeItem(at: kept)
+          try? FileManager.default.moveItem(at: url, to: kept)
+        }
+        note = "Save unreadable • starting a new watch"
       }
     }
+    // A save taken mid-wave reopens paused, so the fight never resumes before the player is ready.
+    if run.battle.phase == .fighting { page = .options }
     field.game = self
     field.loadMap()
+    Task { [audio] in await audio.preload() }
+    // Music resumes after Siri, an alarm or a call that never sent the app to the background.
+    NotificationCenter.default.addObserver(
+      forName: AVAudioSession.interruptionNotification, object: nil, queue: .main
+    ) { [weak self] note in
+      let ended = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.ended.rawValue
+      guard ended else { return }
+      Task { @MainActor in self?.soundtrack() }
+    }
     if run.battle.finished { page = .report }
     if let message = run.returnToCamp(now: Date()) {
       campText = message
@@ -162,6 +238,12 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
     Task { await audio.soundtrack(enabled) }
   }
 
+  private func newerSave(_ url: URL) -> Bool {
+    struct Stamp: Decodable { let version: Int }
+    guard let data = try? Data(contentsOf: url), let stamp = try? JSONDecoder().decode(Stamp.self, from: data)
+    else { return false }
+    return stamp.version > 2
+  }
   private func read(_ url: URL) -> Campaign? {
     guard let data = try? Data(contentsOf: url),
       let saved = try? JSONDecoder().decode(Campaign.self, from: data),
@@ -177,13 +259,27 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
         at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
       if foreground { run.lastSeen = Date() }
       let data = try JSONEncoder().encode(run)
+      // The backup holds the previous good save, so one bad write can't take both.
+      if FileManager.default.fileExists(atPath: file.path) {
+        try? FileManager.default.removeItem(at: backup)
+        try? FileManager.default.copyItem(at: file, to: backup)
+      }
       try data.write(to: file, options: .atomic)
-      try data.write(to: backup, options: .atomic)
     } catch { note = "Couldn’t save • check device storage" }
   }
   func lifecycle(_ phase: ScenePhase) {
     foreground = phase == .active
     field.resetClock()
+    if phase != .active {
+      // A call, Control Centre or the app switcher pauses a fight behind the pause menu,
+      // so it does not resume the instant the game is back.
+      if run.battle.phase == .fighting && page == nil { page = .options }
+      if phase == .inactive {
+        run.lastSeen = Date()
+        save()
+      }
+    }
+    UIApplication.shared.isIdleTimerDisabled = phase == .active && run.battle.phase == .fighting
     if phase == .background {
       wasAway = true
       run.lastSeen = Date()
@@ -203,7 +299,7 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
   func refresh() { objectWillChange.send() }
   func feedback(_ key: String = "click_001", haptic: Bool = false) {
     if run.profile.sound { Task { await audio.play(key) } }
-    if haptic && run.profile.haptics { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+    if haptic { buzz { tap.impactOccurred() } }
   }
   // A real-time limit keeps the same headroom at 1× and 2× and coalesces multi-target crits.
   func critical(at now: TimeInterval) {
@@ -215,12 +311,13 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
   /// A boss arrives: a horn and a warning tap.
   func alarm() {
     if run.profile.sound { Task { await audio.play("horn") } }
-    if run.profile.haptics { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
+    buzz { warn.notificationOccurred(.warning) }
+    thud.prepare()
   }
   /// A boss falls: a heavy thud under the hit stop.
   func impact() {
     if run.profile.sound { Task { await audio.play("slam") } }
-    if run.profile.haptics { UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: 1) }
+    buzz { thud.impactOccurred(intensity: 1) }
   }
   /// Discoveries wait their turn, so several at once each get read.
   private var announcements = [(String, Double)]()
@@ -291,24 +388,29 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
   }
   /// Taps and drags on the field. While placing, the ghost follows the finger, lifted above it
   /// during a drag so it stays visible. Releasing builds there if the ground allows it.
-  func touch(_ p: Point, dragging: Bool, ended: Bool) {
+  func touch(_ p: Point, dragging moved: Bool, ended: Bool) {
     guard let t = pick else {
       if ended { select(at: p) }
       return
     }
+    // Once a gesture becomes a drag it stays one, so the ghost doesn't jump back under the finger.
+    if ghost == nil { dragging = false; prepareHaptics() }
+    dragging = dragging || moved
     let spot = dragging ? Point(p.x, p.y - 110) : p
     ghost = spot
     if ended {
       ghost = nil
+      dragging = false
       if !run.battle.canPlace(t, at: spot) {
         tell(placementProblem(t, spot))
-        field.drawForts()
+        feedback("error_002")
+        field.drawGhost()
       } else {
         build(t, spot)
       }
       return
     }
-    field.drawForts()
+    field.drawGhost()
   }
   private func placementProblem(_ t: Tower, _ p: Point) -> String {
     let b = run.battle
@@ -371,7 +473,7 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
       return
     }
     // Mastered abilities and the path limit can be inspected without buying anything.
-    guard let next = run.battle.forts[i].next(path) else {
+    guard run.battle.forts.indices.contains(i), let next = run.battle.forts[i].next(path) else {
       armed = nil
       refresh()
       return
@@ -400,6 +502,8 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
       return
     }
     run.battle.start()
+    UIApplication.shared.isIdleTimerDisabled = foreground
+    prepareHaptics()
     field.supportPulse(.storm)
     selected = nil
     armed = nil
@@ -432,6 +536,22 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
     let events = run.battle.advance(profile)
     field.effects(events)
     ticks += 1
+    #if DEBUG
+      if stress {
+        // Keep the road jammed; a long-lived crowd exercises effects, numbers and statuses.
+        let kinds: [Foe] = [.goblin, .wolf, .golem, .shade, .warden, .wisp, .mender, .golemling]
+        var lane = ticks % 2
+        while run.battle.units.count < 130 {
+          let kind = kinds[(run.battle.serial) % kinds.count]
+          run.battle.serial += 1
+          lane = 1 - lane
+          run.battle.units.append(Unit(id: run.battle.serial, kind: kind, maxHP: 4000, hp: 4000,
+            lane: lane, distance: Double.random(in: 0...60), shield: 4000 * kind.shield, tick: 2))
+        }
+        run.battle.pending = [.goblin]
+        run.battle.spawnIn = 100
+      }
+    #endif
     discover(events)
     if profile.sound, ticks - lastSound >= 6,
       events.contains(where: {
@@ -443,6 +563,8 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
       lastSound = ticks
     }
     if before != run.battle.phase {
+      // The screen may sleep again whenever no wave is being fought.
+      UIApplication.shared.isIdleTimerDisabled = foreground && run.battle.phase == .fighting
       if run.battle.finished {
         run.settle(roll: .random(in: 0..<100), chance: .random(in: 0..<100), pick: .random(in: 0..<60))
         notice?.cancel()

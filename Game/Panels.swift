@@ -112,7 +112,7 @@ struct Panels: View {
           Group {
             if page == .help { Mark("right", 16).scaleEffect(x: -1) } else { Mark("close", 18) }
           }
-          .frame(width: 40, height: 40).plaque()
+          .frame(width: 44, height: 44).plaque()
         }
         .accessibilityLabel(page == .help ? "Back" : "Close")
       }
@@ -1168,7 +1168,7 @@ struct Panels: View {
         }
         .padding(.top, 6)
       } label: {
-        Text("Privacy and credits").font(.hud).foregroundStyle(Color.paper).frame(minHeight: 40)
+        Text("Privacy and credits").font(.hud).foregroundStyle(Color.paper).frame(minHeight: 44)
       }
       .tint(Color.brass)
     }

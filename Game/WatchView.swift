@@ -5,16 +5,20 @@ private struct Battlefield: UIViewRepresentable {
   let field: Field
   let paused: Bool
   let fps: Int
+  let aspect: CGFloat
   func makeUIView(context: Context) -> SKView {
     let view = SKView()
     // Every node sets an explicit depth, so SpriteKit may batch draws freely.
     view.ignoresSiblingOrder = true
+    field.fit(aspect: aspect)
     view.presentScene(field)
     return view
   }
   func updateUIView(_ uiView: SKView, context: Context) {
-    uiView.preferredFramesPerSecond = fps
-    uiView.isPaused = paused
+    // SwiftUI refreshes the HUD several times a second; touch the view only when something changed.
+    if uiView.preferredFramesPerSecond != fps { uiView.preferredFramesPerSecond = fps }
+    if uiView.isPaused != paused { uiView.isPaused = paused }
+    field.fit(aspect: aspect)
   }
 }
 
@@ -212,10 +216,19 @@ struct WatchView: View {
 
   var field: some View {
     GeometryReader { area in
-      let sx = area.size.width / Layout.width
-      let sy = area.size.height / Layout.height
-      let map = { (p: CGPoint) in Point(p.x / sx, p.y / sy) }
-      Battlefield(field: game.field, paused: !game.active, fps: game.fps)
+      // One scale for both axes; the board is centred and any spare edge shows mirrored land.
+      let aspect = area.size.width / max(1, area.size.height)
+      let board = Layout.width / Layout.height
+      let ratio = min(board * 1.4, max(board / 1.4, aspect))
+      let wide = ratio >= board
+      let scene = wide
+        ? CGSize(width: Layout.height * ratio, height: Layout.height)
+        : CGSize(width: Layout.width, height: Layout.width / ratio)
+      let sx = area.size.width / scene.width
+      let sy = area.size.height / scene.height
+      let ox = (scene.width - Layout.width) / 2, oy = (scene.height - Layout.height) / 2
+      let map = { (p: CGPoint) in Point(p.x / sx - ox, p.y / sy - oy) }
+      Battlefield(field: game.field, paused: !game.active, fps: game.fps, aspect: aspect)
         .allowsHitTesting(false)
       Color.clear.contentShape(Rectangle())
         .gesture(
@@ -244,7 +257,7 @@ struct WatchView: View {
         }
         .accessibilityIdentifier("tower-\(i)")
         .accessibilityLabel("\(f.kind.name), ranks \(f.ranks[0]) and \(f.ranks[1])")
-        .position(x: f.at.x * sx, y: (f.at.y - 30) * sy)
+        .position(x: (f.at.x + ox) * sx, y: (f.at.y + oy - 30) * sy)
         .allowsHitTesting(game.pick == nil)
       }
     }

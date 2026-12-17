@@ -73,10 +73,74 @@ final class Field: SKScene {
   private var previousDistances = [Int: Double]()
   static let towerWidth: CGFloat = 116
 
+  static let board = CGSize(width: Layout.width, height: Layout.height)
+  /// The board keeps its proportions on every iPhone. The scene grows to the view's aspect and
+  /// a camera centres the board; the extra edge shows the land mirrored and dimmed.
+  private let eye = SKCameraNode()
+  private(set) var margin = CGSize.zero
+
   override init() {
-    super.init(size: CGSize(width: Layout.width, height: Layout.height))
+    super.init(size: Self.board)
     scaleMode = .fill
     backgroundColor = .black
+    eye.position = CGPoint(x: Layout.width / 2, y: Layout.height / 2)
+    addChild(eye)
+    camera = eye
+  }
+
+  /// Sizes the scene to the view's width-to-height ratio. Returns true when it changed.
+  @discardableResult func fit(aspect: CGFloat) -> Bool {
+    guard aspect.isFinite, aspect > 0 else { return false }
+    let board = Layout.width / Layout.height
+    // Beyond a fifth of the board on each side the mirrored edge would dominate; stretch instead.
+    let ratio = min(board * 1.4, max(board / 1.4, aspect))
+    let target = ratio >= board
+      ? CGSize(width: (Layout.height * ratio).rounded(), height: Layout.height)
+      : CGSize(width: Layout.width, height: (Layout.width / ratio).rounded())
+    guard abs(target.width - size.width) > 0.5 || abs(target.height - size.height) > 0.5 else { return false }
+    size = target
+    margin = CGSize(width: (target.width - Layout.width) / 2, height: (target.height - Layout.height) / 2)
+    if game != nil { loadMap() }
+    return true
+  }
+
+  private let margins = SKNode()
+  private func addMargins(_ texture: SKTexture?) {
+    margins.removeAllChildren()
+    margins.zPosition = -9.5
+    addChild(margins)
+    guard let texture, margin.width > 0.5 || margin.height > 0.5 else { return }
+    let W = Layout.width, H = Layout.height, mx = margin.width, my = margin.height
+    // Each strip mirrors the board's own edge, so roads and hedges carry on past the frame.
+    func strip(_ rect: CGRect, at center: CGPoint, flipX: Bool, flipY: Bool) {
+      let piece = SKSpriteNode(texture: SKTexture(rect: CGRect(
+        x: rect.minX / W, y: rect.minY / H, width: rect.width / W, height: rect.height / H), in: texture))
+      piece.size = rect.size
+      piece.xScale = flipX ? -1 : 1
+      piece.yScale = flipY ? -1 : 1
+      piece.position = center
+      margins.addChild(piece)
+    }
+    if mx > 0.5 {
+      strip(CGRect(x: 0, y: 0, width: mx, height: H), at: CGPoint(x: -mx / 2, y: H / 2), flipX: true, flipY: false)
+      strip(CGRect(x: W - mx, y: 0, width: mx, height: H), at: CGPoint(x: W + mx / 2, y: H / 2), flipX: true, flipY: false)
+    }
+    if my > 0.5 {
+      strip(CGRect(x: 0, y: 0, width: W, height: my), at: CGPoint(x: W / 2, y: -my / 2), flipX: false, flipY: true)
+      strip(CGRect(x: 0, y: H - my, width: W, height: my), at: CGPoint(x: W / 2, y: H + my / 2), flipX: false, flipY: true)
+    }
+    // Dim what lies outside the board so its edge reads as the edge of play.
+    for (rect, show) in [
+      (CGRect(x: -mx, y: -my, width: mx, height: H + 2 * my), mx > 0.5),
+      (CGRect(x: W, y: -my, width: mx, height: H + 2 * my), mx > 0.5),
+      (CGRect(x: 0, y: -my, width: W, height: my), my > 0.5),
+      (CGRect(x: 0, y: H, width: W, height: my), my > 0.5),
+    ] where show {
+      let dim = SKSpriteNode(color: UIColor(red: 0.05, green: 0.04, blue: 0.05, alpha: 0.42), size: rect.size)
+      dim.position = CGPoint(x: rect.midX, y: rect.midY)
+      dim.zPosition = 0.1
+      margins.addChild(dim)
+    }
   }
   required init?(coder: NSCoder) { fatalError() }
 
@@ -109,6 +173,7 @@ final class Field: SKScene {
     guard let game else { return }
     let b = game.run.battle
     removeAllChildren()
+    addChild(eye)
     impacts.removeAllActions()
     impacts.removeAllChildren()
     impacts.zPosition = 12
@@ -123,19 +188,24 @@ final class Field: SKScene {
     addChild(callouts)
     addChild(numbers.layer)
     towers.removeAll()
+    ghostLayer.removeAllChildren()
+    ghostKey = nil
     actors.removeAll()
     hazardNodes.removeAll()
     previousDistances.removeAll(keepingCapacity: true)
     let ground = SKSpriteNode(texture: Self.texture(b.mission.land))
-    ground.size = size
+    ground.size = Self.board
     ground.anchorPoint = .zero
     ground.zPosition = -10
     addChild(ground)
+    addMargins(ground.texture)
+    addChild(ghostLayer)
     if b.mission.delve {
       // Delves reuse the road beneath a cold, torchless dusk.
       let dusk = SKSpriteNode(
-        color: UIColor(red: 0.42, green: 0.36, blue: 0.66, alpha: 1), size: size)
-      dusk.anchorPoint = .zero
+        color: UIColor(red: 0.42, green: 0.36, blue: 0.66, alpha: 1),
+        size: CGSize(width: size.width + 8, height: size.height + 8))
+      dusk.position = CGPoint(x: Layout.width / 2, y: Layout.height / 2)
       dusk.blendMode = .multiply
       dusk.zPosition = -9
       addChild(dusk)
@@ -386,7 +456,7 @@ final class Field: SKScene {
     if let t = game.pick {
       // Shade ground where this tower can't stand, and the space around existing towers.
       let shade = SKSpriteNode(texture: blockedMask(b.mission.land, water: t == .rime))
-      shade.size = size
+      shade.size = Self.board
       shade.anchorPoint = .zero
       shade.alpha = 0.55
       shade.zPosition = -1
@@ -400,21 +470,33 @@ final class Field: SKScene {
         focus.addChild(ring)
       }
     }
-    if let t = game.pick, let p = game.ghost {
-      let ok = b.canPlace(t, at: p) && b.gold >= t.cost
-      let area = circle(
-        b.reach(t, at: p, game.run.profile), color: ok ? .fxPaper : .fxBlood, fill: ok ? 0.08 : 0.14)
-      area.position = p.sk
-      focus.addChild(area)
-      let foot = circle(Layout.footprint, color: ok ? .fxLeaf : .fxBlood, fill: 0.28)
-      foot.position = p.sk
-      focus.addChild(foot)
+    drawGhost()
+  }
+
+  /// The placement ghost follows the finger without rebuilding anything else.
+  private let ghostLayer = SKNode()
+  private var ghostKey: (Tower, Double, Bool)?
+  func drawGhost() {
+    guard let game, let t = game.pick, let p = game.ghost else {
+      ghostLayer.isHidden = true
+      return
+    }
+    let b = game.run.battle
+    let ok = b.canPlace(t, at: p) && b.gold >= t.cost
+    let reach = b.reach(t, at: p, game.run.profile)
+    if ghostKey?.0 != t || ghostKey?.1 != reach || ghostKey?.2 != ok {
+      ghostKey = (t, reach, ok)
+      ghostLayer.removeAllChildren()
+      ghostLayer.zPosition = 2
+      ghostLayer.addChild(circle(reach, color: ok ? .fxPaper : .fxBlood, fill: ok ? 0.08 : 0.14))
+      ghostLayer.addChild(circle(Layout.footprint, color: ok ? .fxLeaf : .fxBlood, fill: 0.28))
       let ghost = sprite(t.rawValue, width: Self.towerWidth)
       ghost.anchorPoint = CGPoint(x: 0.5, y: 0.16)
       ghost.alpha = 0.7
-      ghost.position = p.sk
-      focus.addChild(ghost)
+      ghostLayer.addChild(ghost)
     }
+    ghostLayer.isHidden = false
+    ghostLayer.position = p.sk
   }
 
   /// A coarse, smoothed map of blocked ground, built once per land and water rule.
@@ -1147,12 +1229,12 @@ final class Field: SKScene {
     lastPopup[text] = now
     let label = SKSpriteNode(texture: banner(text, color))
     // Keep reaction names to one side of the impact column, clear of health and damage.
-    let side: CGFloat = p.x < size.width / 2 ? 1 : -1
+    let side: CGFloat = p.x < Layout.width / 2 ? 1 : -1
     let x = game?.run.profile.damageNumbers == true ? p.x + 212 * side : p.x
     let half = label.size.width * 0.55 + 7
-    let center = min(size.width - half, max(half, x))
+    let center = min(Layout.width - half, max(half, x))
     for lift: CGFloat in [100, 160, 220, 40] {
-      let y = min(size.height - 80, p.y + lift)
+      let y = min(Layout.height - 80, p.y + lift)
       label.position = CGPoint(x: center, y: y)
       if !callouts.children.contains(where: {
         abs($0.position.y - y) < 52 && abs($0.position.x - center) < half + $0.frame.width / 2
@@ -1299,7 +1381,43 @@ final class Field: SKScene {
     }
   }
 
+  #if DEBUG
+    /// `-meter` prints frame pacing and update cost every ten seconds, for device profiling.
+    private static let metering = ProcessInfo.processInfo.arguments.contains("-meter")
+    private var meterFrames = [Double](), meterWork = [Double](), meterLast = 0.0, meterStart = 0.0
+    private func meter(_ currentTime: TimeInterval, work: Double) {
+      if meterLast > 0 { meterFrames.append((currentTime - meterLast) * 1000) }
+      meterLast = currentTime
+      meterWork.append(work * 1000)
+      if meterStart == 0 { meterStart = currentTime }
+      guard currentTime - meterStart >= 10, meterFrames.count > 10 else { return }
+      let f = meterFrames.sorted(), w = meterWork.sorted()
+      func q(_ a: [Double], _ p: Double) -> Double { a[min(a.count - 1, Int(Double(a.count) * p))] }
+      var nodes = 0
+      enumerateChildNodes(withName: "//*") { _, _ in nodes += 1 }
+      print(String(format: "METER fps %.1f frame p50 %.2f p95 %.2f p99 %.2f max %.2f | update p50 %.2f p95 %.2f p99 %.2f ms | nodes %d units %d thermal %d",
+        Double(f.count) / (currentTime - meterStart), q(f, 0.5), q(f, 0.95), q(f, 0.99), f.last!,
+        q(w, 0.5), q(w, 0.95), q(w, 0.99), nodes, game?.run.battle.units.count ?? 0,
+        ProcessInfo.processInfo.thermalState.rawValue))
+      meterFrames.removeAll(keepingCapacity: true)
+      meterWork.removeAll(keepingCapacity: true)
+      meterStart = currentTime
+    }
+  #endif
+
   override func update(_ currentTime: TimeInterval) {
+    #if DEBUG
+      if Self.metering {
+        let began = CACurrentMediaTime()
+        advanceFrame(currentTime)
+        meter(currentTime, work: CACurrentMediaTime() - began)
+        return
+      }
+    #endif
+    advanceFrame(currentTime)
+  }
+
+  private func advanceFrame(_ currentTime: TimeInterval) {
     guard let game, game.active else {
       resetClock()
       return
@@ -1320,6 +1438,8 @@ final class Field: SKScene {
       return
     }
     elapsed += frame * Double(game.speed)
+    // After a hitch, catch up at most a few steps rather than spending the next frame too.
+    elapsed = min(elapsed, Battle.step * Double(2 + game.speed))
     while elapsed >= Battle.step && game.active {
       elapsed -= Battle.step
       if elapsed < Battle.step {
