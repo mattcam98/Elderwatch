@@ -1,5 +1,72 @@
 # Balance sweep
 
+## The Warden's gear • 17 December 2026
+
+Heroes, talents and relics became one Warden in found gear (see [Progression](Progression.md#the-warden-and-gear)). The scripts keep their placements; each now wears the kit a player would have by that road. Fresh runs wear the starter kit on the first road, uncommon finds on the other Pilgrimages and rares from the Night watches, in every slot their level opens. Geared runs wear one rarity better (rare, then epic), with a set matched to the build and the weapon effect it wants: Archers and Marksmen hunt in Huntsman's Garb, Embers and Siege in Pyre Regalia, Beacon in Bellwarden's Vestments, Frost and Tempest in Rimeward Plate. Heroic runs wear the epic kit.
+
+Tuning, in order:
+
+1. With the designed stat values (+1.5% Might, Haste and Reach per line, +4% Affinity) geared scripts swept too many missions and broke the flawless guard. Might, Haste and Reach fell to +1% per line and Affinity to +3%; Precision (+1 point), Focus (+3%) and Fortune (+2 gold) are unchanged.
+2. Gear is now expected, so foe health grows with the loot band each road drops: ×1 on the first road, then ×(1 + 0.13 × 0.5, 1, 1.5, 1.75) for bands 0–3 and up. 0.13 meets every guard; 0.14 made Beacon flawless on every Heroic road.
+3. Set bonuses were cut where one script swept a table: Huntsman's two pieces raise critical damage to 175% (was 200%), the full set adds 5 critical points to Archers and Ballistae (was 10% damage). Pyre's full set gives +10% to burning foes (was 15%). Bellwarden recharges 2 s sooner (was 3 s) and hits 30% harder (was 40%) and no longer restores a heart.
+4. [RunPacing](../Tests/RunPacing.swift) dresses its Night watch rushes in the rare kit too; in the starter kit the Storm and Ballista rushes lost.
+
+### Fresh
+
+| Mission | Archers | Embers | Frost+Storm | Marksmen | Siege | Beacon | Tempest | Routes |
+|---|---|---|---|---|---|---|---|---|
+| 0 | ♥12 | ✗w8 | ✗w8 | ♥12 | ♥12 | ✗w8 | ♥12 | 4 |
+| 1 | ✗w4 | ♥4 | ♥12 | ♥12 | ♥10 | ✗w5 | ♥12 | 5 |
+| 2 | ♥2 | ✗w5 | ✗w10 | ♥12 | ♥12 | ♥12 | ♥12 | 5 |
+| 3 | ♥12 | ✗w5 | ✗w10 | ♥12 | ♥12 | ♥12 | ♥11 | 5 |
+| 4 | ♥12 | ✗w5 | ♥12 | ✗w11 | ♥12 | ♥12 | ✗w11 | 4 |
+| 5 | ♥12 | ✗w5 | ✗w12 | ✗w12 | ✗w12 | ♥12 | ✗w12 | 2 |
+| 6 | ♥10 | ✗w5 | ✗w12 | ♥12 | ♥12 | ♥12 | ♥12 | 5 |
+| 7 | ✗w13 | ✗w5 | ♥12 | ♥10 | ♥12 | ♥8 | ♥12 | 5 |
+| 8 | ✗w14 | ✗w5 | ✗w14 | ♥12 | ✗w14 | ♥12 | ✗w14 | 2 |
+| 9 | ♥12 | ✗w5 | ✗w6 | ♥12 | ♥8 | ♥12 | ♥12 | 5 |
+| 10 | ♥12 | ✗w5 | ✗w12 | ✗w12 | ♥12 | ♥12 | ♥12 | 4 |
+| 11 | ♥12 | ✗w5 | ✗w6 | ♥12 | ✗w6 | ♥12 | ♥12 | 4 |
+| wins | 9 | 1 | 3 | 9 | 9 | 10 | 9 |  |
+| flawless | 7 | 0 | 3 | 8 | 7 | 9 | 8 |  |
+
+### Geared
+
+| Mission | Archers | Embers | Frost+Storm | Marksmen | Siege | Beacon | Tempest | Routes |
+|---|---|---|---|---|---|---|---|---|
+| 0 | ♥12 | ♥2 | ✗w8 | ♥12 | ♥12 | ♥8 | ♥12 | 6 |
+| 1 | ♥8 | ♥6 | ♥12 | ♥12 | ♥12 | ✗w8 | ♥10 | 6 |
+| 2 | ♥7 | ✗w5 | ✗w10 | ♥12 | ♥12 | ♥12 | ♥12 | 5 |
+| 3 | ♥12 | ✗w5 | ✗w10 | ♥12 | ♥12 | ♥12 | ♥11 | 5 |
+| 4 | ♥12 | ✗w5 | ✗w11 | ♥12 | ♥12 | ♥12 | ♥12 | 5 |
+| 5 | ♥12 | ✗w5 | ✗w12 | ♥12 | ♥12 | ♥12 | ✗w12 | 4 |
+| 6 | ♥12 | ✗w5 | ♥12 | ♥12 | ♥12 | ♥12 | ♥12 | 6 |
+| 7 | ♥10 | ✗w5 | ♥12 | ♥11 | ♥12 | ♥12 | ♥12 | 6 |
+| 8 | ✗w14 | ✗w5 | ✗w14 | ♥12 | ♥12 | ♥12 | ✗w14 | 3 |
+| 9 | ♥12 | ✗w5 | ♥11 | ♥12 | ♥12 | ♥12 | ♥12 | 6 |
+| 10 | ♥12 | ✗w5 | ♥12 | ✗w12 | ♥12 | ♥12 | ♥12 | 5 |
+| 11 | ♥12 | ✗w5 | ✗w12 | ♥12 | ♥10 | ♥12 | ♥12 | 5 |
+| wins | 11 | 2 | 5 | 11 | 12 | 11 | 10 |  |
+| flawless | 8 | 0 | 4 | 10 | 11 | 10 | 8 |  |
+
+### Heroic
+
+| Mission | Archers | Embers | Frost+Storm | Marksmen | Siege | Beacon | Tempest | Routes |
+|---|---|---|---|---|---|---|---|---|
+| 0 | ✗w4 | ✗w5 | ♥12 | ✗w4 | ♥12 | ♥12 | ♥12 | 4 |
+| 1 | ♥12 | ✗w5 | ♥12 | ♥8 | ♥12 | ♥12 | ♥12 | 6 |
+| 2 | ♥12 | ✗w4 | ✗w10 | ♥12 | ♥12 | ♥12 | ♥12 | 5 |
+| 3 | ✗w4 | ✗w5 | ♥12 | ✗w4 | ♥12 | ♥12 | ♥12 | 4 |
+| 4 | ♥12 | ✗w4 | ♥12 | ✗w11 | ♥12 | ♥12 | ♥10 | 5 |
+| 5 | ♥12 | ✗w4 | ✗w12 | ♥12 | ♥8 | ♥12 | ✗w12 | 4 |
+| 6 | ✗w4 | ✗w5 | ♥12 | ♥6 | ♥12 | ♥12 | ♥12 | 5 |
+| 7 | ✗w13 | ✗w4 | ♥12 | ✗w13 | ✗w13 | ♥12 | ♥12 | 3 |
+| 8 | ✗w14 | ✗w4 | ✗w14 | ♥12 | ✗w14 | ♥10 | ♥12 | 3 |
+| wins | 4 | 0 | 6 | 5 | 7 | 9 | 8 |  |
+| flawless | 4 | 0 | 6 | 3 | 6 | 8 | 7 |  |
+
+The Ember-led Firelight script still wins all 12 geared missions. The newer-tower scripts win 5, 5, 4, 0, 1 and 0 fresh missions and 6, 7, 6, 5, 2 and 0 geared. Random builds win road 6 40 times in 60 and road 8 13 times. Margins are thin in places: Beacon finishes 8 of 9 Heroic roads flawlessly.
+
 ## Formations and longer roads • 17 December 2026
 
 Roads now run 8–14 waves (delves 12) with named formations and the Siege Ram, so every earlier table below describes a different game. Same seven scripts, placement search and notation: ♥ gives gate health at victory, ✗w the wave lost. Mission IDs 0–2 are Pilgrimage, 3–5 Night watch, 6–8 Hollow oath and 9–11 delves.

@@ -115,15 +115,15 @@ Each line names one stat. Its value at item level 10 and uncommon rarity:
 
 | Stat | Effect | Base |
 |---|---|---:|
-| Might | Every tower deals more damage | +1.5% |
-| Haste | Every tower attacks faster | +1.5% |
-| Reach | Every tower reaches farther | +1.5% |
+| Might | Every tower deals more damage | +1% |
+| Haste | Every tower attacks faster | +1% |
+| Reach | Every tower reaches farther | +1% |
 | Precision | Critical chance on every attack | +1 point |
 | Focus | The skill recharges faster and hits harder (recharge capped at half) | +3% |
 | Fortune | Gold between waves | +2 |
-| Affinity | One tower family deals more damage (the damage type: arrows, fire, frost, lightning, holy, blight, bolts or tolls) | +4% |
+| Affinity | One tower family deals more damage (the damage type: arrows, fire, frost, lightning, holy, blight, bolts or tolls) | +3% |
 
-Lines on one item never repeat a stat. A typical late kit of epics at item level 30 gives about +6% per general stat line and +15% per affinity line: enough to feel, too little to replace towers, paths or runes. Gear changes how a defence wins, not whether a bad placement does.
+Lines on one item never repeat a stat. A typical late kit of epics at item level 30 gives about +4% per general stat line and +11% per affinity line: enough to feel, too little to replace towers, paths or runes. Foes grow tougher with the loot band of each road (up to +23% health) so that found gear keeps pace rather than running ahead. Gear changes how a defence wins, not whether a bad placement does.
 
 ### Effects
 
@@ -145,16 +145,16 @@ Epic and legendary helms, gloves and mantles belong to one of four sets. Each se
 
 | Set | Pieces | Two pieces | Three pieces | Plays with |
 |---|---|---|---|---|
-| Huntsman’s Garb | Hood, Bracers, Jerkin | Archers and Ballistae deal 10% more | Critical strikes deal 200% instead of 150% | Precision, bows, Prior’s Brand, Pinpoint |
-| Pyre Regalia | Cowl, Gauntlets, Robe | Burns and blight deal 25% more | Burning foes take 15% more from every tower | Ember, Thorn, Pitch Ring, Thermal Shock |
+| Huntsman’s Garb | Hood, Bracers, Jerkin | Critical strikes deal 175% instead of 150% | Archers and Ballistae gain 5 critical points | Precision, bows, Prior’s Brand, Pinpoint |
+| Pyre Regalia | Cowl, Gauntlets, Robe | Burns and blight deal 25% more | Burning foes take 10% more from every tower | Ember, Thorn, Pitch Ring, Thermal Shock |
 | Rimeward Plate | Helm, Gauntlets, Cuirass | Chill lasts 30% longer | Chilled foes take 10% more from every tower | Frost, staffs, Rime Prism, Superconduct |
-| Bellwarden’s Vestments | Coif, Gloves, Tabard | The skill recharges 3 s sooner | The skill hits 40% harder and restores 1 heart | Focus, bells, Quiet Bell, Choir Shard |
+| Bellwarden’s Vestments | Coif, Gloves, Tabard | The skill recharges 2 s sooner | The skill hits 30% harder | Focus, bells, Quiet Bell, Choir Shard |
 
 Three armour slots fit one full set, or two pieces of one set and a third armour piece with better stats. Sets are the main build decision; affinity, effects and runes then specialise it.
 
 ### Loot on the road
 
-Every foe can drop gear when it dies. The drop shows on the field as a glint in its rarity's colour, and the HUD counts the watch's finds. Chances per kill: 0.5% for goblins and wolves, 0.8% for Shades and Wisps, 1% for Wardens and Menders, 1.2% for golems, 0.2% for golemlings, 15% for a Siege Ram and 100% for a boss. A typical 10-wave road finds three or four items. Bosses drop rare or better; delve lords, Heroic bosses and vigil bosses from wave 12 drop epic or better.
+Every foe can drop gear when it dies. The drop shows on the field as a glint in its rarity's colour, and the HUD counts the watch's finds. Chances per kill: 0.5% for goblins and wolves, 0.8% for Shades and Wisps, 1% for Wardens and Menders, 1.2% for golems, 0.2% for golemlings, 15% for a Siege Ram and 100% for a boss. A typical 10-wave road finds three or four items. Bosses drop rare or better; delve lords, Heroic bosses and vigil bosses from wave 12 drop epic or better. From the second band on, a boss drops an epic armour piece of the set the Warden is closest to finishing, in a slot they lack: [Pacing](../Tests/Pacing.swift) puts the first full set on the sixth win (median and 90th percentile).
 
 Items found are kept even when the gate falls: a failed attempt still moves the Warden forward. The training yard drops nothing. Drops use their own seed per watch, so they never change combat rolls and replaying a road finds different gear. The bag holds 30 items; finds beyond that are salvaged into ore and the haul says so.
 
@@ -222,7 +222,7 @@ Twenty-four unique runes, three per tower. Rare runes refine a tower. Epic runes
 
 ## Estimated watch counts
 
-[Tests/Pacing.swift](../Tests/Pacing.swift) settles 5,000 seeded routes using the game’s reward rules. Each plays nine roads, three delves, nine Heroics, then repeats Heroics in order. All watches win without a flawless bonus. The active route discovers each foe, sees one new reaction per watch for four watches, fields three tower types, sockets the first rune, forges on wins 2 and 9 if possible and claims contracts promptly. It assumes 30 kills per win and no time away. The wins-only column counts just settlement renown. This isolates the level curve from contracts and discoveries.
+[Tests/Pacing.swift](../Tests/Pacing.swift) settles 5,000 seeded routes using the game’s reward rules. Each plays nine roads, three delves, nine Heroics, then repeats Heroics in order. All watches win without a flawless bonus. The active route discovers each foe, sees one new reaction per watch for four watches, fields three tower types, sockets the first rune, commissions a charm on wins 2 and 9 if possible, keeps every find and wears a full set once it has one and claims contracts promptly. It assumes 30 kills per win and no time away. The wins-only column counts just settlement renown. This isolates the level curve from contracts and discoveries.
 
 | Level | Active median before | Active median now | Wins only now |
 |---|---:|---:|---:|
@@ -234,11 +234,11 @@ Twenty-four unique runes, three per tower. Rare runes refine a tower. Epic runes
 | 6 | 3 | 3 | 7 |
 | 7 | 4 | 4 | 10 |
 | 8 | 5 | 6 | 12 |
-| 9 | 8 | 9 | 14 |
+| 9 | 8 | 8 | 14 |
 | 10 | 11 | 10 | 16 |
 | 11 | 13 | 12 | 18 |
 | 12 | 15 | 14 | 20 |
-| 13 | 18 | 17 | 23 |
+| 13 | 18 | 16 | 23 |
 | 14 | 21 | 19 | 29 |
 | 15 | 31 | 21 | 35 |
 
@@ -246,7 +246,7 @@ The active route earns 180 + 75 + 270 = 525 renown from first wins, 65 from 13 d
 
 | First rune of tier | Mean before → now | Median before → now | 90th percentile before → now |
 |---|---:|---:|---:|
-| Epic only | 2.91 → 2.98 | 3 → 3 | 4 → 4 |
+| Epic only | 2.91 → 2.99 | 3 → 3 | 4 → 4 |
 | Legendary | 9.36 → 7.55 | 11 → 9 | 13 → 9 |
 
 The first three ordinary finds each have a 74% chance to be rare if no higher tier has appeared. The chance of at least one epic **or better** by the third is 1 − 0.74³, about 59.5%. Find four closes the gap. A legendary can precede the first exact epic. With nine guaranteed road finds, every such route reaches a legendary before entering a delve. Human play, failed watches, idle renown and taking a Heroic earlier will change the timing.
@@ -317,12 +317,12 @@ Twelve one-time contracts each pay 10 ore and 10 renown. The new six point at th
 
 ## Balance guard
 
-`Tools/check.sh` runs seven scripted builds across every mission in three tables: fresh, geared (runes by stage) and Heroic. Each table must have at least two winning builds on every mission (three when geared), and no build may be flawless everywhere. Latest result:
+`Tools/check.sh` runs seven scripted builds across every mission in three tables: fresh, geared (runes by stage) and Heroic. Each table must have at least two winning builds on every mission (three when geared), and no build may be flawless everywhere. Each script wears the gear a player would have found by that road. Latest result:
 
 | Table | Winning builds per mission |
 |---|---|
-| Fresh | 2–6 |
-| Geared | 4–7 |
-| Heroic | 2–6 |
+| Fresh | 2–5 |
+| Geared | 3–6 |
+| Heroic | 3–6 |
 
-[Full before and after results](Balance.md#two-pack-waves). Geared mono-Archers clear 11 of 12 missions and finish 10 flawlessly. The mixed Firelight script clears all 12 geared missions. These scripts measure specific placements and buying orders.
+[Full results](Balance.md#the-wardens-gear--17-december-2026). Geared mono-Archers clear 11 of 12 missions and finish 8 flawlessly. The mixed Firelight script clears all 12 geared missions. These scripts measure specific placements and buying orders.
