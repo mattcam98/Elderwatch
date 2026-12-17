@@ -1,4 +1,81 @@
-# Balance sweep • 16 December 2026
+# Balance sweep
+
+## Formations and longer roads • 17 December 2026
+
+Roads now run 8–14 waves (delves 12) with named formations and the Siege Ram, so every earlier table below describes a different game. Same seven scripts, placement search and notation: ♥ gives gate health at victory, ✗w the wave lost. Mission IDs 0–2 are Pilgrimage, 3–5 Night watch, 6–8 Hollow oath and 9–11 delves.
+
+Tuning, in order:
+
+1. With the old linear health curve, longer roads let every build snowball: Siege won all 12 missions in two tables and Geared Archers won all 12. A sweep over the square term (0.01–0.03) found 0.013 (0.008 on the first road) as the only value meeting every route minimum.
+2. Siege still won every fresh mission. Concussion's area stun drops from 0.5 to 0.35 seconds, which ended that, and rams resist it. A new check fails the sweep if any build wins every fresh mission.
+3. Frost+Storm won 2 fresh missions. Overcharge rises from +40% to +60% damage: 3 fresh, 7 Heroic.
+4. The first road's Shade wave wiped a defence without detection in one wave. It now mixes one Shade in eight among goblins, so it costs that defence 8 hearts, which is a warning it can survive.
+
+Solo Ember still loses at the first Shade wave on every road, by design: blasts need visible targets to aim at. Solo Thorn, Ballista and Belfry stay below the Archer as before. The Ember-led Firelight script wins all 12 geared missions.
+
+### Fresh
+
+| Mission | Archers | Embers | Frost+Storm | Marksmen | Siege | Beacon | Tempest | Routes |
+|---|---|---|---|---|---|---|---|---|
+| 0 | ♥12 | ✗w8 | ✗w8 | ♥12 | ♥12 | ✗w8 | ♥12 | 4 |
+| 1 | ♥2 | ♥6 | ♥12 | ♥12 | ♥10 | ✗w5 | ♥12 | 6 |
+| 2 | ✗w4 | ✗w5 | ✗w10 | ♥12 | ♥12 | ♥12 | ✗w10 | 3 |
+| 3 | ♥12 | ✗w5 | ♥7 | ♥12 | ♥12 | ♥12 | ♥12 | 6 |
+| 4 | ♥12 | ✗w5 | ♥12 | ♥9 | ♥10 | ♥10 | ♥12 | 6 |
+| 5 | ♥12 | ✗w5 | ✗w12 | ♥4 | ♥10 | ♥12 | ✗w12 | 4 |
+| 6 | ♥8 | ✗w5 | ✗w12 | ♥12 | ♥12 | ♥12 | ♥12 | 5 |
+| 7 | ✗w13 | ✗w5 | ✗w13 | ✗w13 | ♥12 | ✗w13 | ♥12 | 2 |
+| 8 | ✗w14 | ✗w5 | ✗w14 | ♥4 | ✗w14 | ♥12 | ✗w14 | 2 |
+| 9 | ♥12 | ✗w5 | ✗w12 | ♥12 | ♥12 | ♥12 | ♥12 | 5 |
+| 10 | ♥10 | ✗w5 | ✗w12 | ✗w6 | ♥8 | ♥10 | ♥12 | 4 |
+| 11 | ♥12 | ✗w5 | ✗w12 | ♥12 | ♥10 | ♥12 | ♥12 | 5 |
+| wins | 9 | 1 | 3 | 10 | 11 | 9 | 9 |
+| flawless | 6 | 0 | 2 | 7 | 6 | 7 | 9 |
+
+### Geared
+
+| Mission | Archers | Embers | Frost+Storm | Marksmen | Siege | Beacon | Tempest | Routes |
+|---|---|---|---|---|---|---|---|---|
+| 0 | ♥12 | ✗w8 | ✗w8 | ♥12 | ♥12 | ✗w8 | ♥12 | 4 |
+| 1 | ♥9 | ♥8 | ♥12 | ♥12 | ♥12 | ✗w5 | ♥12 | 6 |
+| 2 | ♥6 | ✗w5 | ✗w10 | ♥12 | ♥12 | ♥12 | ✗w10 | 4 |
+| 3 | ♥12 | ✗w5 | ♥6 | ♥12 | ♥12 | ♥12 | ♥12 | 6 |
+| 4 | ♥12 | ✗w5 | ♥12 | ♥12 | ♥12 | ♥12 | ♥12 | 6 |
+| 5 | ♥12 | ✗w5 | ✗w12 | ♥12 | ♥8 | ♥12 | ♥12 | 5 |
+| 6 | ♥12 | ✗w5 | ♥11 | ♥12 | ♥12 | ♥12 | ♥12 | 6 |
+| 7 | ✗w13 | ✗w5 | ♥12 | ♥12 | ♥12 | ♥12 | ♥12 | 5 |
+| 8 | ✗w14 | ✗w5 | ✗w14 | ♥6 | ♥12 | ♥12 | ✗w14 | 3 |
+| 9 | ♥12 | ✗w5 | ♥12 | ♥12 | ♥12 | ♥12 | ♥12 | 6 |
+| 10 | ♥11 | ✗w5 | ♥12 | ✗w6 | ♥12 | ♥12 | ♥12 | 5 |
+| 11 | ♥12 | ✗w5 | ✗w12 | ♥12 | ♥12 | ♥12 | ♥12 | 5 |
+| wins | 10 | 1 | 7 | 11 | 12 | 10 | 10 |
+| flawless | 7 | 0 | 5 | 10 | 11 | 10 | 10 |
+
+### Heroic
+
+| Mission | Archers | Embers | Frost+Storm | Marksmen | Siege | Beacon | Tempest | Routes |
+|---|---|---|---|---|---|---|---|---|
+| 0 | ✗w4 | ✗w5 | ♥12 | ♥4 | ♥12 | ♥12 | ♥12 | 5 |
+| 1 | ♥12 | ✗w5 | ♥12 | ♥12 | ♥12 | ♥12 | ♥12 | 6 |
+| 2 | ♥12 | ✗w4 | ♥12 | ♥7 | ✗w10 | ♥12 | ♥12 | 5 |
+| 3 | ✗w4 | ✗w5 | ♥12 | ✗w4 | ♥12 | ♥12 | ♥12 | 4 |
+| 4 | ♥12 | ✗w4 | ♥12 | ✗w11 | ♥12 | ♥12 | ♥12 | 5 |
+| 5 | ♥12 | ✗w4 | ✗w12 | ✗w12 | ✗w7 | ♥12 | ✗w12 | 2 |
+| 6 | ✗w2 | ✗w5 | ♥12 | ♥8 | ♥12 | ♥12 | ♥12 | 5 |
+| 7 | ✗w13 | ✗w4 | ♥12 | ♥12 | ♥12 | ✗w13 | ♥12 | 4 |
+| 8 | ✗w14 | ✗w4 | ✗w14 | ♥3 | ✗w14 | ♥12 | ✗w14 | 2 |
+| wins | 4 | 0 | 7 | 6 | 6 | 8 | 7 |
+| flawless | 4 | 0 | 7 | 2 | 6 | 8 | 7 |
+
+### Placement
+
+On every road, the best legal spot covers 2.4–4.4 times more lane than the median spot within reach of the road (Archer 2.7–3.2×, Frost and Belfry up to 4.4×). Bends and crossings stay worth more than a rank, as the study recommends, so the maps did not change.
+
+### Simulation cost
+
+[Bench](../Tests/Bench.swift): 16 ranked towers of every kind against 130 tough foes cost 0.14 ms per 30 Hz step on average and 1.7–2.0 ms at worst on the build server's Xeon. Device numbers are still needed.
+
+## Earlier sweeps • 16 December 2026
 
 [Jump to the wave and tower progression comparison](#two-pack-waves).
 

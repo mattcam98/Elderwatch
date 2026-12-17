@@ -1084,7 +1084,9 @@ struct Panels: View {
         }
         Rule()
         guide("Foes and counters") {
+          detail("Each wave asks one question, named before it starts: a single file, a wolf rush, tight packs, an armoured column, Shades, Wisps, Menders or a Siege Ram.")
           detail("Shades hide from most towers. Dawn, Hawkeye and towers near Revelation can spot them. Area attacks can still hit them.")
+          detail("A Siege Ram cracks at half health and breaks into four wolves where it falls. Break it early.")
           ForEach(Foe.allCases, id: \.self) { foe in
             HStack(spacing: 10) {
               Art(foe.art).frame(width: 36, height: 40)

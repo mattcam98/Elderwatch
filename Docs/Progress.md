@@ -1,34 +1,39 @@
 # Overhaul progress (Dec 2026)
 
-Persistent log for the Bloons-TD-study pass. Update after each step.
+Log for the pass based on the Bloons TD design study. Update it after each step.
 
 ## Toolchain (Linux server)
 
-- Swift 6.0.3 at `/opt/swift/usr/bin` (`export PATH=/opt/swift/usr/bin:$PATH`). `Tools/check.sh` builds and runs `Core/` + `Tests/` here.
-- Blender 4.2 at `/opt/blender/blender` (headless, `-b`).
-- ImageMagick, FFmpeg, NumPy, SciPy, Polars installed system-wide.
-- `Game/` (SpriteKit, SwiftUI) and `UITests/` cannot be compiled on Linux. Every change there needs a macOS build.
+- Swift 6.0.3 at `/opt/swift/usr/bin` (`export PATH=/opt/swift/usr/bin:$PATH`). `Tools/check.sh` builds and runs `Core/` and `Tests/` here in about 2.5 minutes.
+- Blender 4.2 at `/opt/blender/blender` (headless, Cycles on CPU). ImageMagick, FFmpeg, NumPy, SciPy and Polars installed system-wide.
+- `Game/` (SpriteKit, SwiftUI, AVFoundation) and `UITests/` can't be compiled on Linux. They were reviewed by reading, not built.
+- `SOFT=1 .build/check/Balance` prints every failed balance target instead of stopping at the first.
 
 ## Decisions
 
-- Missions lengthen from 4–8 waves to 8–14 (`8 + land + 2·tier`), delves 12 with a mid-boss on 6. Reason: the study's "two clocks". Rank 3 used to land on wave 3 of 4 with ~80 s left; now it lands by wave 3 and fights for most of the run.
-- Each wave has a named formation (the intended problem): file, rush, packs, column, veil, sky, escort, carrier, boss. Spacing differs per formation (tight packs 0.16 s inside, 2.6 s between). The preview text names the problem.
-- New foe: Siege Ram (carrier). Slow, arrow-resistant, ignores stuns and pushback, splits into four wolves where it dies. From the first Night watch.
-- Health: `1 + 0.10·w + 0.013·w²` (0.008 on the first road), w = wave − 1. Tuned with the parallel balance sweep, all route targets met.
-- Balance sweep runs in parallel (`DispatchQueue.concurrentPerform`), 28 s on 36 cores. `SOFT=1` prints all failures instead of stopping.
+- **Longer roads**: 4–8 waves became 8–14 (`8 + land + 2·tier`); delves are 12 with a mid-boss on wave 6. Reason: the study's two clocks. Rank 3 used to arrive on wave 3 of 4. Now every path reaches it by wave 3–4 and fights for 75–85% of the run's combat.
+- **Formations**: each wave has a named, intended problem with its own spacing, and the preview names it.
+- **Siege Ram** (the study's carrier): slow, arrow-resistant, ignores stuns and pushback, cracks at half health (texture, sound, popup) and splits into four wolves. Appears from the first Night watch.
+- **Health curve**: `1 + 0.10·w + 0.013·w²` (0.008 on the first road). Concussion stun 0.5 → 0.35 s, Overcharge +40% → +60%. No build may win every fresh mission.
+- **Defeat diagnosis**: the battle records its costliest breach and names a hypothesis.
+- **Training yard** (the study's sandbox): endless vigil, 50,000 gold, no lost hearts, no rewards, open after Thornvale.
+- **Commitment warning**: rank 2 previews name the path they cap.
+- **Audio**: `crack` (shell breaks) and `rumble` (heavy arrival) cues; warnings duck the music for 1.4 s.
+- **Tower art kept painted.** A Blender tower kit was prototyped for the Archer family. At sprite size it read thinner and plainer than the painted bodies, and the existing overlays are already specific to each family and path. The prototype was deleted. The kit is kept for the ram.
+- **Maps unchanged**: the best spot covers 2.4–4.4× the lane of the median spot on every road.
+- **Rendering unchanged**: sprites, glow textures and batching are already in place. Lightning shape nodes are short-lived (about three alive at a time). Device profiling is needed before changing anything.
 
 ## Done
 
-- [x] Toolchain installed, baseline `Tools/check.sh` green before changes.
-- [x] Formations, longer missions, Siege Ram in Core.
-- [x] Rules tests updated (delve length, formation order, ram gating).
+- [x] Toolchain; baseline green.
+- [x] Formations, longer roads, Siege Ram, tuned curve, parallel balance sweep, dominance check.
+- [x] RunPacing two clocks; Rules updated and extended (determinism byte-for-byte, ram, crack, diagnosis, yard, commitment).
+- [x] Game: ram rendering and crack, delve lord fix, delve text, staged ram in `-showcase`, diagnosis on defeat, cues and ducking, yard in Atlas and header, field guide lines.
+- [x] UITests: Thornvale played over 8 waves with upgrades; wave labels updated.
+- [x] Blender kit and ram renderer; `Tools/pbx.py`; Bench.
+- [x] Docs: README, Progression, Balance, Verification, Tools/Blender/README.
+- [x] Independent review of the Game/UITests diff (no blockers; minor fixes applied).
 
-## In progress / next
+## Open (needs Apple hardware or people)
 
-- [ ] RunPacing: two-clock check (rank 3 within 60% of waves, ≥50% of combat after).
-- [ ] Game: Field ram art + fracture, delve lord check (`wave == 7` → `mission.waves`), field guide text, staged demos.
-- [ ] Leak report (which foe, lane, health) on defeat.
-- [ ] Determinism test: save/restore mid-wave continues identically.
-- [ ] Blender pipeline: ram sprite; evaluate tower rank sheets.
-- [ ] Docs: README, Balance.md, Verification.md.
-- [ ] Final audit and independent review.
+See [Verification](Verification.md#formations-siege-ram-and-training-yard--17-december-2026): build and UI tests on macOS, ram readability in motion, audio levels, device FPS, thermals and battery, human playtests of run length and the first Shade wave.

@@ -2,6 +2,27 @@
 
 Built with Xcode 27.2 on Apple silicon. The selected simulator was iPhone 17 with iOS 27.0. Verification used local debug and unsigned device builds. No Apple account, production signing key or external distribution was used.
 
+## Formations, Siege Ram and training yard • 17 December 2026
+
+Verified on a headless Ubuntu 22.04 server (36-core Xeon) with the Swift 6.0.3 toolchain, Blender 4.2.5, ImageMagick and FFmpeg. No Mac, simulator or device was available for this pass.
+
+Verified here:
+
+- `Tools/check.sh` passes: Rules, Recruits, the parallel Balance sweep, Pacing, RunPacing and the new Bench. New cases: the formation order of every road, gaps and lineup counts for every wave, Siege Ram gating, its split into four wolves, stun immunity and a single crack event, the wave preview, the defeat diagnosis for an unseen Shade, path-commitment warnings, the training yard (gating, gold, no lost hearts, nothing settled), and a save restored mid-wave that replays byte for byte against the original.
+- The two clocks for all eighteen tower paths ([Progression](Progression.md#within-a-watch)) and the balance tables in [Balance](Balance.md).
+- A model of the Thornvale UI test (eight Archers over waves 1–4, then one Marksman rank per Archer before each later wave) wins wave 8 with 4 hearts.
+- Ram sprites: rendered, cropped with a shared box (both 312 × 280) and inspected against the painted foes on the field colour. `crack.wav` and `rumble.wav` were inspected as waveforms. Regenerating `Tools/Cues.py` left every existing cue byte-identical.
+- An independent read-through of every Game/ and UITests change found no compile errors, no missing `switch` cases and matching accessibility identifiers. Its three minor suggestions were applied.
+
+Needs a Mac, simulator or iPhone:
+
+- Building Game/ and UITests/. They were reviewed but not compiled.
+- Running the UI tests, especially the longer Thornvale test (timeouts of 120 s per wave and 180 s for the boss) and the updated wave labels.
+- The ram on the field: size, the crack swap and its burst, the rolling bob and how it reads in a crowd. The cracked frame and the `Shell cracked` popup were never seen in motion.
+- Audio levels for `crack` and `rumble`, and music ducking with `AVAudioPlayer.setVolume(_:fadeDuration:)`.
+- Device frame rate, thermal state and battery over a 14-wave road. Bench measures only the rules.
+- Human playtests: whether 8–14 waves feel too long at 1×, whether the formation hints are understood, and whether the first Shade wave is fair.
+
 ## Reproducible checks
 
 - `Tools/check.sh` compiled the shared rules with the Swift compiler and passed. Cases cover invalid and locked placements, branching upgrades, pre-wave refunds, save round trips, skill cooldown, automated waves, defeat, first clear, quest claim, drop guarantee, crafting, idle cap and time reversal, and a vigil defeat with a saved best.
