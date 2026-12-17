@@ -23,15 +23,6 @@ enum Arm: String, Codable, CaseIterable {
   var form: Perk { perks[0] }
 }
 
-/// The Warden's heritage: the portrait, and the name until the player picks one. Raw values name the art.
-enum Look: String, Codable, CaseIterable {
-  case knight, ranger, mage
-  var index: Int { Self.allCases.firstIndex(of: self)! }
-  var name: String { ["Human", "Briarfolk", "Riverborn"][index] }
-  var warden: String { ["Mara", "Orrin", "Nima"][index] }
-  var arm: Arm { Arm.allCases[index] }
-}
-
 enum Slot: String, Codable, CaseIterable {
   case weapon, helm, gloves, mantle, charm
   var index: Int { Self.allCases.firstIndex(of: self)! }
@@ -262,8 +253,8 @@ extension Profile {
   }
   /// The weapon is never removed, so the Warden always has a skill.
   var arm: Arm { armory.worn.first { $0.slot == .weapon }?.arm ?? .bell }
-  var face: Look { look ?? .knight }
-  var wardenName: String { nickname ?? face.warden }
+  /// There is one Warden: Mara, until the player names her. The portrait art is "knight".
+  var wardenName: String { nickname ?? "Mara" }
 
   func wears(_ p: Perk) -> Bool { armory.worn.contains { $0.perk == p } }
   /// The total of a stat over worn items. Affinity counts only lines for the given tower.

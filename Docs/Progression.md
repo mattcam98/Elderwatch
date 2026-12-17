@@ -21,7 +21,7 @@ Each wave has two packs. Once the first pack enters, the next waits four seconds
 | 1–2 | 40 | 75 |
 | 3 onwards | 25 | 55 |
 
-Kill income still depends on the foe and road. Fortune on the Warden's gear adds to the between-wave payment, and each Tithe adds 45. The final wave has no next-wave payment. Battle gold resets on departure. Auto waits seven seconds between waves, and the player can always call the next wave early. All timings use simulation seconds, so 2× halves the wait.
+Kill income still depends on the foe and road. Fortune on the Warden's gear adds to the between-wave payment, and each Tithe adds 40. The final wave has no next-wave payment. Battle gold resets on departure. Auto waits seven seconds between waves, and the player can always call the next wave early. All timings use simulation seconds, so 2× halves the wait.
 
 Roads run 8 + land + 2 × tier waves: Pilgrimages 8–10, Night watches 10–12, Hollow oaths 12–14. Delves have 12, with the mid-boss on wave 6 and the lord on wave 12. Every road opens with the same four lessons, then cycles through the rest:
 
@@ -63,7 +63,7 @@ The battle shop holds five towers. Warden › Towers lists all eight with their 
 
 ## The Warden and gear
 
-Elderwatch has one main character, the Warden. Players choose a name and one of three heritages (Human, Briarfolk, Riverborn), which sets the portrait on the skill button. Nothing else about the Warden is locked in: the Warden grows through gear found on the road.
+Elderwatch has one main character, the Warden. There is no class, race or heritage to pick; players can only rename her (Mara by default). Nothing about the Warden is locked in: she grows through gear found on the road, and the equipped weapon sets her skill (bell: Bellstrike, bow: Volley, staff: Stillwater). The weapon slot is never empty; a profile without gear falls back to the starter bell.
 
 ### Why gear, and what it replaced
 
@@ -164,7 +164,7 @@ Ore buys **commissions**: a rare item of the player's choice at their best item 
 
 ### Changing gear
 
-Gear changes between waves, like runes and the roster. The Gear page is a character sheet: the armour slots frame the Warden's portrait on the left, the weapon and both charms on the right. Every slot is a square framed in its rarity's colour, with the item level in a corner and a gold dot on set pieces. Empty slots show their shape faintly, and locked slots name their level. Below it, a sheet in four bands reads the gear back as play: **Skill** (spell, effect and the weapon's effect), **Attributes** (each stat, what it does and its total, bonuses in green), **Towers** (each roster tower's damage, time between attacks, range and critical chance with gear, before paths, runes and high ground) and **Sets** (pieces worn and which bonuses are active). The tower numbers come from `Profile.sheet`, which uses the battle's own formulas, and a rules test holds the two together.
+Gear changes between waves, like runes and the roster. The Gear page is a character sheet: the armour slots frame the Warden's portrait on the left, the weapon and both charms on the right. Every slot is a square framed in its rarity's colour, with the item level in a corner and a gold dot on set pieces. Empty slots show their shape faintly, and locked slots name their level. Below it, a sheet in four bands reads the gear back as play: **Skill** (spell, effect and the weapon's effect), **Attributes** (each stat, what it does and its total, bonuses in green), **Towers** (each roster tower's damage, time between attacks, range and critical chance with gear, before paths and runes) and **Sets** (pieces worn and which bonuses are active). The tower numbers come from `Profile.sheet`, which uses the battle's own formulas, and a rules test holds the two together.
 
 The Bag page is a grid of 30 framed spaces, with a faint crest in empty spaces. Filters (all, weapons, armour, charms) and a sort (rarity, slot, item level, newest) keep a full bag readable. Tapping a piece compares it line by line with what is worn in that slot. Below the grid sit the materials with their stack counts, and the ore total.
 
@@ -178,9 +178,9 @@ Why: drops decide which pieces a player has, but a single bad line used to make 
 
 ### Older saves
 
-Version 3 saves add the gear block. A version 1 or 2 profile migrates once:
+Version 3 saves add the gear block. Version 3 saves written before the single Warden also carry a `look` (the old Human, Briarfolk or Riverborn heritage); loading ignores it. A version 1 or 2 profile migrates once:
 
-- The selected hero becomes the Warden's heritage. Each hero the player had unlocked becomes a rare weapon of that kind at their best item level; the selected one is equipped. A weapon keeps the hero's second class talent as its effect (epic), or, from rank 3, the chosen discipline.
+- Each hero the player had unlocked becomes a rare weapon of that kind at their best item level; the selected one is equipped. A weapon keeps the hero's second class talent as its effect (epic), or, from rank 3, the chosen discipline.
 - Every owned relic becomes a charm with the same effect: forged relics as rare charms, delve relics as epic. Worn relics stay worn.
 - Runes, sockets, levels, roster, clears, records and contracts carry over unchanged. Guild training is retired; its effect lives on as Focus and Fortune.
 

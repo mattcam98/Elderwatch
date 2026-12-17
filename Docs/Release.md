@@ -14,13 +14,13 @@
 
 Every evening the road bells guide the lost home. Tonight something answers from beneath the hills.
 
-Join the Brass Watch in a portrait tower defence RPG. Raise towers along winding roads, chill the front line and time your hero’s spell to save the gate. Choose a warden, ranger or seer. Change your talents between waves and turn the spoils of the road into new tactics.
+Join the Brass Watch in a portrait tower defence RPG. Raise towers along winding roads, chill the front line and time your hero’s spell to save the gate. Equip your Warden between waves: the weapon in her hand sets her spell and turn the spoils of the road into new tactics.
 
 Cross Thornvale, walk the ruins of Cinder Abbey and enter the Deep Choir. Earn flawless clears across nine watches or defend a road for as long as you can in an endless vigil.
 
 Your guild mines ore or studies inscriptions while you're away. Play offline, with no ads, energy timers or in-app purchases. Progress is stored on your device.
 
-**Reviewer notes**  No account or network is required. Choose a tower, then tap open ground beside the road. Tap Start wave. Tap a tower to upgrade it, change its aim or sell it. Tap the hero during combat to cast. Hold the gate through four waves to unlock the second road, Ranger and Storm. Delves open after each road's Night watch. The pause menu contains a field guide, sound, haptics, performance and privacy information. Heroes and equipment can be changed between waves. Victory or defeat opens the report. Choose the next road, replay or visit the Atlas. The third map unlocks endless play.
+**Reviewer notes**  No account or network is required. Choose a tower, then tap open ground beside the road. Tap Start wave. Tap a tower to upgrade it, change its aim or sell it. Tap the hero during combat to cast. Hold the gate through four waves to unlock the second road and Storm. Delves open after each road's Night watch. The pause menu contains a field guide, sound, haptics, performance and privacy information. The Warden's gear can be changed between waves. Victory or defeat opens the report. Choose the next road, replay or visit the Atlas. The third map unlocks endless play.
 
 ## Data handling copy for review
 

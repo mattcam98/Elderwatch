@@ -24,6 +24,8 @@ struct Unit: Codable {
   var steadyTime: Double?
   /// Where the last push left this foe. The next one can't undo all the ground gained since.
   var heldAt: Double?
+  /// The highest Frost rank behind the current chill, so the field can show heavier ice. Optional so older battles decode.
+  var frostRank: Int?
   /// Time before this foe can be knocked back again.
   var steady: Double {
     get { steadyTime ?? 0 }
@@ -145,7 +147,7 @@ struct Battle: Codable {
   var supplies: Int { wave <= 2 ? 40 : 25 }
   func clearGold(_ profile: Profile) -> Int {
     (wave <= 2 ? 75 : 55) + profile.stat(.fortune)
-      + 45 * forts.filter { $0.kind == .sun && $0.has(1, 3) }.count
+      + 40 * forts.filter { $0.kind == .sun && $0.has(1, 3) }.count
   }
   var serial = 0
   /// Gate health restored by Halo of Mercy this watch.
@@ -320,7 +322,7 @@ struct Battle: Codable {
 
   private mutating func chill(
     _ i: Int, _ time: Double, _ p: Profile, _ events: inout [Effect], power: Double = 0.5,
-    full: Bool = false
+    full: Bool = false, rank: Int = 0
   ) {
     let boss = units[i].kind == .boss
     if boss && mission.land == .vault { return }
@@ -330,6 +332,7 @@ struct Battle: Codable {
     }
     let factor = boss && !full ? max(power, 0.8) : power
     units[i].slow = units[i].chill > 0 ? min(units[i].slow, factor) : factor
+    units[i].frostRank = max(units[i].chill > 0 ? units[i].frostRank ?? 0 : 0, rank)
     units[i].chill = max(units[i].chill, time * (p.pieces(.rimeward) >= 2 ? 1.3 : 1))
   }
   private mutating func stun(_ i: Int, _ time: Double) {
@@ -596,7 +599,7 @@ struct Battle: Codable {
           let hp = Foe.golemling.hp * u.maxHP / Foe.golem.hp
           born.append(
             Unit(id: serial, kind: .golemling, maxHP: hp, hp: hp, lane: u.lane,
-              distance: max(0, u.distance + offset), chill: u.chill, stun: 0.3, slow: u.slow))
+              distance: max(0, u.distance + offset), chill: u.chill, stun: 0.3, slow: u.slow, frostRank: u.frostRank))
         }
       }
     }
@@ -891,7 +894,8 @@ struct Battle: Codable {
           let result = rollAttack(fort, support.crit)
           hurt(i, fort.kind.damage, .rime, profile, &events, result: result)
           guard result != .miss else { continue }
-          chill(i, time, profile, &events, power: fort.has(0, 1) ? 0.35 : 0.5, full: fort.has(1, 2))
+          chill(i, time, profile, &events, power: fort.has(0, 1) ? 0.35 : 0.5, full: fort.has(1, 2),
+            rank: fort.ranks.max() ?? 0)
           if fort.has(0, 2) { units[i].brittle = time }
           if root { stun(i, 0.7) }
           if fort.has(0, 3), !units[i].kind.heavy, units[i].chill > 0,

@@ -3,7 +3,7 @@
   python Tools/art.py towers archer [cells]   render a family and write Game/Art/ranks-<kind>.png and <kind>.png
   python Tools/art.py foes goblin             render a foe's walk frames and write Game/Art/<name>.png and walk-<name>.png
   python Tools/art.py heroes knight           render a hero portrait to Game/Art/<name>.png
-  python Tools/art.py portals                 render the road-start gates to Game/Art/portal-<land>[-side].png
+  python Tools/art.py portals                 composite the road-start portals (Tools/fx.py) on each land in .art/review
   python Tools/art.py pack towers archer      repack from the last raw render without Blender
   python Tools/art.py review                  contact sheets, greyscale checks and field composites in .art/review
 
@@ -24,7 +24,7 @@ INK = (27, 22, 34)
 CELL = (192, 224)
 TOWERS = ["archer", "kiln", "rime", "storm", "sun", "thorn", "ballista", "belfry"]
 FOES = ["goblin", "wolf", "golem", "shade", "boss", "warden", "mender", "ram"]
-HEROES = ["knight", "ranger", "mage"] + ["gear-" + n for n in ("bell", "bow", "staff", "helm", "gloves", "mantle")] \
+HEROES = ["knight"] +["gear-" + n for n in ("bell", "bow", "staff", "helm", "gloves", "mantle")] \
     + ["mat-" + n for n in ("vale", "abbey", "vault")]
 
 
@@ -126,40 +126,29 @@ def pack_hero(name):
         os.path.join(ART, f"{name}.png"), optimize=True)
 
 
-def portals():
-    """The gate at each road start: per land, a view facing the camera and one turned to the right."""
-    raw = blender("lands", "portal")
-    for k in range(6):
-        land, side = ("vale", "abbey", "vault")[k % 3], "-side" if k >= 3 else ""
-        img = outline(Image.open(os.path.join(raw, f"portal-{k:02d}.png")).convert("RGBA"))
-        shrink(img, (img.width // 2, img.height // 2)).save(os.path.join(ART, f"portal-{land}{side}.png"), optimize=True)
-    portal_review()
-
-
-# Field.portalWidth / 224, and where the vortex sits in the sprite: its centre above the ground
-# point and its width, in sprite pixels (1 world unit is 80 px).
-PORTAL_SCALE, PORTAL_HEART, PORTAL_WELL = 200 / 224, 0.99 * 80 * np.cos(np.radians(32)), 1.24 * 80
+# Field.portalSize and hover: the floating portal (Tools/fx.py fx-portal) and the gap beneath it.
+PORTAL_SIZE, PORTAL_HOVER = (84, 110), 4
 
 
 def portal_spots(paths):
-    """Python twin of Field.drawPortals: the first point of each distinct road far enough inside the
-    board for the whole gate to show, and whether the road there runs more across than down."""
+    """Python twin of Field.drawPortals: the first point of each distinct road where the whole
+    portal shows on the board, and whether the road there runs more across than down."""
     spots = []
     for path in paths:
         pts = [(ax + (bx - ax) * k / n, ay + (by - ay) * k / n)
                for (ax, ay), (bx, by) in zip(path, path[1:])
                for n in [max(1, int(np.hypot(bx - ax, by - ay) / 4))] for k in range(n)]
-        i = next((i for i, (x, y) in enumerate(pts) if 85 <= x <= 1001 and 150 <= y <= 1298), None)
+        i = next((i for i, (x, y) in enumerate(pts) if 24 <= x <= 1062 and 116 <= y <= 1332), None)
         if i is None or any(np.hypot(pts[i][0] - x, pts[i][1] - y) < 1 for x, y, _ in spots):
             continue
         (x, y), (nx, ny) = pts[i], pts[min(i + 6, len(pts) - 1)]
-        spots.append((x, y, (1 if nx > x else -1) if abs(nx - x) > abs(ny - y) else 0))
+        spots.append((x, y, abs(nx - x) > abs(ny - y)))
     return spots
 
 
-def portal_review():
-    """Each land with its gates, the swirl and glow composited as Field draws them, one goblin still
-    behind the vortex and one stepping out, at board size and at a 390-point phone's 1x."""
+def portals():
+    """Each land with its portals composited as Field draws them, one goblin still hidden behind
+    a portal and one stepping out, at board size and at a 390-point phone's 1x."""
     import json
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import fx
@@ -168,6 +157,7 @@ def portal_review():
     maps = json.load(open(os.path.join(WORK, "maps.json")))["lands"]
     goblin = Image.open(os.path.join(ART, "walk-goblin.png")).convert("RGBA")
     goblin = goblin.crop((0, 0, goblin.height, goblin.height)).resize((82, 82), Image.LANCZOS)
+    violet, (w, h) = (184, 115, 255), PORTAL_SIZE
     for land in ("vale", "abbey", "vault"):
         land_img = Image.open(os.path.join(ART, f"land-{land}.jpg")).convert("RGBA")
         bleed = (land_img.width - 1086) // 2  # the painting runs past each side of the board
@@ -177,22 +167,15 @@ def portal_review():
         scene.alpha_composite(land_img, (pad, pad))
         for x, y, across in portal_spots(maps[land]["paths"]):
             x, y = x + pad, y + pad
-            art = Image.open(os.path.join(ART, f"portal-{land}{'-side' if across else ''}.png")).convert("RGBA")
-            if across < 0:
-                art = art.transpose(Image.FLIP_LEFT_RIGHT)
-            art = art.resize((round(art.width * PORTAL_SCALE), round(art.height * PORTAL_SCALE)), Image.LANCZOS)
-            dx, dy = (across * 60, 0) if across else (0, 60)
-            foe = goblin.transpose(Image.FLIP_LEFT_RIGHT) if across < 0 else goblin
-            scene.alpha_composite(foe, (round(x - dx - 41), round(y - dy - 82 * 0.88)))  # behind: hidden
-            scene.alpha_composite(art, (round(x - art.width / 2), round(y - art.height + 64 * PORTAL_SCALE)))
-            w = PORTAL_WELL * PORTAL_SCALE * 0.9
-            sx = 0.5 if across else 1
-            heart = (x, y - PORTAL_HEART * PORTAL_SCALE)
-            swirl = fx.tint("swirl", (184, 115, 255)).rotate(40).resize((round(w * sx), round(w)), Image.LANCZOS)
-            halo = fx.tint("mote", (150, 90, 240)).resize((round(w * 1.5 * sx), round(w * 1.7)), Image.LANCZOS)
+            sx = 0.45 if across else 1
+            dx, dy = (60, 0) if across else (0, 60)
+            scene.alpha_composite(goblin, (round(x - dx - 41), round(y - dy - 82 * 0.88)))  # behind: hidden
+            scene = fx.add(scene, fx.tint("mote", violet).resize((round(w * 1.5), 34), Image.LANCZOS), (x, y), 0.45)
+            heart = (x, y - PORTAL_HOVER - h / 2)
+            scene = fx.over(scene, fx.tint("portal", violet).resize((round(w * sx), h), Image.LANCZOS), heart)
+            swirl = fx.tint("swirl", violet).rotate(40).resize((round(w * 0.78 * sx), round(h * 0.78)), Image.LANCZOS)
             scene = fx.add(scene, swirl, heart)
-            scene = fx.add(scene, halo, heart, 0.4)
-            scene.alpha_composite(foe, (round(x + dx * 0.8 - 41), round(y + dy * 0.8 - 82 * 0.88)))  # stepping out
+            scene.alpha_composite(goblin, (round(x + dx * 0.8 - 41), round(y + dy * 0.8 - 82 * 0.88)))  # stepping out
         scene = scene.crop((pad, pad, pad + land_img.width, pad + land_img.height))
         scene.save(os.path.join(out, f"portals-{land}.png"))
         scene.resize((390, round(390 * scene.height / scene.width)), Image.LANCZOS).save(
@@ -351,7 +334,7 @@ def main():
         return
     if a[0] == "portals":
         portals()
-        print("rendered portals")
+        print("composited portals")
         return
     if a[0] == "review":
         review(a[1] if len(a) > 1 else None)

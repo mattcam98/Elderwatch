@@ -3,6 +3,7 @@
   python Tools/fx.py            render the projectiles in Blender and draw every effect texture
   python Tools/fx.py textures   effect textures only (no Blender)
   python Tools/fx.py review     tinted contact sheet and a combat moment over the field in .art/review
+  python Tools/fx.py chill      render the ice laid over chilled foes and review it on each land
 
 Effect textures (fx-<shape>.png) are greyscale with alpha. Field tints them at runtime with a
 hard-light blend: mid-grey takes the effect colour, light greys go white-hot and dark greys deepen,
@@ -190,8 +191,8 @@ def puff():
 
 
 def swirl():
-    # The gate's vortex: three arms winding into a white-hot heart. Field turns it slowly in the
-    # opening of each road-start gate (half width for the turned side view).
+    # The portal's vortex: three arms winding into a white-hot heart. Field turns it slowly inside
+    # each road-start portal.
     X, Y, r, t = grid(128, 128)
     arms = (0.5 + 0.5 * np.cos(t * 3 + 9 * r)) ** 3
     streaks = 0.75 + 0.25 * noise(128, 128, 6, 5)
@@ -202,8 +203,26 @@ def swirl():
     save("swirl", g, a)
 
 
+def portal():
+    # A floating oval of light: a white-hot rim licked by flickering tongues, falling inward to a deep,
+    # nearly opaque heart that hides a foe until it steps through.
+    w, h = 96, 128
+    X, Y, r, t = grid(w, h)  # r is elliptical: 1 on the oval that fills the image
+    flick = noise(w, h, 16, 9)
+    edge = 0.8 + 0.035 * np.sin(t * 5 + flick * 3) + 0.02 * np.sin(t * 11 - flick * 2)
+    rim = band(r, edge, 0.04)
+    inside = smooth(edge + 0.02, edge - 0.05, r)
+    bloom = band(r, edge, 0.2) * (0.4 + 0.3 * flick)
+    a = np.clip(np.maximum(inside * 0.94, np.maximum(rim, bloom)), 0, 1)
+    depth = np.clip(r / edge, 0, 1)
+    g = np.where(r < edge, 0.16 + 0.26 * depth ** 2.5 + 0.1 * (1 - depth) ** 4, 0.5)
+    k = smooth(0.1, 0.6, rim)
+    g = g * (1 - k) + (0.5 + 0.48 * rim) * k
+    save("portal", g, a)
+
+
 def textures():
-    for make in (mote, ring, frost, rune, pillar, beam, shard, spark, puff, swirl):
+    for make in (mote, ring, frost, rune, pillar, beam, shard, spark, puff, swirl, portal):
         make()
     print("drew effect textures")
 
@@ -217,6 +236,76 @@ def shots():
         art.shrink(img, (w, max(1, round(w * img.height / img.width)))).save(
             os.path.join(art.ART, f"shot-{name}.png"), optimize=True)
     print("rendered projectiles")
+
+
+def chill():
+    """Ice for chilled foes (Tools/Blender/foes/chill.py): three tiers side by side in Game/Art/chill.png,
+    outlined like the foes, with a few frost glints on the brightest ice facets."""
+    raw = art.blender("foes", "chill")
+    frames = []
+    for tier, glints in enumerate((3, 4, 6)):
+        img = art.outline(Image.open(os.path.join(raw, f"chill-{tier:02d}.png")).convert("RGBA"))
+        a = np.asarray(img, dtype=np.float32) / 255
+        lum = a[..., :3].mean(axis=2) * (a[..., 3] > 0.95)
+        X, Y, _, _ = grid(37, 37)
+        star = np.clip(np.exp(-(np.hypot(X, Y) / 0.16) ** 2)
+                       + np.exp(-(np.abs(X) / 0.05) ** 2) * np.exp(-(np.abs(Y) / 0.7) ** 2)
+                       + np.exp(-(np.abs(Y) / 0.05) ** 2) * np.exp(-(np.abs(X) / 0.7) ** 2), 0, 1)
+        for _ in range(glints):  # brightest facet, then the next one well away from it
+            y, x = np.unravel_index(np.argmax(lum), lum.shape)
+            lum[max(0, y - 30):y + 30, max(0, x - 30):x + 30] = 0
+            region = a[y - 18:y + 19, x - 18:x + 19]
+            if region.shape[:2] != star.shape:
+                continue
+            k = star[..., None]
+            region[..., :3] = region[..., :3] * (1 - k) + np.array([0.94, 0.99, 1.0]) * k
+            region[..., 3] = np.maximum(region[..., 3], star)
+        img = Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA")
+        frames.append(art.shrink(img, (img.width // 2, img.height // 2)))
+    w, h = frames[0].size
+    strip = Image.new("RGBA", (w * len(frames), h))
+    for k, f in enumerate(frames):
+        strip.alpha_composite(f, (k * w, 0))
+    strip.save(os.path.join(art.ART, "chill.png"), optimize=True)
+    print("rendered chill ice")
+
+
+# Field.actor widths for each foe, and the walk strips' ground line (12% of the frame).
+FOE_WIDTH = {"goblin": 82, "wolf": 82, "golem": 96, "shade": 82, "boss": 150, "warden": 92, "mender": 82, "ram": 124}
+CHILL_GROUND = 26 / 112  # Field.chillGround
+
+
+def chilled():
+    """Every foe at gameplay scale on each land, plain and at each chill tier, as Field draws them:
+    the body tinted toward fxFrost at 0.45 and the ice over it. Board size and a 390-point phone's 1x."""
+    out = os.path.join(art.WORK, "review")
+    os.makedirs(out, exist_ok=True)
+    strip = Image.open(os.path.join(art.ART, "chill.png")).convert("RGBA")
+    fw = strip.width // 3
+    ice = [strip.crop((k * fw, 0, (k + 1) * fw, strip.height)) for k in range(3)]
+    frost = np.array([0.64, 0.86, 0.94], dtype=np.float32)  # UIColor.fxFrost
+    for land in ("vale", "abbey", "vault"):
+        scene = Image.open(os.path.join(art.ART, f"land-{land}.jpg")).convert("RGBA")
+        bleed = (scene.width - 1086) // 2
+        scene = scene.crop((bleed, 300, bleed + 1086, 300 + 4 * 190 + 40))
+        for row, (name, width) in enumerate(FOE_WIDTH.items()):
+            walk = Image.open(os.path.join(art.ART, f"walk-{name}.png")).convert("RGBA")
+            body = walk.crop((0, 0, walk.height, walk.height)).resize((width, width), Image.LANCZOS)
+            b = np.asarray(body, dtype=np.float32) / 255
+            tinted = b.copy()
+            tinted[..., :3] = b[..., :3] * 0.55 + frost * 0.45  # SpriteKit colorBlendFactor lerps to the colour
+            tinted = Image.fromarray((tinted * 255 + 0.5).astype(np.uint8), "RGBA")
+            for tier in range(4):
+                x = 70 + (row % 2) * 540 + tier * 130
+                y = 170 + (row // 2) * 190
+                scene.alpha_composite(tinted if tier else body, (x - width // 2, y - round(width * 0.88)))
+                if tier:
+                    sheet = ice[tier - 1].resize((width, round(width * strip.height / fw)), Image.LANCZOS)
+                    scene.alpha_composite(sheet, (x - width // 2, y - round(sheet.height * (1 - CHILL_GROUND))))
+        scene.save(os.path.join(out, f"chill-{land}.png"))
+        scene.resize((390, round(390 * scene.height / scene.width)), Image.LANCZOS).save(
+            os.path.join(out, f"chill-{land}-phone-1x.png"))
+    print("wrote chill-<land>.png")
 
 
 def tint(name, colour):
@@ -255,7 +344,7 @@ def review():
     out = os.path.join(art.WORK, "review")
     os.makedirs(out, exist_ok=True)
     # 1. Every texture in three colours on dark and light ground, and every projectile.
-    names = ["mote", "ring", "frost", "rune", "pillar", "beam", "shard", "spark", "puff", "swirl"]
+    names = ["mote", "ring", "frost", "rune", "pillar", "beam", "shard", "spark", "puff", "swirl", "portal"]
     colours = ["ember", "frost", "blight"]
     sheet = Image.new("RGBA", (len(names) * 140, len(colours) * 2 * 200 + 120), (58, 82, 48, 255))
     for row, ground in enumerate([(58, 82, 48), (30, 28, 40)]):
@@ -330,5 +419,8 @@ if __name__ == "__main__":
         textures()
     if cmd == "all":
         shots()
+    if cmd in ("all", "chill"):
+        chill()
+        chilled()
     if cmd in ("all", "review"):
         review()

@@ -2,6 +2,41 @@
 
 Built with Xcode 27.2 on Apple silicon. The selected simulator was iPhone 17 with iOS 27.0. Verification used local debug and unsigned device builds. No Apple account, production signing key or external distribution was used.
 
+## Frost ice on chilled foes • 17 December 2026
+
+Made on a Windows 11 PC with Swift 6.4 for Windows (Foundation only) and Blender 5.2. No Mac, simulator or device was available.
+
+Chilled foes now wear ice that grows with the Frost tower's rank: a light rime with glints (base and rank 1, and every non-Frost chill), knee-high crystal clusters (rank 2 on either path), and an ice collar with tall flank shards (rank 3). `Unit.frostRank` records the highest Frost rank behind the current chill and resets when a new chill starts after the last one ran out. It is optional, so older battles decode. The art is one Blender strip, `Game/Art/chill.png` (`Tools/Blender/foes/chill.py`, `python Tools/fx.py chill`), loaded into the foe atlas. `Field.chill` adds it as a still child of the foe's body the first time the foe is chilled and swaps or hides its texture when the tier changes, so it flips with the foe, runs no actions and draws in the foe atlas's batch.
+
+Verified here:
+
+- All six `Tools/check.sh` suites pass. Rules and Recruits passed in the shared folder. Balance stopped there on another session's unfinished rises removal, so Balance, Pacing, RunPacing and Bench were run on a copy of the last commit with only this pass's `Core/Battle.swift` change. A new Rules case checks that a base Frost tower records rank 0, a B2 tower rank 2 and an A3 B1 tower rank 3, and that a battle saved without the key decodes with the chill intact.
+- `.art/review/chill-vale.png`, `chill-abbey.png` and `chill-vault.png` place every foe plain and at each tier with the body tinted as Field tints it. At a 390-point phone's 1x the three tiers read apart on all three lands, and tier 3 is obvious on every foe.
+- `swiftc -parse Game/Field.swift` passes. `chill.png` is registered in the Xcode project with `Tools/pbx.py`.
+
+Still needs a Mac build:
+
+- Type-checking `Field.swift`: the new `Actor.ice` and `iceTier` fields, `Field.chill` and the atlas loader for `chill.png`.
+- On a phone: the ice sits on each foe's feet (anchor `chillGround`, 26/112) and flips with leftward lanes. The Warden, Ram, boss and flying shades need a look, since the ice is scaled to the body width, not each foe's model.
+- Frame cost in a crowded fight with a B2 or A3 Frost tower chilling most of the lane (`-meter`). The ice should not add draw calls, because it shares the foe atlas and blend mode. If a foe stands within about 7 points of depth behind another, its ice can draw over the nearer foe's body; check that this is not noticeable.
+
+## One Warden, no heritage choice • 17 December 2026
+
+Made on a Windows 11 PC with Swift 6.4 for Windows (Foundation only). No Mac, simulator or device was available.
+
+The Human, Briarfolk and Riverborn choice is gone. There is one Warden (Mara until renamed, the `knight` portrait), and the skill comes only from the equipped weapon, as before; a profile without gear falls back to the starter bell. The `Look` type and `Profile.look` are removed, version 2 migration keeps its own `Legacy.Hero`, and the unused `ranger` and `mage` portraits, their Blender scripts and their four project entries each are deleted.
+
+Verified here:
+
+- Rules and Recruits pass on the live tree. Balance, Pacing, RunPacing and Bench pass on a copy of the last commit with only this pass's `Core/Gear.swift` and `Core/Profile.swift`. On the live tree, Balance trips on the in-progress rises removal, which changes no lineage code. A new Rules case loads a version 3 save that still stores `look: "mage"` with a bow equipped and a custom name: it decodes, keeps the gear and name, and casts Volley. The version 2 migration case now expects the default name instead of a heritage name.
+- `swiftc -parse` passes on `Game/Panels.swift`, `Game/WatchView.swift` and `Game/Game.swift`. No UI test touched the heritage buttons.
+
+Still needs a Mac build:
+
+- Type-checking the SwiftUI changes: the Gear tab without the heritage row, the name field placeholder from `wardenName`, and the "Level N Warden • spell" line under the portrait.
+- The project file after removing `ranger.png` and `mage.png` by hand: confirm Xcode opens it and the bundle has no missing resources.
+- The UI test suite, and a look at the Gear tab and skill button on a phone.
+
 ## Playtest fixes: tab switching, damage on impact, real map edges • 17 December 2026
 
 Made on a Windows 11 PC with Swift 6.4 for Windows (Foundation only) and Blender 5.2. No Mac, simulator or device was available.
@@ -37,23 +72,25 @@ Needs a Mac, simulator or iPhone:
 - The material icons at 50-point and 22-point sizes on the panel colour.
 - Human playtests: whether players find reforging (it is behind a tap on a stat line), whether 2–6 materials per reforge against about 6 per win feels right, and whether the tower numbers on the sheet make the stats easier to understand.
 
-## Road-start portal gates • 17 December 2026
+## High ground removed • 17 December 2026
 
-Made on a Windows 11 PC with Swift 6.4 for Windows (Foundation only) and Blender 5.2. No Mac, simulator or device was available.
+The circular rises (high ground, +15% tower range) are gone from all three maps. Their data is removed from `Core/Map.swift`. The help text on the Warden sheet and in the guide, the README, `Docs/Progression.md` and `Docs/Research.md` no longer mention high ground. Rules now checks that no land has a rise, in place of the old reach test. The three land JPEGs were re-baked from a fresh `MapExport` (`python Tools/art.py lands`) and checked at phone size: no platforms remain. The rise code (`Ground.rise`, the 15% in `Battle.reach`, `Painter.rises`, the land bake's rise shaping) is left in place but unused, so a future map could bring high ground back. Balance and RunPacing then needed two follow-ups, recorded in [Balance](Balance.md): Tithe pays 40 instead of 45, and the RunPacing Night watch script builds its first tower at (640, 560) instead of on the old rise. `Docs/Preview/Maps` still shows the old rises until `Tools/maps.sh` is run on a Mac.
+
+## Floating road-start portals • 17 December 2026
+
+Made on a Windows 11 PC with Swift 6.4 for Windows (Foundation only). No Mac, simulator or device was available. This replaces the stone gates: each road now starts at a clean floating portal with no border.
 
 Verified here:
 
-- `Tools/Blender/lands/portal.py` models each gate: two stacked stone pillars with violet runes, a nine-stone arch whose keystone holds a glowing shard, a threshold slab, crystal clusters and rubble. The opening holds a vortex that is bright at its heart and deep violet at its edge. There is one gate per land: moss and ivy for the vale, ember stone and bronze bands for the abbey, and slate with crystals for the vault. Each comes in two views: one facing the camera, and one turned 60° for roads that enter from a side. `python Tools/art.py portals` renders all six, saves `portal-<land>[-side].png` and writes composites to `.art/review/portals-<land>.png` and `-phone-1x.png`. `Tools/fx.py` draws the `fx-swirl` vortex.
-- Checked on all three lands at board size and at a 390-point phone's 1x, with the swirl and halo composited. Each composite has one goblin behind the gate, hidden by the vortex, and one stepping out onto the road. Gates read clearly at phone size. The vale's left-edge road gets the side view; every other road enters from the top. Abbey's two roads share one gate. Flyers start from the same entries, so they have no gates of their own. The map paths are unchanged.
-- The seven images are registered with `Tools/pbx.py` next to `fx-mote.png`, and `Game/Field.swift` parses.
+- `Tools/fx.py` draws `fx-portal`, an upright oval with a flickering white-hot rim around a deep, nearly opaque violet heart. `fx-swirl` turns inside it. The stone gate model (`Tools/Blender/lands/portal.py`) and its six images are deleted and removed from the Xcode project. `fx-portal.png` is registered with `Tools/pbx.py`.
+- Each portal floats 84 × 110 points at the first point of its road where all of it shows: 116 points below the top edge, or 24 in from a side. Foes come out of it as soon as they reach the board. `python Tools/art.py portals` composites every land with one goblin hidden behind a portal and one stepping out. These were checked at board size and at a 390-point phone's 1x on Thornvale, Cinder Abbey and The Deep Choir. On a road that enters from a side, the portal is drawn turned (45% width). Abbey's two roads share one portal. Flyers start from the same entries.
+- `Game/Field.swift` parses and `Tools/check.sh` passes. The map paths and foe spawn points are unchanged.
 
 Needs a Mac, simulator or iPhone:
 
-- Building `Field.drawPortals`. It uses the same `sprite`/`glow` calls as the rest of the field, but it has not been type-checked.
-- Seeing it in motion. Gates sort with foes and towers at `5 + y / 1500`, so a foe spawning off the board should stay behind the vortex until it crosses the threshold, then walk out in front. The swirl should turn once every 9 s and the halo should pulse. With Reduce Motion both should hold still.
-- Gates stand far enough in for the whole gate to show on the board: thresholds sit at least 150 points below the top edge and 85 points in from either side. A foe spawning above the top edge should come into view behind the gate and walk out of it. On the vale's top-right road, the bend above the gate passes just beyond its right side, so a foe may show around that edge for a moment. The vale's side gate sits 85 points in from the left edge. Check that a foe coming in from the screen edge reads as entering through it.
-- A tower can still be placed beside a gate. If it overlaps the gate's side crystals, decide whether to block building there.
-- Gates are drawn above the delve dusk, as towers are, so they keep full brightness in delves.
+- Building `Field.drawPortals`. It uses the same `glow` textures as the field's effects, but it has not been type-checked.
+- Seeing it in motion. Portals sort with foes at `5 + y / 1500`, so a foe should stay hidden behind the portal and step out of it. The swirl should turn every 6 s, the portal should bob 4 points, the light on the road should pulse and sparks should rise off the rim. With Reduce Motion it all holds still.
+- Foes still spawn 40 points off the board, so each one walks for under a second before it shows. A foe wider than the portal may peek past its sides while it is behind.
 
 ## The Warden's gear • 17 December 2026
 

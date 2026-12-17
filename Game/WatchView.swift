@@ -411,7 +411,7 @@ struct WatchView: View {
         game.cast()
       } label: {
         HStack(spacing: 3) {
-          Art(p.face.rawValue).frame(width: 42, height: 45)
+          Art("knight").frame(width: 42, height: 45)
           Text(b.silenced && b.phase == .fighting ? "Silenced" : b.cooldown > 0 && b.phase == .fighting ? "\(Int(ceil(b.cooldown)))s" : p.arm.spell)
             .font(.hud)
         }.padding(.horizontal, 5).frame(minWidth: 112, minHeight: 46).plaque(

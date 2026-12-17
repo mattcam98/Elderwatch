@@ -1,4 +1,4 @@
-# Mara, Human Warden: blue and gold plate, a lion shield on her left arm, a raised sword, a blue plume.
+# Mara, the Warden (the only hero portrait): blue and gold plate, a lion shield on her left arm, a raised sword, a blue plume.
 import math
 from kit import box, cyl, sphere, poly, beam, rivets, group, gem
 from heroes._parts import lathe, limb, plinth, figure, collect, tone

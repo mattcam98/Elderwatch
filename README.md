@@ -16,7 +16,7 @@ All generated assets are checked in. Towers, foes, heroes and the three battlefi
 
 ## First watch
 
-Choose a tower in the shop, then tap open ground, or drag to aim the ghost and its reach circle. Ground you can't build on is shaded while placing: roads, obstacles, the gate approach and, except for Frost, water. High ground adds 15% reach. Try an Archer where Thornvale's two lanes merge and Ember beside the bridge. Start wave 1. Tap Bellstrike while enemies are clustered.
+Choose a tower in the shop, then tap open ground, or drag to aim the ghost and its reach circle. Ground you can't build on is shaded while placing: roads, obstacles, the gate approach and, except for Frost, water. Try an Archer where Thornvale's two lanes merge and Ember beside the bridge. Start wave 1. Tap Bellstrike while enemies are clustered.
 
 Tap a tower to see its reach, cycle its aim (First, Last, Strong, Close), upgrade it or sell it. Each tower has two paths of three ranks, and only one path can go past rank 1. Tap an upgrade once to read it and again to buy it. Tap a completed path to review its ability or the path limit. Rank 1 adds a side piece, rank 2 pairs it with a matching piece and rank 3 raises a crown behind the tower. Gold diamonds count the first path and cyan diamonds count the second. Rank 3 adds an ability, such as Arrowstorm, Meteor, Hoarfrost, Solar Flare or Stormcaller. Selling is free before wave one. Each watch has its own gold balance.
 
@@ -26,7 +26,7 @@ Roads run 8 to 14 waves, delves 12. Each wave has a named formation, such as tig
 
 - **Atlas** holds nine encounters across three roads. Win to unlock the next. Night watch adds enemy haste. Hollow oath cuts kill income. Clear the Deep Choir once for an endless vigil on any road. Each vigil has a local record and a boss every third wave. After Thornvale the training yard opens: an endless vigil with 50,000 gold, no lost hearts and no rewards, for trying finished paths against every foe.
 - **Delves** open beneath each road after its Night watch. Each has twelve waves, a mid-boss on wave 6, a delve lord and one hostile rule: Gloom shortens tower reach, Cinders regenerates unchilled enemies and Dirge slows skills. Every clear awards the next of that delve's two epic relics, so six clears complete the set. The first delve clear opens a second relic slot if it is still locked.
-- **Heroes** lets you freely change class, class talent, guild training, two deeper talent tiers and your five-tower roster between waves. Mara stuns, Orrin concentrates damage and Nima exploits chill. Renown raises your watch level, from 1 to 15. Every level unlocks something: talent tiers, Heroic roads, rune sockets, a second relic slot, starting gold and better rune odds. The panel shows the bar, the next unlock and the full track.
+- **Warden** holds the one hero's gear, bag and five-tower roster, all changeable between waves. There is no class or heritage to pick: the equipped weapon sets the skill. A bell stuns, a bow concentrates damage and a staff exploits chill. Renown raises your watch level, from 1 to 15. Every level unlocks something: talent tiers, Heroic roads, rune sockets, a second relic slot, starting gold and better rune odds. The panel shows the bar, the next unlock and the full track.
 - **Towers**: Archer, Ember and Frost are open from the start, Storm and Dawn follow the first two roads, and each Night watch unlocks one more: Thorn (stacking blight that stops healing), Ballista (bolts that pierce every foe on a line) and Belfry (area tolls that knock foes back, slow and support). The shop holds a roster of five, chosen between waves in Heroes › Towers. See [towers and the roster](Docs/Progression.md#towers-and-the-roster).
 - **Runes** holds 24 unique runes, three per tower: rare refines, epic changes how the tower fights and legendary adds an ability, such as Galeheart's gale lance or Winter's Crown's blizzard. Each socket applies one rune to every tower of that type. Archers share a single Galeheart lance every eight seconds. Runes drop from first clears, replays, Heroic roads, delves and vigils, with bad-luck protection. The Runes panel shows how many finds remain before each rarity guarantee. Each victory ends with a haul showing the renown left to the next unlock.
 - **Reactions** happen when elements meet on one foe: Ember and Frost make Thermal Shock, Storm and Frost Superconduct, Storm and Ember Overload, Dawn and Archer Pinpoint. Wardens carry shields, Wisps fly over the lanes, Menders heal their pack and Siege Rams crack at half health, then break into four wolves. First sightings enter the codex in Quests. See [Docs/Progression.md](Docs/Progression.md).
@@ -42,7 +42,7 @@ Run `Tools/check.sh` from Terminal (macOS, or Linux with the Swift 6 toolchain) 
 
 | Area | Responsibility |
 |---|---|
-| [Core/Map.swift](Core/Map.swift) | Lanes, water, chasms, high ground, obstacles and placement rules for each map |
+| [Core/Map.swift](Core/Map.swift) | Lanes, water, chasms, obstacles and placement rules for each map |
 | [Core/Arsenal.swift](Core/Arsenal.swift) | Towers, upgrade paths, aims and placed towers |
 | [Core/World.swift](Core/World.swift) | Foes, lore, encounters and catalogues |
 | [Core/Battle.swift](Core/Battle.swift) | Fixed 30 Hz combat, statuses, abilities, targeting, casting, boss modifiers and rewards within a wave |

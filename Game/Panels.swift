@@ -421,22 +421,6 @@ struct Panels: View {
       LevelTrack(profile: p).padding(12).plaque()
       doll
       if let item = picked, p.armory.worn.contains(item) { itemCard(item) }
-      HStack(spacing: 8) {
-        ForEach(Look.allCases, id: \.self) { look in
-          Button {
-            game.run.profile.look = look
-            update()
-          } label: {
-            HStack(spacing: 6) {
-              Art(look.rawValue).frame(width: 26, height: 28)
-              Text(look.name).font(.tag).foregroundStyle(p.face == look ? Color.paper : Color.mist)
-            }
-            .frame(maxWidth: .infinity, minHeight: 44).plaque(p.face == look)
-          }
-          .accessibilityLabel("\(look.name) look")
-          .accessibilityAddTraits(p.face == look ? .isSelected : [])
-        }
-      }
       totals
     }
   }
@@ -451,15 +435,15 @@ struct Panels: View {
           ForEach([Slot.helm, .mantle, .gloves], id: \.self) { wornSlot(worn($0), slot: $0) }
         }
         VStack(spacing: 2) {
-          Art(p.face.rawValue).frame(maxWidth: .infinity).frame(height: 150)
+          Art("knight").frame(maxWidth: .infinity).frame(height: 150)
             .background(RadialGradient(
               colors: [Color.brass.opacity(0.28), .clear], center: .center, startRadius: 4, endRadius: 90))
-          TextField(p.face.warden, text: name)
+          TextField(p.wardenName, text: name)
             .font(.watchName).multilineTextAlignment(.center)
             .textInputAutocapitalization(.words).autocorrectionDisabled()
             .submitLabel(.done).onSubmit { game.changed() }
             .accessibilityLabel("Warden name")
-          Text("Level \(p.level) • \(p.face.name)").font(.detail).foregroundStyle(Color.mist)
+          Text("Level \(p.level) Warden • \(p.arm.spell)").font(.detail).foregroundStyle(Color.mist)
         }
         VStack(spacing: 10) {
           wornSlot(worn(.weapon), slot: .weapon)
@@ -849,7 +833,7 @@ struct Panels: View {
         statRow("Affinity", t.name + " damage", "+\(p.stat(.affinity, t))%", up: true)
       }
       band("Towers")
-      detail("Each basic attack with your gear, before paths, runes and high ground.")
+      detail("Each basic attack with your gear, before paths and runes.")
       ForEach(p.deck, id: \.self) { t in
         let s = p.sheet(t)
         HStack(spacing: 10) {
@@ -1444,7 +1428,7 @@ struct Panels: View {
         }
         Rule()
         guide("Towers and upgrades") {
-          detail("High ground adds 15% range. Only Frost can stand on water. Tap a tower to see its range and change its aim.")
+          detail("Only Frost can stand on water. Tap a tower to see its range and change its aim.")
           detail("You can take rank 1 on both paths. Rank 2 commits you to one path. Rank 3 unlocks its final ability.")
           ForEach(Tower.allCases, id: \.self) { t in
             HStack(alignment: .top, spacing: 10) {

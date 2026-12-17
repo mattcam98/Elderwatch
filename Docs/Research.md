@@ -29,7 +29,7 @@ Bloons TD 6 was studied as a benchmark for placement, upgrades and map design, n
 
 | Bloons strength | Why it works | Elderwatch adaptation |
 |---|---|---|
-| Free placement with circular footprints, and water-only towers | Position becomes the main decision and each map has favourite spots to discover | Tap or drag to place anywhere valid. A 38-point footprint keeps towers apart. Blocked ground is shaded while placing. Only Frost stands on water. High ground adds 15% reach. |
+| Free placement with circular footprints, and water-only towers | Position becomes the main decision and each map has favourite spots to discover | Tap or drag to place anywhere valid. A 38-point footprint keeps towers apart. Blocked ground is shaded while placing. Only Frost stands on water. |
 | Map variety: loops and crossings on easy maps, short split lanes on hard ones | Geometry, not stats, sets difficulty | Thornvale has two entries merging over a bridge, then a split around a grove. Cinder Abbey has one entry, two cloisters, a crossing and two exits. The Deep Choir has two lanes in a figure of eight around a lake. All are data in Core/Map.swift and painted procedurally. |
 | Three paths of five tiers, with a crosspath cap | Cheap early tiers, identity at tier 3, abilities at the top. The cap forces a role | Two paths of three ranks. Only one path can pass rank 1. Rank 3 is a signature ability or aura. Five tiers and three paths were rejected as too much to read on a phone. |
 | Damage types, camo, lead and layered children | A tower lineup needs answers, not just more damage | Armour halves arrows on golems unless Bodkin pierces. Veiled shades need Dawn, Hawkeye or a Revelation beacon. Golems split into two golemlings, so splash and pierce matter. |

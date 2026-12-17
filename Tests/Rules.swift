@@ -10,7 +10,7 @@ import Foundation
     let open = Point(330, 300), river = Point(150, 660), road = vale.paths[0].at(400)
     precondition(vale.ground(open) == .open && vale.ground(river) == .water)
     precondition(vale.ground(road) == .blocked && vale.ground(Point(5, 700)) == .blocked)
-    precondition(vale.ground(Point(330, 520)) == .rise)
+    precondition(Land.allCases.allSatisfy { $0.layout.rises.isEmpty })
     // Locked towers, roads, water and crowding are refused.
     precondition(!c.battle.build(.sun, at: open, profile: starter))
     precondition(!c.battle.build(.archer, at: road, profile: starter))
@@ -20,8 +20,6 @@ import Foundation
     precondition(c.battle.build(.archer, at: open, profile: starter))
     precondition(!c.battle.build(.archer, at: Point(open.x + 40, open.y), profile: starter))
     precondition(c.battle.canPlace(.archer, at: Point(open.x + 80, open.y)))
-    // High ground adds reach.
-    precondition(c.battle.reach(.archer, at: Point(330, 520), starter) > c.battle.reach(.archer, at: open, starter))
     // Only one path may pass rank 1.
     c.battle.gold = 500
     precondition(c.battle.upgrade(0, 0) && c.battle.upgrade(0, 1) && c.battle.gold == 400)
@@ -233,6 +231,13 @@ import Foundation
     let cold = duel(.rime)
     precondition(cold.units.allSatisfy { $0.chill > 0 && $0.hp < 500 })
     precondition(duel(.rime, [2, 0]).units.allSatisfy { $0.brittle > 0 })
+    // The field's frost overlay follows the strongest Frost rank behind the chill, and old saves lack it.
+    precondition(cold.units.allSatisfy { $0.frostRank == 0 } && duel(.rime, [0, 2]).units.allSatisfy { $0.frostRank == 2 })
+    var crusted = duel(.rime, [3, 1])
+    precondition(crusted.units[0].frostRank == 3)
+    crusted.units[0].frostRank = nil
+    let thawed = try JSONDecoder().decode(Battle.self, from: JSONEncoder().encode(crusted))
+    precondition(thawed.units[0].frostRank == nil && thawed.units[0].chill > 0)
     // Lightning hops between foes.
     precondition(duel(.storm).units.allSatisfy { $0.hp < 500 })
     precondition(duel(.storm, [0, 2]).units.allSatisfy { $0.shock > 0 })
@@ -870,7 +875,7 @@ import Foundation
     json["version"] = 2
     let moved = try JSONDecoder().decode(Campaign.self, from: JSONSerialization.data(withJSONObject: json)).profile
     let g = moved.armory
-    precondition(moved.face == .mage && moved.wardenName == "Nima" && moved.arm == .staff && moved.wears(.thaw))
+    precondition(moved.wardenName == "Mara" && moved.arm == .staff && moved.wears(.thaw))
     precondition(g.worn.map(\.slot) == [.weapon, .charm, .charm] && moved.wears(.prism) && moved.wears(.lantern))
     precondition(g.worn[1].perk == .prism && g.worn[2].rarity == .epic && g.worn[1].rarity == .rare)
     precondition(g.bag.contains { $0.arm == .bell && $0.perk == .tithe && $0.rarity == .epic })
@@ -880,6 +885,19 @@ import Foundation
     let again = try JSONDecoder().decode(Campaign.self, from: JSONEncoder().encode(
       try JSONDecoder().decode(Campaign.self, from: JSONSerialization.data(withJSONObject: json))))
     precondition(again.profile.armory.worn == g.worn && again.version == 3)
+
+    // A version 3 save from before the single Warden stored a heritage. It loads, and the skill
+    // still follows the equipped weapon, not the old heritage.
+    var heritage = Campaign()
+    heritage.profile.armory.worn[0].arm = .bow
+    heritage.profile.nickname = "Orrin"
+    var old = try JSONSerialization.jsonObject(with: JSONEncoder().encode(heritage)) as! [String: Any]
+    var oldProfile = old["profile"] as! [String: Any]
+    oldProfile["look"] = "mage"
+    old["profile"] = oldProfile
+    let kept = try JSONDecoder().decode(Campaign.self, from: JSONSerialization.data(withJSONObject: old)).profile
+    precondition(kept.arm == .bow && kept.wardenName == "Orrin" && kept.armory.worn == heritage.profile.armory.worn)
+    precondition(Profile().wardenName == "Mara" && Profile().arm == .bell)
   }
 
 }

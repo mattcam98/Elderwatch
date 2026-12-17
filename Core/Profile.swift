@@ -53,10 +53,10 @@ enum Quest: String, CaseIterable, Codable {
 }
 
 struct Profile: Codable {
-  /// The Warden's gear, heritage and chosen name. Optional so older saves decode and migrate;
-  /// see Campaign. New profiles start with the starter kit.
+  /// The Warden's gear and chosen name. Optional so older saves decode and migrate;
+  /// see Campaign. New profiles start with the starter kit. Saves from before the single Warden
+  /// also stored a `look` (heritage); decoding ignores it.
   var gear: Gear? = .starter
-  var look: Look?
   var nickname: String?
   var clears = Set<Int>(), perfect = Set<Int>()
   var claimed = Set<Quest>()
@@ -143,12 +143,11 @@ struct Profile: Codable {
   /// Turns a version 2 profile's heroes, talents and relics into gear, once.
   mutating func migrate(_ old: Legacy) {
     let hero = old.hero ?? .knight
-    look = hero
     var gear = Gear(worn: [], serial: 0)
     var mix = Mix(state: UInt64(renown &+ kills))
     let ilvl = reached
     // Each unlocked hero becomes a weapon of that kind. Old talents become its effect.
-    for h in Look.allCases where h == .knight || clears.contains(h.index - 1) {
+    for h in Legacy.Hero.allCases where h == .knight || clears.contains(h.index - 1) {
       let tier = old.paths?[h]?.first ?? 0
       let perk = old.talents?[h] == 1 ? h.arm.form : level >= 3 ? h.arm.perks[1 + tier] : nil
       var item = Item.make(.weapon, perk == nil ? .rare : .epic, ilvl: ilvl, &mix, arm: h.arm, perk: perk)
@@ -171,11 +170,17 @@ struct Profile: Codable {
   }
 }
 
-/// The parts of a version 2 profile that gear replaced. Old hero raw values match Look.
+/// The parts of a version 2 profile that gear replaced.
 struct Legacy: Decodable {
-  var hero: Look?
-  var talents: [Look: Int]?
-  var paths: [Look: [Int]]?
+  /// A version 2 hero. Each becomes a weapon of the matching kind.
+  enum Hero: String, Codable, CaseIterable {
+    case knight, ranger, mage
+    var index: Int { Self.allCases.firstIndex(of: self)! }
+    var arm: Arm { Arm.allCases[index] }
+  }
+  var hero: Hero?
+  var talents: [Hero: Int]?
+  var paths: [Hero: [Int]]?
   var owned: Set<Perk>?
   var item: Perk?
   var second: Perk?

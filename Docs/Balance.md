@@ -1,5 +1,11 @@
 # Balance sweep
 
+## High ground removed • 17 December 2026
+
+With the rises gone, the placement AI builds in new spots. Beacon became flawless on every Heroic road, which breaks the dominance guard. Tithe now pays 40 between waves instead of 45; Beacon drops a life on one Heroic road again (flawless 9 → 8) and every other table is unchanged. Trials that cut Dawn damage to 30 or 31, Inspire to 13% or 14%, Tithe to 35, or Revelation's range bonus did not clear the guard.
+
+RunPacing's Night watch script built its first tower on Thornvale's old rise at (376, 544). Without the 15% the Ballista rush lost outright on wave 4, even with 40 damage or 400 range. The script now builds at (640, 560) beside the shared road, where all eighteen rushes win. Ballista stats are unchanged.
+
 ## Damage on impact • 17 December 2026
 
 Arrows, thorns, Ballista bolts, Ember shells, Arrowstorm and Meteor now hurt when they land, not when they are loosed: 0.06 to 0.4 seconds later. Two rules keep that from wasting shots. A tower passes over a foe that blows already in the air will kill, counting its shield, unless no one else is in reach. Lobbed shells and spells aim where their target will be when they land.

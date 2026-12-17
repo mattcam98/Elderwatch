@@ -121,7 +121,7 @@ enum Tower: String, Codable, CaseIterable {
         [
           Upgrade(name: "Inspire", perk: "Towers within 200 fire 15% faster.", cost: 60),
           Upgrade(name: "Revelation", perk: "Within 200, towers spot Shades and gain 10% range.", cost: 90),
-          Upgrade(name: "Tithe", perk: "+45 gold between waves. +1 per nearby kill.", cost: 180),
+          Upgrade(name: "Tithe", perk: "+40 gold between waves. +1 per nearby kill.", cost: 180),
         ],
       ]
     case .thorn:

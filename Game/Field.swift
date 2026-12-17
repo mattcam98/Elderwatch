@@ -57,6 +57,9 @@ final class Field: SKScene {
     var period = 1.0
     var frame = -1
     let phase = Double.random(in: 0..<1)
+    /// Ice over a chilled foe, made on its first chill, and the tier it shows (0 hidden).
+    var ice: SKSpriteNode?
+    var iceTier = 0
   }
   /// Advances with the scene, at the simulation's speed, so feet keep pace at 2×.
   private var gait = 0.0
@@ -223,57 +226,79 @@ final class Field: SKScene {
   }
   private static var warmed = false
 
-  /// The gate sprites (Tools/art.py portals) are 224 × 232 with the threshold 64 px up; 80 px is one
-  /// world unit, so the opening is about a road across.
-  static let portalWidth: CGFloat = 200
-  /// A standing stone gate with a violet vortex where each road enters the board. Gates sort by
-  /// depth with foes, so a foe is hidden behind the vortex until it steps over the threshold.
-  /// Each stands far enough in for the whole gate to show: its crown reaches 146 points up, its
-  /// sides about 80 out. Tools/art.py portal_spots is the Python twin used for the review composites.
+  /// The floating portal (Tools/fx.py fx-portal) is drawn this size, hovering a little above the road.
+  static let portalSize = CGSize(width: 84, height: 110)
+  /// A floating violet portal at the start of each road, at the first point where all of it shows,
+  /// so foes come out of it as soon as they reach the board. Portals sort by depth with foes, so a
+  /// foe stays hidden behind one until it steps through. Tools/art.py portal_spots is the Python twin.
   private func drawPortals(_ land: Land, still: Bool) {
+    let size = Self.portalSize, hover: CGFloat = 4
     var spots = [(at: Point, ahead: Point)]()
     for road in land.layout.paths {
       let inside = stride(from: 0.0, through: road.length, by: 4).lazy.first {
         let p = road.at($0)
-        return (85...Layout.width - 85).contains(p.x) && (150...Layout.height - 150).contains(p.y)
+        return (24...Layout.width - 24).contains(p.x) && (116...Layout.height - 116).contains(p.y)
       }
       guard let d = inside, !spots.contains(where: { $0.at.distance(road.at(d)) < 1 }) else { continue }
       spots.append((road.at(d), road.at(d + 24)))
     }
-    let scale = Self.portalWidth / 224
-    let well = 1.24 * 80 * scale * 0.9
+    let violet = UIColor(fx: 0.72, 0.45, 1)
     for (p, ahead) in spots {
-      // Roads that enter from a side get the gate turned to face along them, mirrored for leftward roads.
-      let across = abs(ahead.x - p.x) > abs(ahead.y - p.y)
-      let portal = sprite("portal-" + land.rawValue + (across ? "-side" : ""), width: Self.portalWidth)
-      portal.anchorPoint = CGPoint(x: 0.5, y: 64.0 / 232)
+      let portal = SKNode()
       portal.position = p.sk
-      if across, ahead.x < p.x { portal.xScale = -1 }
       portal.zPosition = 5 + CGFloat(p.y) / 1500
       addChild(portal)
-      // The vortex fills the opening; the side view sees it at half width.
-      let heart = SKNode()
-      heart.position = CGPoint(x: 0, y: 0.99 * 80 * cos(32 * .pi / 180) * scale)
-      heart.xScale = across ? 0.5 : 1
-      heart.zPosition = 0.05
-      portal.addChild(heart)
-      let swirl = SKSpriteNode(texture: glow("swirl", UIColor(fx: 0.72, 0.45, 1)))
-      swirl.size = CGSize(width: well, height: well)
+      // Its light on the road beneath, under any foe standing there.
+      let pool = SKSpriteNode(texture: glow("mote", violet))
+      pool.size = CGSize(width: size.width * 1.5, height: 34)
+      pool.blendMode = .add
+      pool.alpha = 0.45
+      pool.zPosition = -0.1
+      portal.addChild(pool)
+      // A road entering from a side sees the portal turned towards it, so it narrows.
+      let body = SKNode()
+      body.position = CGPoint(x: 0, y: hover + size.height / 2)
+      body.xScale = abs(ahead.x - p.x) > abs(ahead.y - p.y) ? 0.45 : 1
+      portal.addChild(body)
+      let face = SKSpriteNode(texture: glow("portal", violet))
+      face.size = size
+      body.addChild(face)
+      // The swirl turns inside the oval: a stretched parent keeps it filling the portal as it spins.
+      let oval = SKNode()
+      oval.yScale = size.height / size.width
+      oval.zPosition = 0.01
+      body.addChild(oval)
+      let swirl = SKSpriteNode(texture: glow("swirl", violet))
+      swirl.size = CGSize(width: size.width * 0.78, height: size.width * 0.78)
       swirl.blendMode = .add
-      heart.addChild(swirl)
-      let halo = SKSpriteNode(texture: glow("mote", UIColor(fx: 0.59, 0.35, 0.94)))
-      halo.size = CGSize(width: well * 1.5, height: well * 1.7)
-      halo.blendMode = .add
-      halo.alpha = 0.4
-      heart.addChild(halo)
+      oval.addChild(swirl)
       guard !still else { continue }
       swirl.zRotation = .random(in: 0...(.pi * 2))
-      swirl.run(.repeatForever(.rotate(byAngle: -.pi * 2, duration: 9)))
-      let rise = SKAction.fadeAlpha(to: 0.6, duration: 1.6)
-      let fall = SKAction.fadeAlpha(to: 0.28, duration: 1.6)
-      rise.timingMode = .easeInEaseOut
-      fall.timingMode = .easeInEaseOut
-      halo.run(.repeatForever(.sequence([rise, fall])))
+      swirl.run(.repeatForever(.rotate(byAngle: -.pi * 2, duration: 6)))
+      let bob = SKAction.moveBy(x: 0, y: 4, duration: 1.8)
+      bob.timingMode = .easeInEaseOut
+      body.run(.repeatForever(.sequence([bob, bob.reversed()])))
+      let brighten = SKAction.fadeAlpha(to: 0.7, duration: 1.6)
+      let dim = SKAction.fadeAlpha(to: 0.35, duration: 1.6)
+      brighten.timingMode = .easeInEaseOut
+      dim.timingMode = .easeInEaseOut
+      pool.run(.repeatForever(.sequence([brighten, dim])))
+      // A few sparks drift up off the rim and fade.
+      for _ in 0..<4 {
+        let spark = SKSpriteNode(texture: glow("mote", violet))
+        let side = CGFloat.random(in: 6...10)
+        spark.size = CGSize(width: side, height: side)
+        spark.blendMode = .add
+        spark.alpha = 0
+        spark.zPosition = 0.02
+        spark.position = CGPoint(x: CGFloat.random(in: -0.4...0.4) * size.width, y: CGFloat.random(in: 0.2...0.8) * size.height)
+        portal.addChild(spark)
+        spark.run(.repeatForever(.sequence([
+          .wait(forDuration: .random(in: 0...2.5)),
+          .group([.moveBy(x: 0, y: 36, duration: 1.4), .sequence([.fadeAlpha(to: 0.8, duration: 0.5), .fadeOut(withDuration: 0.9)])]),
+          .moveBy(x: 0, y: -36, duration: 0),
+        ])))
+      }
     }
   }
 
@@ -712,6 +737,16 @@ final class Field: SKScene {
       }
       walkFrames[name] = count
     }
+    // Chill ice, one frame per tier, rides in the same atlas so chilled crowds still batch.
+    if let path = Bundle.main.path(forResource: "chill", ofType: "png"),
+      let strip = UIImage(contentsOfFile: path)?.cgImage
+    {
+      let w = strip.width / 3
+      for i in 0..<3 {
+        guard let frame = strip.cropping(to: CGRect(x: i * w, y: 0, width: w, height: strip.height)) else { continue }
+        images["chill-\(i)"] = UIImage(cgImage: frame)
+      }
+    }
     return SKTextureAtlas(dictionary: images)
   }()
 
@@ -721,6 +756,33 @@ final class Field: SKScene {
     actor.frame = 0
     actor.frames = game?.reducedMotion == false ? frames : [frames[0]]
     actor.period = min(1, max(0.3, Double(actor.body.size.width) * 0.5 / kind.speed))
+  }
+
+  /// The chill ground line: Tools/Blender/foes/chill.py renders the feet 26 px up a 112 px frame.
+  private static let chillGround: CGFloat = 26 / 112
+
+  /// Ice at the feet while a foe is chilled: a light rime, crystal clusters, then a crust with tall
+  /// shards, by the strongest Frost rank behind the chill. A still child of the body, so it flips
+  /// with the foe, costs no actions and draws in the foe atlas's batch.
+  private func chill(_ actor: inout Actor, _ tier: Int) {
+    actor.iceTier = tier
+    guard tier > 0 else {
+      actor.ice?.isHidden = true
+      return
+    }
+    let texture = Self.foes.textureNamed("chill-\(tier - 1)")
+    if let ice = actor.ice {
+      ice.texture = texture
+      ice.isHidden = false
+      return
+    }
+    let ice = SKSpriteNode(texture: texture)
+    let width = actor.body.size.width
+    ice.size = CGSize(width: width, height: width * texture.size().height / texture.size().width)
+    ice.anchorPoint = CGPoint(x: 0.5, y: Self.chillGround)
+    ice.zPosition = 0.005  // over its own body, under the hit glint
+    actor.body.addChild(ice)
+    actor.ice = ice
   }
 
   func sync(interpolation: Double = 1) {
@@ -755,6 +817,11 @@ final class Field: SKScene {
         body.colorBlendFactor = status ? 0.45 : boss ? 0.46 : 0
       }
       var changed = false
+      let tier = u.chill > 0 && u.kind != .wisp ? min(3, max(1, u.frostRank ?? 0)) : 0
+      if tier != actor.iceTier {
+        chill(&actor, tier)
+        changed = true
+      }
       if let shield = actor.shield, u.shield <= 0, !shield.isHidden {
         shield.isHidden = true
         pace(&actor, walk(u.kind.art, broken: true), u.kind)

@@ -86,7 +86,6 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
         file = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         run.profile.clears = [0, 1]
         run.depart(2)
-        run.profile.look = .mage
         run.profile.armory.worn[0].arm = .staff
         run.profile.auto = true
         run.battle.gold = 260

@@ -44,7 +44,7 @@ import Foundation
     var b = Battle(mission: Mission(id: night ? 3 : 0))
     b.gold += p.startGold
     let deck: [(Tower, Point)] = [
-      (kind, Point(376, 544)), (night ? .archer : .kiln, Point(520, 1000)),
+      (kind, Point(640, 560)), (night ? .archer : .kiln, Point(520, 1000)),
       (night ? .kiln : .archer, Point(616, 1000)), (.storm, Point(304, 592)),
       (.archer, Point(496, 904)), (.rime, Point(420, 760)),
     ].filter { p.has($0.0) }
@@ -108,10 +108,10 @@ import Foundation
     var beacon = Fort(kind: .sun, at: Point(0, 0))
     beacon.ranks = [0, 3]
     boosted.forts = [beacon]
-    precondition(boosted.clearGold(p) == 120)
+    precondition(boosted.clearGold(p) == 115)
     // Fortune on gear adds to the payment between waves.
     p.armory.worn.append(Item(slot: .helm, rarity: .rare, ilvl: 20, stats: [.fortune]))
-    precondition(boosted.clearGold(p) == 124)
+    precondition(boosted.clearGold(p) == 119)
     p.armory.worn.removeLast()
     for id in 0..<12 {
       let m = Mission(id: id)
