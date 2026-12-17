@@ -254,12 +254,12 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
     struct Stamp: Decodable { let version: Int }
     guard let data = try? Data(contentsOf: url), let stamp = try? JSONDecoder().decode(Stamp.self, from: data)
     else { return false }
-    return stamp.version > 2
+    return stamp.version > Campaign.format
   }
   private func read(_ url: URL) -> Campaign? {
     guard let data = try? Data(contentsOf: url),
       let saved = try? JSONDecoder().decode(Campaign.self, from: data),
-      saved.version == 2, saved.profile.open(saved.battle.mission.id),
+      saved.version == Campaign.format, saved.profile.open(saved.battle.mission.id),
       (0...saved.battle.mission.waves).contains(saved.battle.wave)
     else { return nil }
     return saved

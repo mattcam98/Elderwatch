@@ -188,7 +188,9 @@ struct Campaign: Codable {
   var carriedTime = 0.0
   var reward = ""
   var haul: Haul?
-  var version = 3
+  /// The save format this build writes. A save with a higher number came from a later build.
+  static let format = 3
+  var version = Campaign.format
 
   init() {}
   // Version 1 battles used fixed pedestals. Keep the profile and restart that road on migration.
@@ -204,7 +206,7 @@ struct Campaign: Codable {
     reward = try c.decode(String.self, forKey: .reward)
     haul = try c.decodeIfPresent(Haul.self, forKey: .haul)
     let stored = try c.decodeIfPresent(Int.self, forKey: .version) ?? 1
-    guard stored <= 3 else {
+    guard stored <= Self.format else {
       throw DecodingError.dataCorruptedError(forKey: .version, in: c, debugDescription: "Newer save format")
     }
     if profile.gear == nil {
@@ -223,7 +225,7 @@ struct Campaign: Codable {
       reward = ""
       haul = nil
     }
-    version = 3
+    version = Self.format
   }
 
   // Only settle a finished encounter once, including when restoring from disk.
