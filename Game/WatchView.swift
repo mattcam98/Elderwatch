@@ -1,3 +1,4 @@
+import ImageIO
 import SpriteKit
 import SwiftUI
 
@@ -53,12 +54,16 @@ struct Art: View {
     let key = "map-" + land.rawValue as NSString
     if let found = cache.object(forKey: key) { return Image(uiImage: found) }
     let image: UIImage
-    if let path = Bundle.main.path(forResource: "land-" + land.rawValue, ofType: "jpg"),
-      let baked = UIImage(contentsOfFile: path)
+    if let url = Bundle.main.url(forResource: "land-" + land.rawValue, withExtension: "jpg"),
+      let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+      let thumb = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+        kCGImageSourceCreateThumbnailFromImageAlways: true,
+        kCGImageSourceThumbnailMaxPixelSize: 200,
+        kCGImageSourceCreateThumbnailWithTransform: true,
+      ] as CFDictionary)
     {
-      // Downsample once so the Atlas does not hold three full-size bakes.
-      let size = CGSize(width: baked.size.width * 0.14, height: baked.size.height * 0.14)
-      image = UIGraphicsImageRenderer(size: size).image { _ in baked.draw(in: CGRect(origin: .zero, size: size)) }
+      // The Atlas shows 40 pt tiles; decode a small thumbnail instead of three full bakes.
+      image = UIImage(cgImage: thumb)
     } else {
       guard let cg = Painter.paint(land, scale: 0.14) else { return Image(systemName: "map") }
       image = UIImage(cgImage: cg)

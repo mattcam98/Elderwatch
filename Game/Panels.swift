@@ -1164,7 +1164,7 @@ struct Panels: View {
           detail(
             "Progress and settings stay on this device. Elderwatch sends no data to us or third parties. Deleting the app removes its save. iOS manages backups.")
           detail(
-            "Cinzel and Alegreya Sans • SIL Open Font License\nInterface Sounds by Kenney • CC0\nOriginal fantasy illustrations created with AI assistance. No ads or purchases.")
+            "Cinzel and Alegreya Sans • SIL Open Font License\nInterface Sounds by Kenney • CC0\nOriginal low-poly art modelled in Blender. Music and combat sounds made for the game. No ads or purchases.")
         }
         .padding(.top, 6)
       } label: {

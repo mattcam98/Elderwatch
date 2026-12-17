@@ -6,7 +6,15 @@ final class WatchTests: XCTestCase {
   func place(_ app: XCUIApplication, _ x: Double, _ y: Double) {
     let field = app.descendants(matching: .any).matching(identifier: "field").firstMatch
     XCTAssertTrue(field.waitForExistence(timeout: 4))
-    field.coordinate(withNormalizedOffset: CGVector(dx: x / 1086, dy: y / 1448)).tap()
+    // The board keeps its 3:4 proportions and is centred; mirrored land fills any spare edge
+    // (WatchView.field). Map the point the same way.
+    let frame = field.frame
+    let board = 1086.0 / 1448.0
+    let ratio = min(board * 1.4, max(board / 1.4, frame.width / frame.height))
+    let scene = ratio >= board ? CGSize(width: 1448 * ratio, height: 1448) : CGSize(width: 1086, height: 1086 / ratio)
+    let ox = (scene.width - 1086) / 2, oy = (scene.height - 1448) / 2
+    let at = CGVector(dx: (x + ox) * frame.width / scene.width, dy: (y + oy) * frame.height / scene.height)
+    field.coordinate(withNormalizedOffset: .zero).withOffset(at).tap()
   }
 
   @MainActor
@@ -78,10 +86,38 @@ final class WatchTests: XCTestCase {
     XCTAssertTrue(buttons["tower-0"].waitForExistence(timeout: 10))
     XCTAssertTrue(buttons["tower-0"].label.contains("Archer"))
     XCTAssertTrue(buttons["tower-1"].label.contains("Ember"))
-    buttons["Pause and settings"].tap()
+    // A save taken mid-wave reopens behind the pause menu rather than fighting on.
+    XCTAssertTrue(buttons["Resume"].waitForExistence(timeout: 4))
+    shot("Restored paused")
     XCTAssertEqual(numbers.value as? String, "0")
     XCTAssertEqual(app.switches["Sound effects"].value as? String, "0")
     XCTAssertEqual(app.switches["Battery saver"].value as? String, "1")
+  }
+
+  /// Leaving the app mid-wave (a call, the Home gesture) pauses the fight, and it stays paused
+  /// when the game returns.
+  @MainActor
+  func testInterruptionPauses() {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchEnvironment["WATCH_TEST_SAVE"] = UUID().uuidString
+    app.launch()
+    let buttons = app.buttons
+    XCTAssertTrue(buttons["archer"].waitForExistence(timeout: 10))
+    buttons["archer"].tap()
+    place(app, 376, 544)
+    XCTAssertTrue(buttons["tower-0"].waitForExistence(timeout: 4))
+    buttons["Start wave 1"].tap()
+    sleep(2)
+    XCUIDevice.shared.press(.home)
+    sleep(2)
+    app.activate()
+    XCTAssertTrue(buttons["Resume"].waitForExistence(timeout: 6))
+    sleep(2)
+    XCTAssertTrue(buttons["Resume"].exists)
+    buttons["Resume"].tap()
+    let left = buttons.matching(NSPredicate(format: "label CONTAINS %@", "foes left")).firstMatch
+    XCTAssertTrue(left.waitForExistence(timeout: 3))
   }
 
   @MainActor

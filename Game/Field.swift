@@ -242,7 +242,13 @@ final class Field: SKScene {
     }
     drawForts()
     sync()
+    // Decode and pack the foe atlas off the main thread before the first wave needs it.
+    if !Self.warmed {
+      Self.warmed = true
+      DispatchQueue.global(qos: .userInitiated).async { Self.foes.preload {} }
+    }
   }
+  private static var warmed = false
 
   // MARK: Textures
 
@@ -1460,7 +1466,7 @@ final class Field: SKScene {
     private var meterFrames = [Double](), meterWork = [Double](), meterLast = 0.0, meterStart = 0.0
     private func meter(_ currentTime: TimeInterval, work: Double) {
       if meterLast > 0 { meterFrames.append((currentTime - meterLast) * 1000) }
-      if meterLast > 0, currentTime - meterLast > 0.04 || work > 0.012 {
+      if meterLast > 0, currentTime - meterLast > 1.6 / Double(game?.fps ?? 60) || work > 0.012 {
         print(String(format: "SPIKE frame %.1f ms work %.1f ms", (currentTime - meterLast) * 1000, work * 1000))
       }
       meterLast = currentTime

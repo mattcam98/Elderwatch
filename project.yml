@@ -19,6 +19,9 @@ targets:
     info:
       path: Game/Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.strategy-games
         UIAppFonts:
           - Cinzel.ttf
           - AlegreyaSans-Medium.ttf
