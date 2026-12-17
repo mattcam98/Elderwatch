@@ -26,21 +26,32 @@ import Foundation
     let name: String
     let deck: [Tower]
     let plan: [(Tower, Int)]
-    let hero: Hero?
+    /// The weapon the Warden carries; nil never casts.
+    let arm: Arm?
+    /// Geared runs wear the set that suits the lead tower, and an effect on the weapon.
+    var set: GearSet {
+      switch plan[0].0 {
+      case .archer, .ballista: return .huntsman
+      case .kiln, .thorn: return .pyre
+      case .sun: return .bellwarden
+      default: return .rimeward
+      }
+    }
+    var perk: Perk { [.toll, .quickdraw, .frostbite][(arm ?? .bell).index] }
   }
   static let styles = [
-    Style(name: "Archers", deck: [.archer], plan: [(.archer, 0), (.archer, 1)], hero: nil),
-    Style(name: "Embers", deck: [.kiln], plan: [(.kiln, 0), (.kiln, 1)], hero: nil),
+    Style(name: "Archers", deck: [.archer], plan: [(.archer, 0), (.archer, 1)], arm: nil),
+    Style(name: "Embers", deck: [.kiln], plan: [(.kiln, 0), (.kiln, 1)], arm: nil),
     Style(name: "Frost+Storm", deck: [.rime, .storm, .storm, .rime],
-      plan: [(.storm, 1), (.rime, 0), (.storm, 0)], hero: .mage),
+      plan: [(.storm, 1), (.rime, 0), (.storm, 0)], arm: .staff),
     Style(name: "Marksmen", deck: [.archer, .kiln, .archer, .rime],
-      plan: [(.archer, 0), (.kiln, 1), (.rime, 1)], hero: .ranger),
+      plan: [(.archer, 0), (.kiln, 1), (.rime, 1)], arm: .bow),
     Style(name: "Siege", deck: [.kiln, .archer, .rime, .kiln, .sun],
-      plan: [(.kiln, 1), (.rime, 1), (.archer, 1)], hero: .knight),
+      plan: [(.kiln, 1), (.rime, 1), (.archer, 1)], arm: .bell),
     Style(name: "Beacon", deck: [.archer, .sun, .archer, .kiln, .archer],
-      plan: [(.sun, 1), (.archer, 1), (.kiln, 0)], hero: .knight),
+      plan: [(.sun, 1), (.archer, 1), (.kiln, 0)], arm: .bell),
     Style(name: "Tempest", deck: [.storm, .rime, .kiln, .storm],
-      plan: [(.storm, 0), (.rime, 0), (.kiln, 0)], hero: .mage),
+      plan: [(.storm, 0), (.rime, 0), (.kiln, 0)], arm: .staff),
   ]
 
   static func samples(_ layout: Layout) -> [Point] {
@@ -63,6 +74,31 @@ import Foundation
     return best?.1
   }
 
+  /// The gear a player would plausibly wear here, with a neutral spread of stats. Fresh: the starter kit on
+  /// the first road, uncommon finds next, rares from the Night watches. Geared: one rarity better, and from
+  /// the Night watches epics with a weapon effect and the style's set, as bosses then drop. Slots open by level.
+  static func kit(_ style: Style, _ p: Profile, _ id: Int, geared: Bool) -> Gear {
+    let ilvl = p.reached
+    let rarity: Rarity = id >= 3 || p.book.heroics.count > 0 ? (geared ? .epic : .rare) : geared ? .rare : .uncommon
+    if id == 0 && !geared {
+      var starter = Gear.starter
+      starter.worn[0].arm = style.arm ?? .bell
+      return starter
+    }
+    func item(_ slot: Slot, _ stats: [Stat], perk: Perk? = nil, set: GearSet? = nil) -> Item {
+      Item(slot: slot, rarity: rarity, ilvl: ilvl, stats: Array(stats.prefix(rarity.lines)),
+        arm: slot == .weapon ? style.arm ?? .bell : nil, perk: rarity >= .epic ? perk : nil,
+        set: rarity >= .epic ? set : nil)
+    }
+    var worn = [item(.weapon, [.focus, .might], perk: style.perk), item(.charm, [.haste, .precision], perk: .compass)]
+    worn[1].perk = .compass
+    for (slot, stats) in [(Slot.helm, [Stat.reach, .precision]), (.gloves, [.haste, .might]), (.mantle, [.fortune, .reach])]
+    where p.unlocked(slot) {
+      worn.append(item(slot, stats, set: style.set))
+    }
+    return Gear(worn: worn, serial: worn.count)
+  }
+
   /// Geared runs give the profile the renown, sockets and runes a player would plausibly hold:
   /// rare runes on the first road, epics from the second Pilgrimage tier onwards, legendaries late.
   static func play(_ id: Int, _ style: Style, geared: Bool = false, heroic: Bool = false)
@@ -71,7 +107,6 @@ import Foundation
     var p = Profile()
     p.clears = Set(0..<min(heroic ? 9 : id, 9))
     p.renown = 20 * p.clears.count  // first-clear renown alone
-    if let hero = style.hero { p.hero = hero }
     if geared {
       p.renown += 30 + (heroic ? 150 : 0)
       let cap: Rarity = heroic || id >= 6 ? .legendary : id >= 3 ? .epic : .rare
@@ -83,6 +118,7 @@ import Foundation
         p.socket(rune)
       }
     }
+    p.gear = kit(style, p, id, geared: geared)
     var mission = Mission(id: id)
     if heroic { mission.heroic = true }
     var b = Battle(mission: mission)
@@ -119,7 +155,7 @@ import Foundation
         // Ten simulated minutes on one wave means foes are being held in place.
         precondition(ticks < 18_000, "\(style.name) stalled wave \(b.wave) of mission \(id)")
         _ = b.advance(p)
-        if style.hero != nil && (b.units.count >= 6 || b.units.contains { $0.kind == .boss }) {
+        if style.arm != nil && (b.units.count >= 6 || b.units.contains { $0.kind == .boss }) {
           _ = b.cast(p)
         }
       }
@@ -138,7 +174,7 @@ import Foundation
     // Keep this separate so the original seven must still meet every route minimum.
     if only.isEmpty {
       let firelight = Style(name: "Firelight", deck: [.kiln, .sun, .kiln, .storm],
-        plan: [(.kiln, 0), (.sun, 1), (.storm, 1)], hero: .knight)
+        plan: [(.kiln, 0), (.sun, 1), (.storm, 1)], arm: .bell)
       let fire = parallel((0..<12).map { ($0, firelight) }) { play($0, $1, geared: true) }
       let wins = (0..<12).filter { fire[$0].won }
       print("Firelight (geared Ember with Dawn and Storm) wins", wins)
@@ -165,7 +201,7 @@ import Foundation
     let builds = (0..<60).map { n in
       let deck = Array(Tower.allCases.shuffled(using: &rng).prefix(Int.random(in: 2...4, using: &rng)))
       return Style(name: "Random \(n) \(deck)", deck: deck, plan: deck.map { ($0, Int.random(in: 0...1, using: &rng)) },
-        hero: Hero.allCases.randomElement(using: &rng))
+        arm: Arm.allCases.randomElement(using: &rng))
     }
     let done = parallel([6, 8].flatMap { id in builds.map { (id, $0) } }) { play($0, $1) }
     let (early, late) = (done.prefix(60).filter(\.won).count, done.suffix(60).filter(\.won).count)
@@ -177,14 +213,14 @@ import Foundation
   /// without beating the old roster on its own.
   static let recruits = [
     Style(name: "Thornwood", deck: [.thorn, .kiln, .thorn, .rime],
-      plan: [(.thorn, 0), (.kiln, 0), (.rime, 1)], hero: .knight),
+      plan: [(.thorn, 0), (.kiln, 0), (.rime, 1)], arm: .bell),
     Style(name: "Rampart", deck: [.ballista, .archer, .rime, .ballista],
-      plan: [(.ballista, 0), (.rime, 1), (.archer, 1)], hero: .ranger),
+      plan: [(.ballista, 0), (.rime, 1), (.archer, 1)], arm: .bow),
     Style(name: "Carillon", deck: [.archer, .belfry, .archer, .storm],
-      plan: [(.archer, 0), (.belfry, 1), (.storm, 1)], hero: .knight),
-    Style(name: "Thorns", deck: [.thorn], plan: [(.thorn, 0), (.thorn, 1)], hero: nil),
-    Style(name: "Ballistae", deck: [.ballista], plan: [(.ballista, 0), (.ballista, 1)], hero: nil),
-    Style(name: "Bells", deck: [.belfry], plan: [(.belfry, 1), (.belfry, 0)], hero: nil),
+      plan: [(.archer, 0), (.belfry, 1), (.storm, 1)], arm: .bell),
+    Style(name: "Thorns", deck: [.thorn], plan: [(.thorn, 0), (.thorn, 1)], arm: nil),
+    Style(name: "Ballistae", deck: [.ballista], plan: [(.ballista, 0), (.ballista, 1)], arm: nil),
+    Style(name: "Bells", deck: [.belfry], plan: [(.belfry, 1), (.belfry, 0)], arm: nil),
   ]
   static func newcomers() {
     for (title, geared) in [("New towers, fresh", false), ("New towers, geared", true)] {

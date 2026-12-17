@@ -1,7 +1,8 @@
 import Foundation
 
 /// A player saves for one path after placing a three-tower core. Buy during combat as soon as possible.
-/// Counts simulation time only. Socket and relic bonuses are deliberately excluded.
+/// Counts simulation time only. Sockets are excluded; the Warden wears the starter kit on the first road
+/// and the rare kit a player has found by the Night watch.
 @main enum RunPacing {
   static func main() throws {
     setvbuf(stdout, nil, _IONBF, 0)  // unbuffered: the Windows CRT rejects a zero-size line buffer
@@ -31,6 +32,14 @@ import Foundation
       // Newer towers need their own Night watch cleared before they can be built.
       p.clears = Set(0...max(2, kind.unlock ?? 0))
       p.renown = 60
+      var worn = [
+        Item(slot: .weapon, rarity: .rare, ilvl: p.reached, stats: [.focus, .might], arm: .bell),
+        Item(slot: .charm, rarity: .rare, ilvl: p.reached, stats: [.haste, .precision], perk: .compass),
+      ]
+      for (slot, stats) in [(Slot.helm, [Stat.reach, .precision]), (.gloves, [.haste, .might])] where p.unlocked(slot) {
+        worn.append(Item(slot: slot, rarity: .rare, ilvl: p.reached, stats: stats))
+      }
+      p.gear = Gear(worn: worn, serial: worn.count)
     }
     var b = Battle(mission: Mission(id: night ? 3 : 0))
     b.gold += p.startGold
@@ -99,11 +108,11 @@ import Foundation
     var beacon = Fort(kind: .sun, at: Point(0, 0))
     beacon.ranks = [0, 3]
     boosted.forts = [beacon]
-    p.training = 1
     precondition(boosted.clearGold(p) == 120)
-    p.renown = 25
-    precondition(boosted.clearGold(p) == 128)
-    p.renown = 0
+    // Fortune on gear adds to the payment between waves.
+    p.armory.worn.append(Item(slot: .helm, rarity: .rare, ilvl: 20, stats: [.fortune]))
+    precondition(boosted.clearGold(p) == 124)
+    p.armory.worn.removeLast()
     for id in 0..<12 {
       let m = Mission(id: id)
       for wave in 1...m.waves {

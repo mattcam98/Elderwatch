@@ -91,6 +91,8 @@ enum Effect {
   /// A Siege Ram's shell cracks at half health: its wolves are coming.
   case crack(Point)
   case mercy(Point)
+  /// Gear dropped by a falling foe, in its rarity's colour.
+  case loot(Point, Rarity)
   case arrival(Foe)
   case supplies(Int)
   case fall(Int, Point, Foe)  // unit, where, kind
@@ -123,8 +125,7 @@ struct Battle: Codable {
   var betweenPacks: Bool { phase == .fighting && pending.count == mission.secondPack(wave) }
   var supplies: Int { wave <= 2 ? 40 : 25 }
   func clearGold(_ profile: Profile) -> Int {
-    let steward = profile.rank >= 2 && profile.training == 1
-    return (wave <= 2 ? 75 : 55) + (steward ? 8 : 0)
+    (wave <= 2 ? 75 : 55) + profile.stat(.fortune)
       + 45 * forts.filter { $0.kind == .sun && $0.has(1, 3) }.count
   }
   var serial = 0
@@ -135,6 +136,9 @@ struct Battle: Codable {
   var breach: Breach?
   /// SplitMix64 state. Only combat rolls advance it. Older watches start at the road seed.
   var attackState: UInt64?
+  /// Gear found this watch, and the seed its drops are drawn from. Optional so older battles decode.
+  var found: [Item]?
+  var lootSeed: UInt64?
 
   private mutating func rollAttack(_ fort: Fort, _ bonus: Int = 0) -> AttackResult {
     let next = (attackState ?? UInt64(mission.id)) &+ 0x9E3779B97F4A7C15
@@ -202,6 +206,7 @@ struct Battle: Codable {
     if kind == .ballista && profile.rune(.ballista) == .rails { r *= 1.15 }
     if kind == .belfry && profile.rune(.belfry) == .bronze { r *= 1.15 }
     if profile.wears(.compass) { r *= 1.12 }
+    r *= 1 + Double(profile.stat(.reach)) / 100
     if gloom { r *= 0.85 }
     if layout.ground(p) == .rise { r *= 1.15 }
     return r
@@ -288,7 +293,7 @@ struct Battle: Codable {
     }
     let factor = boss && !full ? max(power, 0.8) : power
     units[i].slow = units[i].chill > 0 ? min(units[i].slow, factor) : factor
-    units[i].chill = max(units[i].chill, time)
+    units[i].chill = max(units[i].chill, time * (p.pieces(.rimeward) >= 2 ? 1.3 : 1))
   }
   private mutating func stun(_ i: Int, _ time: Double) {
     guard !units[i].kind.heavy else { return }
@@ -304,7 +309,7 @@ struct Battle: Codable {
       if units[i].shock > 0 { return react(.overload, i, p, &events) }
     }
     units[i].burn = max(units[i].burn, time)
-    units[i].burnDPS = max(units[i].burnDPS, dps)
+    units[i].burnDPS = max(units[i].burnDPS, dps * (p.pieces(.pyre) >= 2 ? 1.25 : 1))
   }
   /// A lightning strike reacts with fire or ice already on the foe.
   private mutating func electrify(_ i: Int, _ p: Profile, _ events: inout [Effect]) {
@@ -421,9 +426,16 @@ struct Battle: Codable {
     if foe == .boss && mission.land == .vale && units[i].hp > units[i].maxHP / 2 && source != .sun {
       d *= 0.85
     }
+    // Gear: general and family damage, then set bonuses.
+    if let source {
+      d *= 1 + Double(p.stat(.might) + p.stat(.affinity, source)) / 100
+      if result == .critical && p.pieces(.huntsman) >= 2 { d *= 1.75 / 1.5 }
+    }
+    if units[i].burn > 0 && p.pieces(.pyre) >= 3 { d *= 1.1 }
     if units[i].chill > 0 {
       if units[i].brittle > 0 { d *= 1.2 }
-      if p.hero == .mage && p.path(1, is: 0) { d *= 1.15 }
+      if p.wears(.deepCold) { d *= 1.15 }
+      if p.pieces(.rimeward) >= 3 { d *= 1.1 }
       if source == .archer && p.wears(.prism) { d *= 1.6 }
     }
     if units[i].shock > 0 { d *= 1.15 }
@@ -441,48 +453,68 @@ struct Battle: Codable {
     applyDamage(i, max(0, d), &events, absorbed: absorbed, result: result, delivery: delivery)
   }
 
-  // MARK: Hero skills
+  // MARK: The Warden's skill
 
+  /// The skill comes from the weapon. Its effect, Focus and the Bellwarden set shape it.
   mutating func cast(_ p: Profile) -> [Effect] {
     guard phase == .fighting, cooldown <= 0, !units.isEmpty else { return [] }
     if silenced { return [] }
     var events = [Effect.cast]
-    var wait = (p.wears(.echo) ? 15.0 : 20) - (p.rank >= 2 && p.training == 0 ? 2 : 0)
-    if p.hero == .ranger && p.path(1, is: 0) { wait -= 5 }
-    if p.hero == .mage && p.path(2, is: 1) { wait -= 4 }
+    let arm = p.arm
+    let focus = Double(p.stat(.focus))
+    let vestments = p.pieces(.bellwarden)
+    var wait = (p.wears(.echo) ? 15.0 : 20) - (vestments >= 2 ? 2 : 0)
+    if p.wears(.quickdraw) { wait -= 5 }
+    if p.wears(.wellspring) { wait -= 4 }
+    wait *= max(0.5, 1 - focus / 100)
     if mission.delve && mission.land == .vault { wait *= 1.5 }
     cooldown = wait
-    let first = p.choice == 0
-    if p.hero == .knight && first { lives = min(12, lives + 2) }
+    let power = (1 + focus / 100) * (vestments >= 3 ? 1.3 : 1)
+    let first = !p.wears(arm.form)
+    if arm == .bell && first { lives = min(12, lives + 2) }
     if p.wears(.shard) { gold += 15 }
     let targets = units.indices.sorted { remaining(units[$0]) < remaining(units[$1]) }
     var struck = Set<Int>()
     for (rank, i) in targets.enumerated() {
       let boss = units[i].kind == .boss
-      switch p.hero {
-      case .knight:
-        applyDamage(i, (first ? 30 : 60) + (boss && p.path(2, is: 0) ? 150 : 0), &events)
-        stun(i, p.path(1, is: 0) ? 3.5 : 2)
-        if p.path(2, is: 1) { chill(i, 4, p, &events) }
-        if p.path(1, is: 1) { gold += 1 }
-      case .ranger:
+      switch arm {
+      case .bell:
+        applyDamage(i, ((first ? 30 : 60) + (boss && p.wears(.toll) ? 150 : 0)) * power, &events)
+        stun(i, p.wears(.bulwark) ? 3.5 : 2)
+        if p.wears(.chime) { chill(i, 4, p, &events) }
+        if p.wears(.tithe) { gold += 1 }
+      case .bow:
         guard !first || rank < 4 else { continue }
-        applyDamage(i, !first ? 65 : boss ? 200 : 100, &events)
+        applyDamage(i, (!first ? 65 : boss ? 200 : 100) * power, &events)
         struck.insert(units[i].id)
-        if p.path(2, is: 0) { stun(i, 1.5) }
-        if p.path(2, is: 1) { chill(i, 4, p, &events) }
-      case .mage:
-        if units[i].chill > 0 || !first { applyDamage(i, 90, &events) }
+        if p.wears(.pinning) { stun(i, 1.5) }
+        if p.wears(.snare) { chill(i, 4, p, &events) }
+      case .staff:
+        if units[i].chill > 0 || !first { applyDamage(i, 90 * power, &events) }
         if first { stun(i, 3) }
         chill(i, 6, p, &events)
-        if p.path(1, is: 1), !units[i].kind.heavy { units[i].distance = max(0, units[i].distance - 90) }
+        if p.wears(.undertow), !units[i].kind.heavy { units[i].distance = max(0, units[i].distance - 90) }
       }
     }
-    if p.hero == .ranger && p.path(1, is: 1) {
+    if p.wears(.bounty) {
       gold += 3 * units.filter { $0.hp <= 0 && struck.contains($0.id) }.count
     }
     reap(&events, p)
     return events
+  }
+
+  /// A falling foe may drop gear. Drops draw from the watch's own seed and the foe's serial,
+  /// so they never disturb combat rolls. Bosses past the Pilgrimages drop set armour.
+  private mutating func drop(_ u: Unit, _ at: Point, _ p: Profile, _ events: inout [Effect]) {
+    var mix = Mix(state: (lootSeed ?? UInt64(mission.id)) ^ (UInt64(u.id) &* 0xD6E8_FEB8_6659_FD93))
+    guard mix.below(1000) < u.kind.loot else { return }
+    let (ilvl, band) = (mission.itemLevel(wave), mission.band(wave))
+    var item = Item.roll(mix.next(), ilvl: ilvl, band: band, floor: mission.lootFloor(u.kind, wave: wave))
+    if u.kind == .boss && band >= 1 {
+      item = p.setPiece(mix.next(), ilvl: ilvl, rarity: item.rarity, pending: found ?? [])
+    }
+    found = (found ?? []) + [item]
+    events.append(.loot(at, item.rarity))
   }
 
   private mutating func reap(_ events: inout [Effect], _ p: Profile) {
@@ -507,6 +539,7 @@ struct Battle: Codable {
         lives += 1
         events.append(.mercy(at))
       }
+      if !mission.sandbox { drop(u, at, p, &events) }
       if u.kind == .ram {
         // The shell breaks where it dies. An early break leaves the most road to catch the wolves.
         events.append(.arrival(.wolf))
@@ -604,6 +637,7 @@ struct Battle: Codable {
     let heraldAt = mission.land == .abbey ? units.first { $0.kind == .boss }.map(position) : nil
     let cinders = mission.delve && mission.land == .abbey
     var mends = [Point]()
+    let rot = Self.blightDPS * (profile.pieces(.pyre) >= 2 ? 1.25 : 1)
     for i in units.indices {
       guard units[i].hp > 0 else { continue }
       if cinders && units[i].chill <= 0 && units[i].blight <= 0 && units[i].kind != .boss {
@@ -615,7 +649,7 @@ struct Battle: Codable {
         if units[i].hp <= 0 { continue }
       }
       if units[i].blight > 0 {
-        applyDamage(i, Double(units[i].stacks) * Self.blightDPS * dt, &events, delivery: .ongoing)
+        applyDamage(i, Double(units[i].stacks) * rot * dt, &events, delivery: .ongoing)
         units[i].blight -= dt
         if units[i].blight <= 0 { units[i].stacks = 0 }
         if units[i].hp <= 0 { continue }
@@ -682,7 +716,10 @@ struct Battle: Codable {
     }
     hazards.removeAll { $0.time <= 0 }
 
-    let frostbite = profile.hero == .mage && profile.path(2, is: 0)
+    let frostbite = profile.wears(.frostbite)
+    let haste = 1 + Double(profile.stat(.haste)) / 100
+    let precision = profile.stat(.precision)
+    let hunt = profile.pieces(.huntsman) >= 3
     for f in forts.indices {
       forts[f].timer -= dt
       forts[f].ability -= dt
@@ -694,7 +731,9 @@ struct Battle: Codable {
       let charged = fort.charge <= 0 && rune?.rarity == .legendary
         && (rune != .galeheart || galeCooldown == nil)
       guard !units.isEmpty, fort.timer <= 0 || abilityReady || charged else { continue }
-      let support = aura(f)
+      let s = aura(f)
+      let marks = hunt && (fort.kind == .archer || fort.kind == .ballista) ? 5 : 0
+      let support = (haste: s.haste * haste, sight: s.sight, crit: s.crit + precision + marks)
       // The Elder Bell answers foes at the gate, wherever the Belfry stands.
       if charged && rune == .elderbell { legendary(.elderbell, f, [], [], positions, profile, &events) }
       let radius = reach(fort.kind, at: fort.at, ranks: fort.ranks, profile) * (support.sight ? 1.1 : 1)

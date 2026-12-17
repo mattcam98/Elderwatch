@@ -23,9 +23,9 @@ enum Quest: String, CaseIterable, Codable {
     case .toll: return "Defeat 30 foes"
     case .trial: return "Win with 3 tower types"
     case .pilgrim: return "Clear the Deep Choir"
-    case .craft: return "Forge a relic"
+    case .craft: return "Commission gear at the forge"
     case .delve: return "Clear any delve"
-    case .hoard: return "Own 9 relics"
+    case .hoard: return "Wear a complete gear set"
     case .elements: return "Discover all 4 reactions"
     case .socket: return "Socket a rune"
     case .heroic: return "Clear a Heroic road"
@@ -41,7 +41,7 @@ enum Quest: String, CaseIterable, Codable {
     case .pilgrim: return p.clears.contains(2)
     case .craft: return p.crafts > 0
     case .delve: return p.clears.contains { (9...11).contains($0) }
-    case .hoard: return p.owned.count >= 9
+    case .hoard: return GearSet.allCases.contains { p.pieces($0) == 3 }
     case .elements: return Reaction.allCases.allSatisfy { p.book.seen.contains("reaction." + $0.rawValue) }
     case .socket: return !p.book.sockets.isEmpty
     case .heroic: return !p.book.heroics.isEmpty
@@ -53,18 +53,14 @@ enum Quest: String, CaseIterable, Codable {
 }
 
 struct Profile: Codable {
-  var hero = Hero.knight
-  var training = 0
-  var talents = [Hero: Int]()
-  var choice: Int { talents[hero] ?? 0 }
-  var item = Relic.compass
-  // Optional so that saves written before delves still decode.
-  var second: Relic?
-  var paths: [Hero: [Int]]?
-  var owned: Set<Relic> = [.compass]
+  /// The Warden's gear, heritage and chosen name. Optional so older saves decode and migrate;
+  /// see Campaign. New profiles start with the starter kit.
+  var gear: Gear? = .starter
+  var look: Look?
+  var nickname: String?
   var clears = Set<Int>(), perfect = Set<Int>()
   var claimed = Set<Quest>()
-  var ore = 0, renown = 0, kills = 0, crafts = 0, misses = 0
+  var ore = 0, renown = 0, kills = 0, crafts = 0
   var records: [Land: Int] = [:]
   var trade = Trade.mining
   var music = true
@@ -80,10 +76,8 @@ struct Profile: Codable {
     set { ledger = newValue }
   }
   var level: Int { Level.of(renown) }
-  /// Talent tiers and guild training still key off the first five levels.
-  var rank: Int { min(5, level) }
   var startGold: Int { 5 * [3, 4, 5, 8, 11, 14].filter { level >= $0 }.count }
-  /// Clearing any delve, or reaching level 7, opens a second relic slot.
+  /// Charm slots. Clearing any delve, or reaching level 7, opens the second.
   var slots: Int { clears.contains { $0 >= 9 } || level >= 7 ? 2 : 1 }
   var sockets: Int { Level.sockets.filter { level >= $0 }.count }
   func rune(_ t: Tower) -> Rune? { book.sockets[t] }
@@ -105,18 +99,6 @@ struct Profile: Codable {
     return true
   }
   func heroic(_ id: Int) -> Bool { id < 9 && level >= 4 && clears.contains(id) }
-  func wears(_ r: Relic) -> Bool { item == r || (slots == 2 && second == r) }
-  /// Talent tier 1 opens at rank 3 and tier 2 at rank 5. Locked tiers have no effect.
-  func path(_ tier: Int) -> Int? {
-    guard rank >= (tier == 1 ? 3 : 5) else { return nil }
-    return paths?[hero]?[tier - 1] ?? 0
-  }
-  func path(_ tier: Int, is choice: Int) -> Bool { path(tier) == choice }
-  mutating func choose(_ tier: Int, _ choice: Int) {
-    var list = paths?[hero] ?? [0, 0]
-    list[tier - 1] = choice
-    paths = (paths ?? [:]).merging([hero: list]) { $1 }
-  }
   func has(_ t: Tower) -> Bool { t.unlock.map { clears.contains($0) } ?? true }
   /// The five towers in the shop. Players choose them once more than five are unlocked.
   var roster: [Tower]?
@@ -139,7 +121,6 @@ struct Profile: Codable {
     }
     roster = list
   }
-  func has(_ h: Hero) -> Bool { h == .knight || clears.contains(h.index - 1) }
   func open(_ id: Int) -> Bool {
     if (9..<12).contains(id) { return clears.contains(id - 6) }
     return (0..<9).contains(id) && (id == 0 || clears.contains(id - 1))
@@ -149,18 +130,53 @@ struct Profile: Codable {
     ore += 10
     renown += 10
   }
-  mutating func equip(_ r: Relic) {
-    guard !wears(r) else { return }
-    if !owned.contains(r) {
-      guard !r.epic, ore >= r.cost else { return }
-      ore -= r.cost
-      crafts += 1
-      owned.insert(r)
-    }
-    // With two slots the newest relic is worn first and the previous one moves to the second slot.
-    if slots == 2 { second = item }
-    item = r
+
+  /// The item level a cleared road has shown the player, for gear made outside a battle.
+  var reached: Int {
+    let roads = clears.map { Mission(id: $0).itemLevel(1) }
+    let heroics = book.heroics.map { Mission(id: $0, heroic: true).itemLevel(1) }
+    return (roads + heroics + [10]).max()!
   }
+
+  /// Turns a version 2 profile's heroes, talents and relics into gear, once.
+  mutating func migrate(_ old: Legacy) {
+    let hero = old.hero ?? .knight
+    look = hero
+    var gear = Gear(worn: [], serial: 0)
+    var mix = Mix(state: UInt64(renown &+ kills))
+    let ilvl = reached
+    // Each unlocked hero becomes a weapon of that kind. Old talents become its effect.
+    for h in Look.allCases where h == .knight || clears.contains(h.index - 1) {
+      let tier = old.paths?[h]?.first ?? 0
+      let perk = old.talents?[h] == 1 ? h.arm.form : level >= 3 ? h.arm.perks[1 + tier] : nil
+      var item = Item.make(.weapon, perk == nil ? .rare : .epic, ilvl: ilvl, &mix, arm: h.arm, perk: perk)
+      gear.serial += 1
+      item.id = gear.serial
+      if h == hero { gear.worn.append(item) } else { gear.bag.append(item) }
+    }
+    // Relics become charms with the same effect. Worn ones stay worn, the first slot first.
+    let worn = [old.item ?? .compass] + (slots == 2 ? [old.second].compactMap { $0 } : [])
+    for perk in Perk.allCases where (old.owned ?? [.compass]).union(worn).contains(perk) {
+      var item = Item.make(.charm, perk.epic ? .epic : .rare, ilvl: ilvl, &mix, perk: perk)
+      gear.serial += 1
+      item.id = gear.serial
+      if worn.contains(perk) { gear.worn.append(item) } else { gear.bag.append(item) }
+    }
+    gear.worn.sort { a, b in
+      a.slot.index != b.slot.index ? a.slot.index < b.slot.index : worn.firstIndex(of: a.perk!)! < worn.firstIndex(of: b.perk!)!
+    }
+    self.gear = gear
+  }
+}
+
+/// The parts of a version 2 profile that gear replaced. Old hero raw values match Look.
+struct Legacy: Decodable {
+  var hero: Look?
+  var talents: [Look: Int]?
+  var paths: [Look: [Int]]?
+  var owned: Set<Perk>?
+  var item: Perk?
+  var second: Perk?
 }
 
 struct Campaign: Codable {
@@ -170,10 +186,11 @@ struct Campaign: Codable {
   var carriedTime = 0.0
   var reward = ""
   var haul: Haul?
-  var version = 2
+  var version = 3
 
   init() {}
   // Version 1 battles used fixed pedestals. Keep the profile and restart that road on migration.
+  // Version 3 replaced heroes, talents and relics with gear. Older profiles migrate once.
   enum CodingKeys: String, CodingKey {
     case profile, battle, lastSeen, carriedTime, reward, haul, version
   }
@@ -185,10 +202,13 @@ struct Campaign: Codable {
     reward = try c.decode(String.self, forKey: .reward)
     haul = try c.decodeIfPresent(Haul.self, forKey: .haul)
     let stored = try c.decodeIfPresent(Int.self, forKey: .version) ?? 1
-    guard stored <= 2 else {
+    guard stored <= 3 else {
       throw DecodingError.dataCorruptedError(forKey: .version, in: c, debugDescription: "Newer save format")
     }
-    if stored == 2, let b = try? c.decode(Battle.self, forKey: .battle),
+    if profile.gear == nil {
+      profile.migrate(try c.decode(Legacy.self, forKey: .profile))
+    }
+    if stored >= 2, let b = try? c.decode(Battle.self, forKey: .battle),
       b.forts.allSatisfy({ $0.ranks.count == 2 && $0.ranks.allSatisfy { (0...3).contains($0) } }),
       b.units.allSatisfy({ $0.lane >= 0 }), b.hazards.allSatisfy({ (0...3).contains($0.kind) })
     {
@@ -201,7 +221,7 @@ struct Campaign: Codable {
       reward = ""
       haul = nil
     }
-    version = 2
+    version = 3
   }
 
   // Only settle a finished encounter once, including when restoring from disk.
@@ -248,32 +268,32 @@ struct Campaign: Codable {
       if win {
         if flawless { profile.perfect.insert(id) }
         if Set(battle.forts.map(\.kind)).count >= 3 { profile.diverse = true }
-        if first && id < 2 {
-          haul.notes.append(id == 0 ? "Orrin & Storm unlocked" : "Nima & Dawn unlocked")
-        }
+        if first && id < 2 { haul.notes.append(id == 0 ? "Storm unlocked" : "Dawn unlocked") }
         if first, let tower = Tower.allCases.first(where: { $0.unlock == id && $0.index >= 5 }) {
           // A roster with room takes the new tower straight away.
           if profile.deck.count < Profile.rosterSize {
             profile.roster = profile.deck + [tower]
             haul.notes.append(tower.name + " unlocked and added to your roster")
           } else {
-            haul.notes.append(tower.name + " unlocked • add it to your roster in Heroes")
+            haul.notes.append(tower.name + " unlocked • add it to your roster in Warden › Towers")
           }
         }
         // First clears always find a rune. Replays sometimes do, more often when flawless.
         if first || chance < (flawless ? 50 : 35), let drop = findRune(roll, pick: pick) {
           haul.drops.append(drop)
         }
-        profile.misses += 1
-        let pool = Relic.allCases.filter { !$0.epic && !profile.owned.contains($0) }
-        if !pool.isEmpty && (roll < 20 || profile.misses >= 3) {
-          let item = pool[(id + roll) % pool.count]
-          profile.owned.insert(item)
-          profile.misses = 0
-          haul.drops.append(Drop(name: item.name, detail: "Relic • " + item.perk, symbol: item.symbol, rarity: .rare))
-        }
       }
     }
+    // Gear found on the road is kept whether the gate held or fell.
+    var spare = 0
+    for item in battle.found ?? [] {
+      if profile.stow(item) {
+        haul.drops.append(Drop(name: item.name, detail: item.detail, symbol: item.art, rarity: item.rarity))
+      } else {
+        spare += item.rarity.salvage
+      }
+    }
+    if spare > 0 { haul.notes.append("Bag full • finds salvaged for \(spare) ore") }
     let dust = profile.book.dust - dustBefore
     if dust > 0 { haul.notes.append("Includes \(dust) ore from rune dust") }
     haul.after = profile.renown
@@ -328,7 +348,7 @@ struct Campaign: Codable {
     return nil
   }
 
-  // Every delve clear awards the next epic relic from that delve, so two clears complete its table.
+  // Every delve clear awards the next epic charm from that delve, so two clears complete its table.
   private mutating func settleDelve(_ win: Bool, _ haul: inout Haul) {
     let land = battle.mission.land
     guard win else {
@@ -343,10 +363,13 @@ struct Campaign: Codable {
     profile.renown += first ? 25 : 10
     reward = "Delve cleared"
     if battle.lives == 12 { profile.perfect.insert(battle.mission.id) }
-    if opened && profile.slots == 2 { haul.notes.append("Second relic slot unlocked") }
-    if let epic = land.loot.first(where: { !profile.owned.contains($0) }) {
-      profile.owned.insert(epic)
-      haul.drops.append(Drop(name: epic.name, detail: "Epic relic • " + epic.perk, symbol: epic.symbol, rarity: .epic))
+    if opened && profile.slots == 2 { haul.notes.append("Second charm slot unlocked") }
+    if let epic = land.loot.first(where: { !profile.owns($0) }) {
+      var mix = Mix(state: UInt64(battle.mission.id &* 7919 &+ profile.kills))
+      let item = Item.make(.charm, .epic, ilvl: battle.mission.itemLevel(battle.wave), &mix, perk: epic)
+      if profile.stow(item) {
+        haul.drops.append(Drop(name: item.name, detail: item.detail, symbol: item.art, rarity: .epic))
+      }
     } else {
       profile.ore += 6
     }
@@ -361,6 +384,8 @@ struct Campaign: Codable {
     if trial { mission.trial = true }
     battle = Battle(mission: mission)
     battle.gold += trial ? 50_000 : profile.startGold
+    // Each watch draws its own loot, so a replay finds different gear.
+    battle.lootSeed = UInt64(truncatingIfNeeded: profile.kills &* 7919 &+ profile.renown &* 104_729 &+ id)
     reward = ""
     haul = nil
   }

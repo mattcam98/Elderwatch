@@ -1,8 +1,9 @@
 import Foundation
 
+/// Uncommon sits below zero so rune rarities, stored as 0–2 in older saves, keep their meaning.
 enum Rarity: Int, Codable, CaseIterable, Comparable {
-  case rare, epic, legendary
-  var name: String { ["Rare", "Epic", "Legendary"][rawValue] }
+  case uncommon = -1, rare, epic, legendary
+  var name: String { ["Uncommon", "Rare", "Epic", "Legendary"][rawValue + 1] }
   static func < (a: Rarity, b: Rarity) -> Bool { a.rawValue < b.rawValue }
 }
 
@@ -84,12 +85,12 @@ enum Level {
   /// What each level opens. Most unlocks are options rather than raw power.
   static func unlocks(_ level: Int) -> [String] {
     switch level {
-    case 2: return ["Guild training", "Rune socket I"]
-    case 3: return ["Discipline talents", "+5 starting gold"]
+    case 2: return ["Helm slot", "Rune socket I"]
+    case 3: return ["Gloves slot", "+5 starting gold"]
     case 4: return ["Heroic roads", "+5 starting gold"]
-    case 5: return ["Mastery talents", "+5 starting gold"]
+    case 5: return ["Mantle slot", "+5 starting gold"]
     case 6: return ["Rune socket II"]
-    case 7: return ["Second relic slot"]
+    case 7: return ["Second charm slot"]
     case 8: return ["+5 starting gold", "Double legendary chance"]
     case 9: return ["Rune socket III"]
     case 10: return ["Heroic wins guarantee a find, epic or better if available"]

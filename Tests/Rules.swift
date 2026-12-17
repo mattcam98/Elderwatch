@@ -75,12 +75,15 @@ import Foundation
       c.settle(roll: 99, chance: 99, pick: 99)
       precondition(c.profile.ore == ore && c.profile.clears.count == id + 1)
     }
-    precondition(c.profile.owned.count == 2 && c.profile.has(.sun) && c.profile.has(.mage))
-    let missing = Relic.allCases.first { !c.profile.owned.contains($0) }!
-    c.profile.equip(missing)
+    precondition(c.profile.has(.sun) && c.profile.armory.worn.count == 2 && c.profile.armory.bag.isEmpty)
+    // The forge commissions a rare at the best item level owned. Delve charms can't be commissioned.
+    let wallet = c.profile.ore
+    let made = c.profile.commission(.charm, perk: .prism)!
+    precondition(made.rarity == .rare && made.perk == .prism && made.ilvl == 10 && made.stats.count == 2)
+    precondition(c.profile.ore == wallet - 20 && c.profile.crafts == 1 && c.profile.armory.bag.count == 1)
+    precondition(c.profile.commission(.charm, perk: .lantern) == nil && c.profile.crafts == 1)
+    precondition(c.profile.commission(.weapon, arm: .staff)?.arm == .staff && c.profile.ore == wallet - 50)
     let ore = c.profile.ore
-    c.profile.equip(missing)
-    precondition(c.profile.ore == ore && c.profile.crafts == 1)
     c.profile.claim(.craft)
     c.profile.claim(.craft)
     precondition(c.profile.ore == ore + 10)
@@ -125,18 +128,21 @@ import Foundation
     precondition(c.battle.mission.delve && c.battle.mission.waves == 12)
     precondition(c.battle.mission.lineup(6).contains(.boss) && !c.battle.mission.lineup(7).contains(.boss))
     precondition(c.profile.slots == 1 && !c.profile.wears(.lantern))
-    c.profile.equip(.lantern)
-    precondition(c.profile.item == .compass)
     c.battle.phase = .won
     c.settle(roll: 99, chance: 99, pick: 99)
-    precondition(c.profile.owned.contains(.lantern) && c.profile.slots == 2 && c.profile.claimed.isEmpty)
+    precondition(c.profile.owns(.lantern) && c.profile.slots == 2 && c.profile.claimed.isEmpty)
+    precondition(c.haul!.drops.contains { $0.name == "Sexton’s Lantern" && $0.rarity == .epic })
     c.depart(9)
     c.battle.phase = .won
     c.settle(roll: 99, chance: 99, pick: 99)
-    precondition(c.profile.owned.isSuperset(of: [.lantern, .ossuary]))
-    c.profile.equip(.lantern)
-    c.profile.equip(.ossuary)
+    precondition(c.profile.owns(.lantern) && c.profile.owns(.ossuary))
+    // A new charm is worn first; the previous one moves to the second slot.
+    for perk in [Perk.lantern, .ossuary] {
+      let id = c.profile.armory.bag.first { $0.perk == perk }!.id
+      c.profile.equip(id)
+    }
     precondition(c.profile.wears(.lantern) && c.profile.wears(.ossuary) && !c.profile.wears(.compass))
+    precondition(c.profile.armory.worn.filter { $0.slot == .charm }.map(\.perk) == [.ossuary, .lantern])
     c.profile.claim(.delve)
     precondition(c.profile.claimed.contains(.delve))
     c.depart(9)
@@ -144,15 +150,35 @@ import Foundation
     c.battle.start()
     c.battle.sell(0, c.profile)
     precondition(c.battle.gold == 140)
-    // Talent tiers have no effect until their rank, and choices are kept per hero.
-    c.profile.choose(1, 1)
-    precondition(c.profile.path(1) == nil)
-    c.profile.renown = 100
-    precondition(c.profile.path(1, is: 1) && c.profile.path(2, is: 0))
-    c.profile.hero = .ranger
-    precondition(c.profile.path(1, is: 0))
-    let saved = try JSONDecoder().decode(Campaign.self, from: JSONEncoder().encode(c))
-    precondition(saved.profile.second == .lantern && saved.profile.paths?[.knight] == [1, 0])
+    // Gear: slots open by level, the weapon only swaps, and replaced items return to the bag.
+    var kit = Profile()
+    var mix = Mix(state: 1)
+    let helm = Item.make(.helm, .epic, ilvl: 20, &mix)
+    precondition(helm.set != nil && helm.stats.count == 2 && Set(helm.stats).count == 2)
+    kit.stow(helm)
+    kit.equip(kit.armory.bag[0].id)
+    precondition(kit.armory.worn.count == 2 && kit.armory.bag.count == 1)  // helms open at level 2
+    kit.renown = 25
+    kit.equip(kit.armory.bag[0].id)
+    precondition(kit.armory.worn.count == 3 && kit.armory.bag.isEmpty)
+    kit.stow(Item.make(.weapon, .epic, ilvl: 20, &mix, arm: .bow, perk: .fletching))
+    kit.equip(kit.armory.bag[0].id)
+    precondition(kit.arm == .bow && kit.wears(.fletching) && kit.armory.bag.map(\.arm) == [.bell])
+    kit.unequip(kit.armory.worn.first { $0.slot == .weapon }!.id)
+    precondition(kit.arm == .bow)
+    kit.unequip(kit.armory.worn.first { $0.slot == .helm }!.id)
+    precondition(kit.armory.bag.count == 2 && kit.pieces(helm.set!) == 0)
+    let scrap = kit.ore
+    kit.salvage(kit.armory.bag.first { $0.slot == .weapon }!.id)
+    precondition(kit.ore == scrap + 1 && kit.armory.bag.count == 1)
+    let saved = try JSONDecoder().decode(Profile.self, from: JSONEncoder().encode(kit))
+    precondition(saved.armory.worn == kit.armory.worn && saved.armory.bag == kit.armory.bag && saved.armory.serial == 4)
+    // Stat lines scale with item level and rarity. Affinity helps only its own family.
+    let grips = Item(slot: .gloves, rarity: .legendary, ilvl: 34, stats: [.might, .affinity, .haste], school: .kiln)
+    precondition([grips.value(.might), grips.value(.affinity), grips.value(.haste), grips.value(.reach)] == [5, 14, 5, 0])
+    precondition(grips.name == "Elder Grips of Might" && grips.lines[1] == "+14% Ember damage")
+    kit.armory.worn.append(grips)
+    precondition(kit.stat(.affinity, .kiln) == 14 && kit.stat(.affinity, .archer) == 0)
     // Combat: each tower's identity, upgrade and status effect, at point-blank range.
     func duel(
       _ t: Tower, _ ranks: [Int] = [0, 0], kinds: [Foe] = [.goblin, .goblin], chill: Double = 0,
@@ -357,7 +383,7 @@ import Foundation
     missed.units[0].shield = 100
     missed.attackState = 33
     var brand = Profile()
-    brand.item = .brand
+    brand.armory.worn.append(Item(slot: .charm, rarity: .epic, ilvl: 10, stats: [], perk: .brand))
     let miss = damage(missed.advance(brand))
     precondition(miss.count == 1 && miss[0].result == .miss && miss[0].amount == 0)
     precondition(missed.units[0].burn == 0 && missed.units[0].last == nil && missed.units[0].shield == 100)
@@ -385,7 +411,9 @@ import Foundation
     precondition(periodic.count == 2 && periodic.allSatisfy { $0.result == .hit })
     var skill = duel(.archer, steps: 0)
     let castHits = damage(skill.cast(starter))
-    precondition(castHits.count == 2 && castHits.allSatisfy { $0.result == .hit && $0.amount == 30 })
+    // The starter bell and compass each carry 3 Focus, so the skill hits 6% harder.
+    precondition(castHits.count == 2 && castHits.allSatisfy { $0.result == .hit && abs($0.amount - 31.8) < 1e-9 })
+    precondition(abs(skill.cooldown - 20 * 0.94) < 1e-9 && skill.lives == 12)
     precondition(skill.attackState == 1)
     var resumedHits = try JSONDecoder().decode(Battle.self, from: JSONEncoder().encode(crit))
     var hidden = Profile()
@@ -496,7 +524,8 @@ import Foundation
     gate.units[0].hp = 0
     precondition(gate.advance(starter).contains { if case .arrival(.golemling) = $0 { true } else { false } })
     let silent = Battle(mission: Mission(id: 5, heroic: true))
-    precondition(silent.silenced && silent.mission.hpScale == Mission(id: 5).hpScale * 1.08)
+    precondition(silent.silenced && silent.mission.gearScale > Mission(id: 5).gearScale)
+    precondition(abs(silent.mission.hpScale / silent.mission.gearScale - Mission(id: 5).hpScale / Mission(id: 5).gearScale * 1.08) < 1e-9)
     precondition(!Quest.delve.met(veteran))
     for (i, threshold) in Level.thresholds.enumerated() where i > 0 {
       precondition(Level.of(threshold - 1) == i && Level.of(threshold) == i + 1)
@@ -570,7 +599,7 @@ import Foundation
     let reset = try JSONDecoder().decode(Campaign.self, from: JSONSerialization.data(withJSONObject: invalid))
     precondition(reset.battle.mission.hard && reset.battle.forts.isEmpty && reset.profile.ore == hero.profile.ore)
     precondition(reset.haul == nil && reset.reward.isEmpty)
-    invalid["version"] = 3
+    invalid["version"] = 4
     let future = try JSONSerialization.data(withJSONObject: invalid)
     precondition((try? JSONDecoder().decode(Campaign.self, from: future)) == nil)
     // Profiles written before the ledger existed still decode.
@@ -594,7 +623,7 @@ import Foundation
     json["version"] = 1
     let migrated = try JSONDecoder().decode(
       Campaign.self, from: JSONSerialization.data(withJSONObject: json))
-    precondition(migrated.version == 2 && migrated.profile.ore == 77)
+    precondition(migrated.version == 3 && migrated.profile.ore == 77)
     precondition(migrated.battle.mission.id == 4 && migrated.battle.forts.isEmpty && migrated.battle.gold == 140)
     // A Siege Ram breaks into four wolves where it falls, and shrugs off stuns and pushback.
     let (rammed, rammedFx) = arena(.kiln, [0, 2], kinds: [.ram], steps: 2) { $0.hp = 1 }
@@ -662,6 +691,182 @@ import Foundation
     veil.units = [Unit(id: 1, kind: .shade, maxHP: 50, hp: 50, distance: veil.layout.paths[0].length)]
     _ = veil.advance(Profile())
     precondition(veil.breach?.unseen == true && veil.diagnosis.contains("Hawkeye"), veil.diagnosis)
+    try gear(open, duel, damage)
     print("Levels, runes, reactions, new foes, heroics, placement, paths, combat, rewards, losses, idle cap and mid-wave restore passed")
   }
+  /// Gear in battle, loot drops, settlement and the version 2 migration.
+  static func gear(
+    _ open: Point, _ duel: (Tower, [Int], [Foe], Double, Double, Int, Aim?) -> Battle,
+    _ damage: ([Effect]) -> [Damage]
+  ) throws {
+    func fight(_ t: Tower, _ ranks: [Int] = [0, 0], kinds: [Foe] = [.goblin]) -> Battle {
+      duel(t, ranks, kinds, 0, 500, 0, nil)
+    }
+    func wearing(_ items: [Item]) -> Profile {
+      var p = Profile()
+      p.armory.worn += items
+      return p
+    }
+    func armour(_ set: GearSet, _ count: Int) -> [Item] {
+      [Slot.helm, .gloves, .mantle].prefix(count).map { Item(slot: $0, rarity: .epic, ilvl: 10, stats: [], set: set) }
+    }
+    let plain = Profile()
+    // Might and the family's affinity multiply tower damage.
+    let strong = wearing([Item(slot: .gloves, rarity: .legendary, ilvl: 34, stats: [.might, .affinity], school: .archer)])
+    var a = fight(.archer), b = fight(.archer)
+    let (base, boosted) = (damage(a.advance(plain))[0], damage(b.advance(strong))[0])
+    precondition(base.result == boosted.result && abs(boosted.amount - base.amount * 1.19) < 1e-9)
+    // Reach, haste and fortune.
+    let rich = wearing([Item(slot: .helm, rarity: .rare, ilvl: 20, stats: [.fortune, .reach])])
+    precondition(Battle().clearGold(rich) == Battle().clearGold(plain) + 4)
+    precondition(abs(Battle().reach(.archer, at: open, rich) / Battle().reach(.archer, at: open, plain) - 1.02) < 1e-9)
+    let quick = wearing([Item(slot: .gloves, rarity: .legendary, ilvl: 34, stats: [.haste])])
+    var hasted = fight(.archer)
+    _ = hasted.advance(quick)
+    precondition(abs(hasted.forts[0].timer - Tower.archer.delay / 1.05) < 1e-9)
+    // Precision adds critical points to every attack.
+    let precise = wearing([Item(slot: .helm, rarity: .uncommon, ilvl: 10, stats: [.precision])])
+    precondition(precise.stat(.precision) == 1)
+    // Huntsman: 175% criticals with two pieces, and 5 more critical points for Archers and Ballistae with three.
+    var hunted = fight(.archer)
+    hunted.attackState = 29
+    let sure = damage(hunted.advance(wearing(armour(.huntsman, 3))))
+    precondition(sure[0].result == .critical && abs(sure[0].amount - 12 * 1.75) < 1e-9)
+    precondition(Quest.hoard.met(wearing(armour(.huntsman, 3))) && !Quest.hoard.met(wearing(armour(.huntsman, 2))))
+    // Rimeward lengthens chill; Pyre strengthens burns and blight.
+    var cold = fight(.rime)
+    _ = cold.advance(wearing(armour(.rimeward, 2)))
+    precondition(abs(cold.units[0].chill - 2.4 * 1.3) < 1e-9)
+    var pyre = fight(.kiln, [1, 0])
+    _ = pyre.advance(wearing(armour(.pyre, 2)))
+    precondition(pyre.units[0].burnDPS == 10)
+    // Bellwarden: 2 s off the skill with two pieces; 30% harder with three.
+    let starterFocus = 0.94
+    var ward = fight(.archer, kinds: [.goblin, .goblin])
+    ward.lives = 5
+    let rung = damage(ward.cast(wearing(armour(.bellwarden, 3))))
+    precondition(abs(ward.cooldown - 18 * starterFocus) < 1e-9 && ward.lives == 7)
+    precondition(rung.allSatisfy { abs($0.amount - 30 * 1.06 * 1.3) < 1e-9 })
+    // The weapon sets the skill: a bow volleys the first four foes; Fletching hits every foe for less.
+    var bowman = Profile()
+    bowman.armory.worn[0] = Item(id: 1, slot: .weapon, rarity: .rare, ilvl: 10, stats: [], arm: .bow)
+    let six = [Foe](repeating: .goblin, count: 6)
+    var volley = fight(.archer, kinds: six)
+    precondition(damage(volley.cast(bowman)).map(\.amount).filter { $0 > 100 }.count == 4)
+    bowman.armory.worn[0].perk = .fletching
+    var fletched = fight(.archer, kinds: six)
+    precondition(damage(fletched.cast(bowman)).count == 6 && volley.lives == 12)
+    // Focus recharge stops at half.
+    let sage = wearing((0..<4).map { _ in Item(slot: .helm, rarity: .legendary, ilvl: 34, stats: [.focus]) })
+    var calm = fight(.archer)
+    _ = calm.cast(sage)
+    precondition(sage.stat(.focus) > 50 && abs(calm.cooldown - 10) < 1e-9)
+
+    // Loot: drops come from the watch's own seed, never the combat stream, and bosses always drop.
+    var spoils = Battle(mission: Mission(id: 2))
+    spoils.phase = .fighting
+    spoils.wave = 10
+    spoils.units = [Unit(id: 5, kind: .boss, maxHP: 10, hp: 0, distance: 10)]
+    let fx = spoils.advance(plain)
+    let item = spoils.found!.first!
+    precondition(spoils.found!.count == 1 && item.rarity >= .rare && item.ilvl == 14 && spoils.attackState == nil)
+    precondition(fx.contains { if case .loot(_, let r) = $0 { r == item.rarity } else { false } })
+    // Past the Pilgrimages a boss drops set armour that completes the set closest to finished.
+    let closest = wearing(armour(.huntsman, 2)).setPiece(9, ilvl: 15, rarity: .rare)
+    precondition(closest.set == .huntsman && closest.slot == .mantle && closest.rarity == .epic)
+    let pending = wearing(armour(.pyre, 1)).setPiece(9, ilvl: 15, rarity: .legendary, pending: [closest])
+    precondition(pending.set == .huntsman && pending.rarity == .legendary)
+    var lord = Battle(mission: Mission(id: 3))
+    lord.phase = .fighting
+    lord.wave = 10
+    lord.units = [Unit(id: 5, kind: .boss, maxHP: 10, hp: 0, distance: 10)]
+    _ = lord.advance(wearing(armour(.rimeward, 1)))
+    precondition(lord.found!.first!.set == .rimeward && lord.found!.first!.slot != .helm)
+    // Replays find different gear; the same seed finds the same gear.
+    func haul(_ seed: UInt64) -> [Item] {
+      var b = Battle(mission: Mission(id: 3))
+      b.lootSeed = seed
+      b.phase = .fighting
+      b.wave = 4
+      b.pending = [.goblin]
+      b.spawnIn = 100
+      b.units = (1...600).map { Unit(id: $0, kind: .goblin, maxHP: 10, hp: 0, distance: 10) }
+      _ = b.advance(plain)
+      return b.found ?? []
+    }
+    precondition(haul(7) == haul(7) && haul(7) != haul(8))
+    precondition((1...10).contains(haul(7).count) && haul(7).allSatisfy { $0.ilvl == 15 })
+    // Rarity odds by band, and what each rarity carries.
+    var tally = [Rarity: Int]()
+    for s in 0..<10_000 {
+      let it = Item.roll(UInt64(s), ilvl: 10, band: 0)
+      tally[it.rarity, default: 0] += 1
+      precondition(it.stats.count == it.rarity.lines && Set(it.stats).count == it.stats.count)
+      precondition(it.stats.contains(.affinity) == (it.school != nil) && !it.name.isEmpty)
+      switch it.slot {
+      case .charm: precondition(it.perk != nil && (it.rarity >= .epic || !it.perk!.epic))
+      case .weapon: precondition(it.arm != nil && (it.perk == nil) == (it.rarity < .epic) && (it.perk.map { $0.arm == it.arm } ?? true))
+      default: precondition((it.set != nil) == (it.rarity >= .epic) && it.perk == nil)
+      }
+    }
+    precondition(tally[.legendary] == nil && abs(tally[.uncommon]! - 7000) < 250 && abs(tally[.epic]! - 400) < 80, "\(tally)")
+    precondition(Item.roll(3, ilvl: 30, band: 4, floor: .epic).rarity >= .epic)
+    precondition(Mission(id: 9).lootFloor(.boss, wave: 12) == .epic && Mission(id: 9).lootFloor(.boss, wave: 6) == .rare)
+    precondition(Mission(id: 9).itemLevel(1) == 25 && Mission(id: 8, heroic: true).itemLevel(1) == 29)
+    precondition(Mission(id: 0, vigil: true).itemLevel(30) == 30)
+
+    // Settlement keeps finds even in defeat, and salvages them once the bag is full.
+    var trip = Campaign()
+    trip.depart(0)
+    trip.battle.found = [item]
+    trip.battle.phase = .lost
+    trip.settle(roll: 99, chance: 99, pick: 0)
+    precondition(trip.profile.armory.bag.count == 1 && trip.haul!.drops.map(\.name) == [item.name])
+    precondition(trip.reward.contains(item.rarity.name + " find • " + item.name))
+    trip.profile.armory.bag += [Item](repeating: item, count: Gear.capacity - 1)
+    trip.depart(0)
+    trip.battle.found = [item, item]
+    trip.battle.phase = .lost
+    let ore = trip.profile.ore
+    trip.settle(roll: 99, chance: 99, pick: 0)
+    precondition(trip.profile.armory.bag.count == Gear.capacity && trip.profile.ore == ore + 2 * item.rarity.salvage)
+    precondition(trip.haul!.notes.contains { $0.hasPrefix("Bag full") })
+    // The training yard drops nothing.
+    var yard = Battle(mission: Mission(id: 0, vigil: true, trial: true))
+    yard.phase = .fighting
+    yard.units = [Unit(id: 1, kind: .boss, maxHP: 1, hp: 0, distance: 1)]
+    _ = yard.advance(plain)
+    precondition(yard.found == nil)
+
+    // A version 2 save: the Mage selected with her second talent, the Knight's Tithe, three relics.
+    var legacy = Campaign()
+    legacy.profile.clears = [0, 1, 9]
+    legacy.profile.renown = 60
+    var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(legacy)) as! [String: Any]
+    var profile = json["profile"] as! [String: Any]
+    profile["gear"] = nil
+    profile["hero"] = "mage"
+    profile["talents"] = ["mage", 1]
+    profile["paths"] = ["knight", [1, 0]]
+    profile["owned"] = ["compass", "prism", "lantern"]
+    profile["item"] = "prism"
+    profile["second"] = "lantern"
+    profile["training"] = 1
+    profile["misses"] = 2
+    json["profile"] = profile
+    json["version"] = 2
+    let moved = try JSONDecoder().decode(Campaign.self, from: JSONSerialization.data(withJSONObject: json)).profile
+    let g = moved.armory
+    precondition(moved.face == .mage && moved.wardenName == "Nima" && moved.arm == .staff && moved.wears(.thaw))
+    precondition(g.worn.map(\.slot) == [.weapon, .charm, .charm] && moved.wears(.prism) && moved.wears(.lantern))
+    precondition(g.worn[1].perk == .prism && g.worn[2].rarity == .epic && g.worn[1].rarity == .rare)
+    precondition(g.bag.contains { $0.arm == .bell && $0.perk == .tithe && $0.rarity == .epic })
+    precondition(g.bag.contains { $0.arm == .bow && $0.perk == .quickdraw } && g.bag.contains { $0.perk == .compass })
+    precondition(g.worn.allSatisfy { $0.ilvl == 25 } && Set((g.worn + g.bag).map(\.id)).count == 6 && g.serial == 6)
+    // Migration runs once: the next load keeps the gear as saved.
+    let again = try JSONDecoder().decode(Campaign.self, from: JSONEncoder().encode(
+      try JSONDecoder().decode(Campaign.self, from: JSONSerialization.data(withJSONObject: json))))
+    precondition(again.profile.armory.worn == g.worn && again.version == 3)
+  }
+
 }

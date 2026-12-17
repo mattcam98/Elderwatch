@@ -19,9 +19,10 @@ enum Land: String, Codable, CaseIterable {
   /// The extra rule on a Heroic replay.
   var heroic: String {
     ["Iron toll • arrows deal 40% less, Wardens doubled", "Ashfall • foes can’t burn, Menders doubled",
-     "Silent choir • no hero skills, Wisps doubled"][index]
+     "Silent choir • no Warden skill, Wisps doubled"][index]
   }
-  var loot: [Relic] { [[.lantern, .ossuary], [.censer, .brand], [.fork, .shard]][index] }
+  /// The epic charms each delve guarantees.
+  var loot: [Perk] { [[.lantern, .ossuary], [.censer, .brand], [.fork, .shard]][index] }
   var depths: String {
     [
       "Moll keeps a ledger of unpaid tolls. The names inside still whisper.",
@@ -50,7 +51,7 @@ struct Mission: Codable, Equatable {
   var sandbox: Bool { trial == true }
   var land: Land { Land.allCases[id % 3] }
   var tier: Int { id / 3 }
-  // Missions 9–11 are delves: two bosses, a hostile rule and a guaranteed epic relic.
+  // Missions 9–11 are delves: two bosses, a hostile rule and a guaranteed epic charm.
   var delve: Bool { !vigil && tier == 3 }
   var place: String { delve ? land.delve : land.name }
   var lord: String { delve ? land.lord : land.boss }
@@ -78,8 +79,15 @@ struct Mission: Codable, Equatable {
     (delve
       ? [1.2, 1.5, 1.5][land.index]
       : 1.2 + Double(land.index) * 0.1 + (tier == 2 ? 0.12 : 0))
-      // Silent choir removes the hero and doubles fliers, so scale its health more gently.
+      // Silent choir removes the skill and doubles fliers, so scale its health more gently.
       * (hard ? (land == .vault ? 1.08 : 1.2) : 1)
+      * gearScale
+  }
+  /// Foes are tuned for the gear a Warden has found by this road: the starter kit on the first road,
+  /// uncommon finds on the other Pilgrimages, a rare kit from the Night watches, epics beyond.
+  /// Harder bands expect better gear. Tuned with Tests/Balance.swift.
+  var gearScale: Double {
+    id == 0 && !hard && !vigil ? 1 : 1 + 0.13 * [0.5, 1, 1.5, 1.75, 1.75][band(1)]
   }
   /// New foes arrive in campaign order: Wardens on the second road, Wisps on the third,
   /// rams from the second Night watch and Menders from the fifth road. Vigils and delves field all of them.
@@ -173,6 +181,17 @@ struct Mission: Codable, Equatable {
     default: return file
     }
   }
+  /// How rich this road's loot is: 0 on a Pilgrimage up to 4 deep in a vigil.
+  func band(_ wave: Int) -> Int {
+    vigil ? min(4, wave / 6) : hard ? tier + 1 : tier
+  }
+  /// Item level of a drop: better rarities and stronger lines on harder roads and later lands.
+  func itemLevel(_ wave: Int) -> Int { 10 + 5 * band(wave) + 2 * land.index }
+  /// Bosses always drop. Lords, Heroic bosses and late vigil bosses drop epic or better.
+  func lootFloor(_ foe: Foe, wave: Int) -> Rarity {
+    guard foe == .boss else { return .uncommon }
+    return (delve && wave == waves) || hard || (vigil && wave >= 12) ? .epic : .rare
+  }
   var ending: String {
     if delve {
       return [
@@ -247,87 +266,6 @@ enum Foe: String, Codable, CaseIterable {
   /// Damage taken from arrows.
   var armour: Double { [1, 1, 0.42, 1, 1, 0.7, 1, 1, 1, 0.42][index] }
   var bounty: Int { [3, 3, 3, 3, 3, 1, 4, 3, 4, 10][index] }
-}
-
-enum Hero: String, Codable, CaseIterable {
-  case knight, ranger, mage
-  var index: Int { Self.allCases.firstIndex(of: self)! }
-  var name: String { ["Mara", "Orrin", "Nima"][index] }
-  var role: String { ["Human • Warden", "Briarfolk • Ranger", "Riverborn • Seer"][index] }
-  var spell: String { ["Bellstrike", "Volley", "Stillwater"][index] }
-  var effect: String {
-    [
-      "Deal 30 to all foes and stun for 2s. Bosses and rams resist stuns.",
-      "Hit the first 4 foes for 100 each.",
-      "Chill foes for 6s. Deal 90 to those already chilled.",
-    ][index]
-  }
-  // Tier II (rank 3) and tier III (rank 5) of the talent tree. Each is a free, reversible choice.
-  var paths: [[(name: String, perk: String)]] {
-    [
-      [
-        [("Bulwark", "Bellstrike stuns for 3.5s."), ("Tithe", "+1 gold per foe struck.")],
-        [
-          ("Toll of Ages", "Bellstrike deals 150 more to bosses."),
-          ("Resonance", "Bellstrike chills foes for 4s."),
-        ],
-      ],
-      [
-        [("Quickdraw", "Volley recharges 5s sooner."), ("Bounty", "Volley kills pay 3 more gold.")],
-        [("Pinning", "Volley targets are stunned for 1.5s."), ("Snare", "Volley targets are chilled for 4s.")],
-      ],
-      [
-        [
-          ("Deep Cold", "Towers deal 15% more to chilled foes."),
-          ("Undertow", "Stillwater pushes foes back."),
-        ],
-        [
-          ("Frostbite", "Frost doubles chill duration."),
-          ("Wellspring", "Stillwater recharges 4s sooner."),
-        ],
-      ],
-    ][index]
-  }
-  var talents: [String] {
-    [["Shelter", "Resound"], ["Deadeye", "Fletching"], ["Winter", "Thaw"]][index]
-  }
-  var perks: [String] {
-    [
-      ["Bellstrike restores 2 hearts.", "Double Bellstrike damage."],
-      ["Volley deals double damage to bosses.", "Volley hits every foe for 65."],
-      ["Stillwater freezes for 3s.", "Stillwater hits all foes for 90."],
-    ][index]
-  }
-}
-
-enum Relic: String, CaseIterable, Codable {
-  case compass, resin, prism, crown, feather, echo
-  case lantern, ossuary, censer, brand, fork, shard
-  var index: Int { Self.allCases.firstIndex(of: self)! }
-  /// Epic relics only drop in delves and cannot be forged.
-  var epic: Bool { index >= 6 }
-  var name: String {
-    [
-      "Brass Compass", "Pitch Ring", "Rime Prism", "Sun Crown", "Gale Feather", "Quiet Bell",
-      "Sexton’s Lantern", "Ossuary Charm", "Ashen Censer", "Prior’s Brand", "Tuning Fork",
-      "Choir Shard",
-    ][index]
-  }
-  var perk: String {
-    [
-      "All towers gain 12% range.", "Ember blast radius +50%.",
-      "Arrows deal +60% to chilled foes.", "Dawn deals double damage to bosses.",
-      "Storm jumps to 2 extra foes.", "Skills recharge 5s sooner.",
-      "Ember blasts chill for 1.5s.", "Sell towers for full price.",
-      "Storm lightning stuns for 0.4s.", "Arrows ignore armour and burn for 2s.",
-      "Dawn strikes a second foe.", "+15 gold per cast.",
-    ][index]
-  }
-  var symbol: String {
-    [
-      "safari.fill", "flame.fill", "snowflake", "crown.fill", "wind", "bell.fill",
-      "moon.stars.fill", "seal.fill", "bolt.fill", "shield.fill", "tuningfork", "diamond.fill",
-    ][index]
-  }
-  var cost: Int { epic ? 0 : [0, 14, 20, 24, 28, 40][index] }
+  /// Chance in a thousand to drop gear. A ten-wave road finds three or four items.
+  var loot: Int { [5, 5, 12, 8, 1000, 2, 10, 8, 10, 150][index] }
 }
