@@ -149,3 +149,20 @@ Reduced-size captures. Battle, Atlas, Placing and Upgrades come from the placeme
 - Type-checked and built Debug for iPhone 17 (iOS 27.0). In the simulator, checked the Heroes › Towers roster (removing Storm and adding the Ballista updated the shop), built a Ballista and saw its bolt and pierce damage on wave 1. Reviewed the rank sheets and rune marks as images.
 - Xcode UI tests passed (5 of 5) on iPhone 17 with iOS 27.0, including the full Thornvale campaign and socketing a rune through the new detail card. The build tested predates one text change, the Belfry's shop hint.
 - Not yet checked: the Thorn and Belfry effects in battle, the eight-row Runes grid on screen, `-parade2`, the roster at accessibility text sizes, and the Tower ranks preview image (not regenerated).
+
+## Blender art pass • 17 December 2026
+
+Done on Windows (RTX 5090, Blender 5.2 with OptiX, Swift 6.4 for Windows). No Xcode build or simulator run was possible, so every SpriteKit and SwiftUI change below is unverified.
+
+- Every tower family, rank and specialisation, all eight foes, the three heroes, the coin, the loot chest and the three battlefields were rebuilt as low-poly Blender models and rendered through `Tools/art.py`. Each tower sheet was checked in colour and greyscale (base, both branches to rank 3 and the mixed cells). Every family's two rank-3 branches differ in silhouette. Foes were checked as strips in colour and greyscale. The whole set was composited on the baked Thornvale at gameplay scale and at 390-point phone @1x (`python Tools/art.py review`).
+- `Rules`, `Recruits`, `Pacing` and `RunPacing` compiled and passed with `swiftc` on Windows. `Balance` crashed at start-up on Windows because `setvbuf` with a zero-size line buffer is an invalid parameter in the Windows CRT. It now runs unbuffered and passes.
+
+### Still to check on the Mac
+
+1. `xcodegen` then build: Field.swift (`walk`, `pace`, baked terrain), WatchView.swift (Atlas thumbnail from the bake), World.swift (`Foe.art` for the warden and mender).
+2. The 12 new resources are in the bundle (`land-*.jpg`, `walk-*.png`, `warden.png`, `mender.png`).
+3. In battle: walk cycles play at a sensible cadence for slow (golem, boss) and fast (wolf) foes, mirrored foes still face their direction of travel, the Warden switches to the broken-shield frames when its shield breaks, and reduced motion holds frame 0.
+4. Terrain: each land lines up with its lanes, water, chasms and build grid. Check the shaded no-build overlay against the baked roads, and the delve multiply overlay on top of the bake.
+5. Tower sprite anchors and the game's offset shadow against the baked lighting (key light from upper left; baked shadows fall to the right and up).
+6. Memory and frame rate on a device with a late wave and the boss: three 1086 × 1448 terrain textures are never resident together (the cache keeps one), but each rank sheet is 768 × 672.
+7. UI tests (5 of 5), then regenerate Docs/Preview screenshots, which still show the old art.

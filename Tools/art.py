@@ -71,6 +71,7 @@ def shrink(img, size):
     chans = [Image.fromarray(pre[..., k]).resize(size, Image.LANCZOS) for k in range(4)]
     p = np.dstack([np.asarray(c) for c in chans])
     p = np.clip(p, 0, 1)
+    p[p[..., 3] < 0.05] = 0  # denoise leaves faint specks across the transparent background
     rgb = np.where(p[..., 3:] > 1e-4, p[..., :3] / np.maximum(p[..., 3:], 1e-4), 0)
     return Image.fromarray((np.clip(np.dstack([rgb, p[..., 3:]]), 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA")
 

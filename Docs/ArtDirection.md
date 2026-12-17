@@ -26,6 +26,14 @@ All renders come from [Tools/Blender](../Tools/Blender) through `python Tools/ar
 - Towers: 192 × 224 cells, ground point 40 px up, 3.3 world units across. A footprint is about 1.85 units. Keep models under 3.7 units tall so rank 3 stays inside the cell. Sheet order matches `Fort.rankPairs`.
 - Foes: square frames, ground at 12% of the height, facing +X (right) and turned 25° towards the camera. The field mirrors them for leftward lanes.
 - Render at 2× and downsample in premultiplied space.
+- Foe strips: `walk-<name>.png`, square frames left to right, one continuous phase so the last frame loops into the first. Field plays the whole cycle in the time it takes to walk half a body width. The Warden has 8 frames: 0–3 shield intact, 4–7 broken.
+- Lands: Tools/Blender/lands/land.py bakes 1086 × 1448 from `.art/maps.json`, with the camera tilted 30° from vertical and ground stretched so map points land on their pixels. Art.py adds portal-coloured entry fog and a vignette, then saves JPEG quality 90.
+
+## Known kit limits
+
+- `stone*`, `slate` and `ember_rock` get masonry courses and `violet` and `plum` a crystal pattern. Creatures use their own tones (`foes/walkrig.tone`, `foes/stride.plain`) so they do not look like brick walls or cracked glass.
+- `arc` and `heal` glows at full strength blow out on anything larger than a few pixels; foes use softer local glows.
+- Weak cells to revisit: Frost B3's glacier crown reads as a cloud, Ember B1's mortar is small, the Belfry's base bell is dark inside its arch at phone size, and the Golem's near fist hides its legs.
 
 ## Palette roles
 
