@@ -171,7 +171,7 @@ struct Battle: Codable {
   var diagnosis: String {
     guard let b = breach else { return "Build near a crossing to cover both lanes." }
     let health = Int((b.health * 100).rounded())
-    if b.foe == .boss { return "\(mission.lord) reached the gate at \(health)% health. Save a skill and stack damage near the gate." }
+    if b.foe == .boss { return "\(wave == mission.waves ? mission.lord : mission.land.boss) reached the gate at \(health)% health. Save a skill and stack damage near the gate." }
     if b.unseen { return "\(b.foe.name)s slipped past unseen. Dawn and Hawkeye Archers can spot them." }
     if b.foe.flies && forts.allSatisfy({ $0.kind == .kiln || $0.kind == .rime }) {
       return "Wisps flew over. Ember and Frost can’t reach the sky."
@@ -472,7 +472,7 @@ struct Battle: Codable {
         if units[i].chill > 0 || !first { applyDamage(i, 90, &events) }
         if first { stun(i, 3) }
         chill(i, 6, p, &events)
-        if p.path(1, is: 1) { units[i].distance = max(0, units[i].distance - 90) }
+        if p.path(1, is: 1), !units[i].kind.heavy { units[i].distance = max(0, units[i].distance - 90) }
       }
     }
     if p.hero == .ranger && p.path(1, is: 1) {
@@ -512,7 +512,7 @@ struct Battle: Codable {
           let hp = Foe.wolf.hp * u.maxHP / Foe.ram.hp
           born.append(
             Unit(id: serial, kind: .wolf, maxHP: hp, hp: hp, lane: u.lane,
-              distance: max(0, u.distance + offset), stun: 0.5))
+              distance: min(max(0, u.distance + offset), route(u).length - 1), stun: 0.5))
         }
       }
       if u.kind == .golem {
@@ -578,7 +578,8 @@ struct Battle: Codable {
     spawnIn -= dt
     if spawnIn <= 0, !pending.isEmpty {
       let kind = pending.removeFirst()
-      let k = mission.totalArrivals(wave) - pending.count - 1
+      // A queue restored from an older save can be longer than the current lineup.
+      let k = max(0, mission.totalArrivals(wave) - pending.count - 1)
       serial += 1
       let hp = mission.spawnHealth(kind, wave: wave)
       // Groups of three alternate between lanes. A tight pack keeps to one lane.

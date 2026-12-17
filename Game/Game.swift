@@ -479,7 +479,7 @@ extension Game {
       // The first sighting already announces itself, so the rumble starts from the second.
       if case .arrival(.ram) = event, run.profile.book.seen.contains("foe.ram") { feedback("rumble", haptic: true) }
       if case .crack = event { feedback("crack", haptic: true) }
-      if case .arrival(let kind) = event, run.profile.discover("foe." + kind.rawValue) {
+      if case .arrival(let kind) = event, !run.battle.mission.sandbox, run.profile.discover("foe." + kind.rawValue) {
         announce("New foe • " + kind.hint, for: 3.5)
         if kind != .boss { feedback("rare") }
       }
@@ -488,7 +488,8 @@ extension Game {
         lastReact = ticks
         Task { await audio.play("react") }
       }
-      if run.profile.discover("reaction." + r.rawValue) {
+      // The training yard gives no rewards, so its sightings are not recorded.
+      if !run.battle.mission.sandbox, run.profile.discover("reaction." + r.rawValue) {
         announce("\(r.name) • +5 renown", for: 3.5)
         feedback("epic", haptic: true)
       }

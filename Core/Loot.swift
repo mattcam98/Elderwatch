@@ -37,7 +37,7 @@ enum Rune: String, Codable, CaseIterable {
     [
       "Arrows bounce to a second foe for 35% damage.",
       "Every 6th volley sears the main target for 3s. Arrows pierce its armour.",
-      "All Archers share a lance every 8s. It deals 50 in a line and pushes back all but bosses.",
+      "All Archers share a lance every 8s. It deals 50 in a line and pushes back all but bosses and rams.",
       "Ember blasts burn for 12 damage per second.",
       "A second blast hits a separate group for 60% damage.",
       "Burning foes explode on death and ignite nearby foes.",

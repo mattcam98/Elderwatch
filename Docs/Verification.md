@@ -13,6 +13,8 @@ Verified here:
 - A model of the Thornvale UI test (eight Archers over waves 1–4, then one Marksman rank per Archer before each later wave) wins wave 8 with 4 hearts.
 - Ram sprites: rendered, cropped with a shared box (both 312 × 280) and inspected against the painted foes on the field colour. `crack.wav` and `rumble.wav` were inspected as waveforms. Regenerating `Tools/Cues.py` left every existing cue byte-identical.
 - An independent read-through of every Game/ and UITests change found no compile errors, no missing `switch` cases and matching accessibility identifiers. Its three minor suggestions were applied.
+- A second independent audit of the whole change set found one crash and fixed it: a vigil save made before this pass and restored early in a ram wave held a longer queue than the new lineup, which gave a negative lane. Spawning now clamps the index, and Rules reproduces the case and failed before the fix. Also fixed: wolves from a ram broken at the gate no longer appear past it, the training yard no longer records sightings or pays renown for them, a delve's mid-boss is named correctly in the diagnosis, the Mage's pushback spares heavy foes, and three upgrade texts now mention rams. The parallel sweep was confirmed free of shared mutable state.
+- Known and accepted: a save from before this pass, restored during its old final boss wave, finishes that boss and then continues to the new, longer road.
 
 Needs a Mac, simulator or iPhone:
 

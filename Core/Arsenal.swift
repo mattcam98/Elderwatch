@@ -70,7 +70,7 @@ enum Tower: String, Codable, CaseIterable {
           Upgrade(name: "Cinderfield", perk: "Leaves fire for 3s. Deals 24 per second.", cost: 220),
         ],
         [
-          Upgrade(name: "Heavy Shot", perk: "+60% damage to golems and bosses.", cost: 60),
+          Upgrade(name: "Heavy Shot", perk: "+60% damage to golems, rams and bosses.", cost: 60),
           Upgrade(name: "Concussion", perk: "Stuns for 0.35s. Bosses and rams resist.", cost: 110),
           Upgrade(name: "Meteor", perk: "Every 10s, hit the strongest foe for 320.", cost: 240),
         ],
@@ -80,7 +80,7 @@ enum Tower: String, Codable, CaseIterable {
         [
           Upgrade(name: "Deep Chill", perk: "Slows foes by 65% instead of 50%.", cost: 45),
           Upgrade(name: "Brittle", perk: "Chilled foes take 20% more damage.", cost: 95),
-          Upgrade(name: "Shatter", perk: "Shatters chilled foes below 15% HP. Spares bosses.", cost: 190),
+          Upgrade(name: "Shatter", perk: "Shatters chilled foes below 15% HP. Spares bosses and rams.", cost: 190),
         ],
         [
           Upgrade(name: "Wide Pulse", perk: "+30% range.", cost: 50),

@@ -619,6 +619,22 @@ import Foundation
     let renown = yard.profile.renown
     yard.settle(roll: 0, chance: 0, pick: 0)
     precondition(yard.profile.renown == renown && yard.haul == nil)
+    // An older save can restore a longer queue than the current lineup; spawning must stay on the road.
+    var stale = Battle(mission: Mission(id: 0, vigil: true))
+    stale.forts = [Fort(kind: .archer, at: Point(0, 0))]
+    stale.wave = 9; stale.start()
+    precondition(stale.wave == 10 && stale.mission.formation(10) == .carrier)
+    stale.pending = [Foe](repeating: .goblin, count: stale.mission.totalArrivals(10) + 6)
+    for _ in 0..<60 { _ = stale.advance(Profile()) }
+    precondition(!stale.units.isEmpty && stale.units.allSatisfy { $0.lane >= 0 })
+    // A ram broken at the gate does not spill wolves past it.
+    var brink = Battle(mission: Mission(id: 4))
+    brink.forts = [Fort(kind: .archer, at: Point(0, 0))]
+    brink.wave = 9; brink.start(); brink.pending = []
+    let end = brink.layout.paths[0].length
+    brink.units = [Unit(id: 1, kind: .ram, maxHP: 1, hp: 0, lane: 0, distance: end - 5)]
+    _ = brink.advance(Profile())
+    precondition(brink.units.contains { $0.kind == .wolf } && brink.units.allSatisfy { $0.distance < end } && brink.lives == 12)
     // Rank 2 is the commitment: the preview warns that it caps the other path.
     var fork = Fort(kind: .archer, at: Point(0, 0))
     precondition(!fork.locks(0))

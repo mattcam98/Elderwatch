@@ -82,7 +82,7 @@ struct Mission: Codable, Equatable {
       * (hard ? (land == .vault ? 1.08 : 1.2) : 1)
   }
   /// New foes arrive in campaign order: Wardens on the second road, Wisps on the third,
-  /// Rams and Menders from the Night watches. Vigils and delves field all of them.
+  /// rams from the second Night watch and Menders from the fifth road. Vigils and delves field all of them.
   var stage: Int { vigil || delve || hard ? 9 : id }
   func isBoss(_ wave: Int) -> Bool {
     vigil ? wave % 3 == 0 : wave == waves || (delve && wave == 6)
