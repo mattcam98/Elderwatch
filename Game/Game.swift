@@ -418,7 +418,7 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
     // Once a gesture becomes a drag it stays one, so the ghost doesn't jump back under the finger.
     if ghost == nil { dragging = false; prepareHaptics() }
     dragging = dragging || moved
-    let spot = dragging ? Point(p.x, p.y - 110) : p
+    let spot = settle(t, dragging ? Point(p.x, p.y - 110) : p)
     ghost = spot
     if ended {
       ghost = nil
@@ -433,6 +433,21 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
       return
     }
     field.drawGhost()
+  }
+  /// Forgiveness for fingers: a spot just off open ground (a road edge, a tree, a neighbour's
+  /// footprint) moves to the nearest buildable point within a few map units. The ghost shows
+  /// the moved spot, so what you see is where the tower lands.
+  private func settle(_ t: Tower, _ p: Point) -> Point {
+    let b = run.battle
+    if b.canPlace(t, at: p) { return p }
+    for r in Swift.stride(from: 8.0, through: 32, by: 8) {
+      let found = (0..<12).map { k -> Point in
+        let a = Double(k) * .pi / 6
+        return Point(p.x + cos(a) * r, p.y + sin(a) * r)
+      }.first { b.canPlace(t, at: $0) }
+      if let found { return found }
+    }
+    return p
   }
   private func placementProblem(_ t: Tower, _ p: Point) -> String {
     let b = run.battle

@@ -46,3 +46,40 @@ Log for the pass based on the Bloons TD design study. Update it after each step.
 ## Open (needs Apple hardware or people)
 
 See [Verification](Verification.md#formations-siege-ram-and-training-yard--17-december-2026): build and UI tests on macOS, ram readability in motion, audio levels, device FPS, thermals and battery, human playtests of run length and the first Shade wave.
+
+## Native iPhone pass (MacBook, 17 December 2026)
+
+Toolchain: Xcode 27.3 (27C47), iOS 27.0 Simulator, iPhone 16 Pro (iOS 27.3) paired over Wi-Fi. Signing team `FLULF65XYA`, now set in the project. Measurements are in [Verification](Verification.md#native-iphone-pass--17-december-2026).
+
+### How to resume
+
+- Build and install on the paired iPhone over Wi-Fi: `xcodebuild -project Elderwatch.xcodeproj -scheme Elderwatch -configuration Release -destination 'id=<device id>' -allowProvisioningUpdates build`, then `xcrun devicectl device install app --device <device id> <path to Elderwatch.app>`. `xcrun devicectl list devices` lists device ids.
+- Profile the worst case on a device with a Debug build and `SWIFT_OPTIMIZATION_LEVEL=-O`, launched with `-stress -meter`. `xcrun xctrace record --template 'Time Profiler' --device <id> --attach Elderwatch` works over Wi-Fi when the game is already running.
+- `-draws` shows SpriteKit's draw, node and fps counters.
+
+### Decisions
+
+- **Proportional board.** The 1086 × 1448 board used to stretch to fit the field, by 23% on an iPhone SE and 8% on an iPhone 17. The scene now takes the view's aspect, a camera centres the board, and the spare edge shows the board's own edge mirrored and dimmed. Lanes continue past the frame and foes walk in from it. Margins at the computed field size: SE 3 about 35 pt a side, 13 mini and 17 about 8–15 pt, 17 Pro Max about 3 pt. Beyond 1.4× the board's aspect the scene stretches again rather than show more mirror than board.
+- **Interruptions pause.** Going inactive or to the background mid-wave opens the pause menu, and a mid-wave save reopens paused. The screen stays awake only while a wave is fought.
+- **HUD refresh.** At most 5 Hz, and only when a shown value changed. A full SwiftUI pass cost more than a simulation step on the phone.
+- **Walk cycles** are advanced in `Field.sync` from one clock, at simulation speed, instead of one repeating action per foe. Feet keep pace at 2×.
+- **Saves** encode and write on a serial background queue. Going inactive or to the background waits for the write. The backup is now the previous good save, not a copy of the same bytes. An unreadable save is set aside as `.corrupt` and play continues with saving, rather than never saving again; only a save from a newer version blocks saving.
+- **Placement.** The scene renders at 60 fps while placing or inspecting (it was 20 between waves). The ghost moves without rebuilding the field. Once a gesture becomes a drag it stays one. A drop just off buildable ground moves to the nearest buildable point within 32 map units (about 11 pt), and the ghost shows where the tower will land.
+- **Feedback.** Haptic generators are prepared and kept, and at most one haptic fires every 80 ms. Sound cues are preloaded. Music resumes after an audio interruption ends.
+- **Frame budget.** Catch-up after a hitch is capped at a few steps. Cosmetic embers and smoke are capped at 48 per frame. The frame rate drops to 30 fps at serious thermal state.
+- **Release metadata.** Version and build come from `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`, and the app declares the strategy games category (Game Mode). The credits no longer mention AI illustrations; the art is the Blender pass.
+
+### Done
+
+- [x] Build: Simulator, device and signed Release archive, with no warnings.
+- [x] Device profiling: Time Profiler, Animation Hitches, Leaks/Allocations, App Launch, and a 5.5-minute worst-case soak with thermals and memory.
+- [x] Fixes listed above, each re-measured on the iPhone.
+- [x] UI tests: the helper maps points through the proportional board; added `testInterruptionPauses`; `testDefense` expects the paused restore.
+- [x] Screens reviewed on the iPhone 17 Simulator: battle, placement, pause, field guide, Atlas, Heroes, Runes and While Away.
+
+### Open
+
+- TestFlight needs a paid Apple Developer Program membership, an App Store Connect record for `com.mattcam.Elderwatch` and an account signed in to Xcode. The current team is a personal team with 7-day profiles, so the build installed on the iPhone stops launching when its profile expires; rebuild from Xcode to renew it.
+- Screenshots on an iPhone SE, mini and Pro Max (Simulator access to those devices was not granted during this pass). Check the header on SE with long titles ("The Deep Choir" already truncates at 7-digit gold in the training yard).
+- An A12–A13 device for frame rate, and an hour-long session for battery.
+- VoiceOver order on device, human playtests, published privacy and support URLs, and App Store screenshots and metadata.

@@ -1477,6 +1477,12 @@ final class Field: SKScene {
       func q(_ a: [Double], _ p: Double) -> Double { a[min(a.count - 1, Int(Double(a.count) * p))] }
       var nodes = 0
       enumerateChildNodes(withName: "//*") { _, _ in nodes += 1 }
+      var info = task_vm_info_data_t()
+      var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+      _ = withUnsafeMutablePointer(to: &info) {
+        $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
+      }
+      print(String(format: "METER footprint %.0f MB", Double(info.phys_footprint) / 1_048_576))
       print(String(format: "METER fps %.1f frame p50 %.2f p95 %.2f p99 %.2f max %.2f | update p50 %.2f p95 %.2f p99 %.2f ms | nodes %d units %d thermal %d",
         Double(f.count) / (currentTime - meterStart), q(f, 0.5), q(f, 0.95), q(f, 0.99), f.last!,
         q(w, 0.5), q(w, 0.95), q(w, 0.99), nodes, game?.run.battle.units.count ?? 0,

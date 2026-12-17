@@ -34,6 +34,24 @@ Source review and inspection of linked libraries found local file saves and bund
 
 The pause menu contains local data-handling text. A published policy and links inside the app and in store metadata remain outstanding under [App Review Guideline 5.1.1(i)](https://developer.apple.com/app-store/review/guidelines/#data-collection-and-storage). The support site, signing identity and review metadata also remain open.
 
+## TestFlight readiness • 17 December 2026
+
+Ready in the project:
+
+- Version 1.0.0, build 1, from `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`. Raise the build number for each upload.
+- iPhone only, portrait, iOS 17.0 minimum, arm64. Generated launch screen. Dark appearance. Strategy games category.
+- `ITSAppUsesNonExemptEncryption` is NO, so no export-compliance question per build.
+- Privacy manifest: no tracking, no collected data, no required-reason APIs. Rechecked against the code: no UserDefaults, file timestamps, disk space or boot time APIs.
+- App icon is 1024 × 1024 without alpha. A signed Release archive builds without warnings, and the app is 12 MB.
+
+Needs your account (not done, by design):
+
+1. Join the Apple Developer Program. The current team `FLULF65XYA` is a personal team with 7-day profiles, which cannot distribute.
+2. Sign in to Xcode › Settings › Accounts.
+3. Create the app record for `com.mattcam.Elderwatch` in App Store Connect.
+4. Archive with Product › Archive and choose Distribute App › TestFlight & App Store. Or run `xcodebuild archive` and `xcodebuild -exportArchive` with `method` app-store-connect.
+5. Add internal testers. Fill in Test Information (what to test, contact email) and the privacy policy URL before external testing.
+
 ## Release gates
 
 - Confirm the commercial name, artwork rights, developer identity, bundle identifier and age-rating questionnaire including fantasy violence. Decide storefronts, localisations, support contact and price. No external listing or paid product has been created.

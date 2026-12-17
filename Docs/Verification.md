@@ -22,6 +22,39 @@ Needs a Mac, simulator or iPhone:
 - How the new icons, the uncommon green and the drop glint read at phone size, and whether a legendary find feels special enough.
 - Human playtests: whether the bag and comparison are understood without help, whether 30 bag slots are enough, and whether found gear feels worth having on Heroic roads, where foes are tougher to match it.
 
+## Native iPhone pass • 17 December 2026
+
+Xcode 27.3 (27C47) on a MacBook Pro. Physical device: iPhone 16 Pro (iOS 27.3) over Wi-Fi with a development signature. Simulator: iPhone 17 (iOS 27.0). Simulator figures are marked; every frame-time, memory and thermal figure below was measured on the iPhone.
+
+The worst case is the debug `-stress` fight: Deep Choir, 16 towers of all eight kinds at ranks 3/1 or 1/3, 130 foes with 4,000 health kept on the road, 2× speed. `-meter` prints frame pacing, update cost, node count, memory footprint and thermal state every ten seconds. Device builds for measurement were Debug with `-O` so the debug scenarios stay available.
+
+| Measure (iPhone 16 Pro, `-stress`) | Before this pass | After |
+|---|---|---|
+| Frame rate | 59.8 fps | 59.6–60.0 fps |
+| Frame p95 | 16.67 ms | 16.67 ms |
+| Frame p99 | 34–39 ms | 16.67 ms in most windows; at most 33 ms over 5.5 min |
+| Update p50 / p99 | 1.07 / 11–14 ms | 0.78 / 7–9 ms |
+| SwiftUI share of samples (Time Profiler) | 16% | 6.7% |
+| Instruments Animation Hitches, 25 s | not taken | 1 hitch (16.7 ms) |
+| First foes of a battle (`-demo`) | 31 ms update spike | none over 13 ms |
+| Memory footprint over 5.5 min | not taken | 127–128 MB, flat |
+| Thermal state over 5.5 min | not taken | Nominal throughout |
+| Launch to first frame (App Launch) | not taken | about 0.21 s |
+
+- Time Profiler (two 20 s captures) attributed the hitches to: full SwiftUI re-evaluation at up to 10 Hz, about 130 repeating walk-cycle actions, per-hit `SKAction` construction, `UIColor.description` string keys for glow textures, autosave encoding (7–8 ms with 130 foes) on the main thread and a first-wave atlas decode. Each was fixed and re-measured (see the commit log for this pass).
+- Frame spikes of 40–90 ms seen in `-meter` logs came from streaming the console over Wi-Fi. They did not appear in the Instruments hitch trace, which records without the console.
+- Leaks: the Instruments Leaks template over 45 s of `-stress` found no leaks. Objects allocated after the first five seconds are SpriteKit effects that were still on screen when the trace ended and an audio-session thread stack.
+- Draw calls (Simulator overlay `-draws`): 221 draws for about 1,130 nodes in `-stress`. Every walk frame now comes from one runtime atlas, and health bars and fills sit in their own depth bands.
+- Lifecycle on the Simulator: sending the app home mid-wave reopens it behind the pause menu (new UI test `testInterruptionPauses`), and a relaunch from a mid-wave save opens paused (updated `testDefense`). The While Away card also holds the fight until it is dismissed.
+- UI tests on iPhone 17 Simulator: 6 of 6 passed (`testDefense`, `testInterruptionPauses`, `testThornvaleCampaign`, `testMastery`, `testDelveScreens`, `testRewardsAndRunes`). `Tools/check.sh` passed on macOS in 2 min 28 s; `Core/` and `Tests/` did not change in this pass.
+- Release: a signed Release archive builds (12 MB app, iOS 17.0 minimum, version 1.0.0 build 1, strategy games category). Export for App Store Connect stops at "No Accounts": Xcode has no signed-in Apple account, and the team only holds 7-day personal provisioning profiles. Nothing was uploaded or distributed.
+
+Not verified in this pass:
+
+- Other iPhone sizes. Simulators for iPhone SE (3rd generation), 13 mini and 17 Pro Max were created, but Simulator access was not granted while you were away. Sizes were checked by calculation (see [Progress](Progress.md#native-iphone-pass-macbook-17-december-2026)).
+- Older devices. The only physical device was an iPhone 16 Pro. An A12 iPhone XS, the oldest iOS 17 device, has roughly a third of its CPU throughput, so `-stress` there is expected to fall below 60 fps.
+- Battery drain over a long session, VoiceOver order on device, and human playtests.
+
 ## Formations, Siege Ram and training yard • 17 December 2026
 
 Verified on a headless Ubuntu 22.04 server (36-core Xeon) with the Swift 6.0.3 toolchain, Blender 4.2.5, ImageMagick and FFmpeg. No Mac, simulator or device was available for this pass.
