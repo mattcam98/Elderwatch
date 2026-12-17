@@ -209,3 +209,52 @@ Geared Archers still clear 11 of 12 roads and finish 10 flawlessly. Single-famil
 | 6 | ✗w3 | ✗w5 → ✗w4 | ♥12 → ✗w6 | ✗w5 → ♥2 | ♥12 | ♥12 | ♥12 | 4 |
 | 7 | ✗w7 → ♥6 | ✗w4 | ♥12 | ✗w7 → ♥12 | ♥8 → ♥12 | ♥12 | ✗w7 | 3 → 5 |
 | 8 | ✗w8 → ♥12 | ✗w5 → ✗w3 | ✗w8 | ✗w8 → ♥3 | ✗w6 → ♥2 | ♥12 | ♥9 → ✗w8 | 2 → 4 |
+
+## Thorn, Ballista and Belfry • 17 December 2026
+
+[Balance.swift](../Tests/Balance.swift) adds six builds that use the new towers on missions 4–11. A cell shows – until every tower in the deck is unlocked: Thorn after mission 3, Ballista after 4 and Belfry after 5. The original seven builds and the Firelight check are unchanged by this pass.
+
+| Build | Deck | Lead path |
+|---|---|---|
+| Thornwood | Thorn, Archer, Thorn, Frost | Thorn Blight |
+| Rampart | Ballista, Archer, Ballista, Ember | Ballista Piercer |
+| Carillon | Archer, Belfry, Archer, Storm | Belfry Knell |
+| Thorns, Ballistae, Bells | four of one tower | – |
+
+### Fresh
+
+| Mission | Thornwood | Rampart | Carillon | Thorns | Ballistae | Bells |
+|---|---|---|---|---|---|---|
+| 4 | ♥8 | – | – | ✗w5 | – | – |
+| 5 | ✗w6 | ♥8 | – | ✗w3 | ✗w5 | – |
+| 6 | ♥8 | ♥12 | ♥12 | ✗w5 | ♥4 | ✗w3 |
+| 7 | ♥10 | ♥10 | ✗w7 | ✗w5 | ♥8 | ✗w2 |
+| 8 | ✗w7 | ♥10 | ♥12 | ✗w3 | ✗w5 | ✗w3 |
+| 9 | ♥12 | ♥10 | ♥12 | ✗w5 | ✗w6 | ✗w2 |
+| 10 | ✗w6 | ♥8 | ✗w7 | ✗w5 | ♥6 | ✗w2 |
+| 11 | ✗w6 | ✗w4 | ♥12 | ✗w5 | ✗w6 | ✗w3 |
+| wins | 4 | 6 | 4 | 0 | 3 | 0 |
+
+### Geared
+
+| Mission | Thornwood | Rampart | Carillon | Thorns | Ballistae | Bells |
+|---|---|---|---|---|---|---|
+| 4 | ♥6 | – | – | ✗w6 | – | – |
+| 5 | ✗w6 | ♥8 | – | ✗w5 | ✗w5 | – |
+| 6 | ♥12 | ♥12 | ♥12 | ♥12 | ♥10 | ✗w4 |
+| 7 | ♥12 | ♥12 | ♥12 | ♥7 | ♥6 | ✗w2 |
+| 8 | ♥12 | ♥8 | ♥12 | ♥10 | ✗w6 | ✗w3 |
+| 9 | ♥12 | ♥12 | ♥12 | ♥12 | ✗w6 | ✗w2 |
+| 10 | ♥12 | ♥12 | ♥12 | ♥12 | ♥10 | ✗w2 |
+| 11 | ✗w7 | ♥10 | ♥12 | ♥10 | ✗w6 | ✗w4 |
+| wins | 6 | 7 | 6 | 6 | 3 | 0 |
+
+The suite now fails if a mixed build drops below 3 fresh or 5 geared wins, if four Thorns or four Ballistae beat 3 fresh or 6 geared wins (no stronger than the generalist Archer build), or if Belfries alone win anything. The Belfry is a support tower by design.
+
+Open question: geared Carillon is flawless on all six roads it can reach. The original seven builds are held to "never flawless everywhere", and this build would fail that rule. It needs play-testing before the Belfry's support numbers come down further.
+
+Tuning on the way: the first pass had Carillon at 0 fresh wins and Bells failing on wave 1. Belfry: cost 65 → 60, delay 3.0 → 2.5 s, damage 8 → 12, knockback 28 → 32. Thorn: cost 60 → 55, delay 0.9 → 0.85 s, damage 5 → 6, blight 5 → 6 per second per stack. Ballista: cost 80 → 75, damage 34 → 36, delay 2.2 → 1.8 s, the last step after the run-pacing replay lost Thornvale's Night watch with a Piercer rush. Heavy Clapper gained +6 damage. Dirge's slow fell from 30% to 25%. Carillon also now leads with Archers and takes Knell, because a Belfry-first opening had no damage.
+
+An early version let stacked knockback hold foes indefinitely, which stalled the simulator. Knockback now has a 1.6 s recovery per foe (Grand Peal ignores it once), and each simulated wave fails if it runs past ten minutes.
+
+[Run pacing](../Tests/RunPacing.swift) replays all six new paths on Thornvale's Night watch. Each reaches rank 3 on wave 3. Knell, which spends everything on control, reaches rank 3 with all 12 hearts but loses the road to its boss. Bosses ignore knockback, so a lone Belfry rush can't carry, and the replay checks Belfry pacing only.

@@ -58,9 +58,11 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
         }
         run.battle.start()
       }
-      if ProcessInfo.processInfo.arguments.contains("-parade") {
+      // -parade shows the first five families at every rank; -parade2 the three unlockable ones.
+      let later = ProcessInfo.processInfo.arguments.contains("-parade2")
+      if later || ProcessInfo.processInfo.arguments.contains("-parade") {
         file = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        for (x, kind) in Tower.allCases.enumerated() {
+        for (x, kind) in Tower.allCases.dropFirst(later ? 5 : 0).prefix(5).enumerated() {
           for (y, pair) in Fort.rankPairs.prefix(8).enumerated() where y != 4 {
             var f = Fort(kind: kind, at: Point(Double(108 + x * 216), Double(180 + (y > 4 ? y - 1 : y) * 195)))
             f.ranks = pair

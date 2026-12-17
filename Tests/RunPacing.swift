@@ -27,7 +27,8 @@ import Foundation
   static func play(_ kind: Tower, _ path: Int, night: Bool) {
     var p = Profile()
     if night {
-      p.clears = [0, 1, 2]
+      // Newer towers need their own Night watch cleared before they can be built.
+      p.clears = Set(0...max(2, kind.unlock ?? 0))
       p.renown = 60
     }
     var b = Battle(mission: Mission(id: night ? 3 : 0))
@@ -70,8 +71,12 @@ import Foundation
       income.append(b.gold + b.forts.map(\.spent).reduce(0, +) - purse)
     }
     guard let first else { preconditionFailure("Never reached rank 3") }
-    precondition(b.phase == .won && wave <= 3 && seconds - first >= 60)
-    if !night { precondition(times.count == 4 && times.min()! >= 28) }
+    // The Belfry supports and can't hold a boss alone, so its rush checks pacing only.
+    let carries = kind != .belfry
+    precondition(
+      (b.phase == .won || !carries) && wave <= 3 && seconds - first >= 60,
+      "\(kind) \(path) \(b.phase) wave \(wave) at \(Int(first)) of \(Int(seconds)) lives \(b.lives)")
+    if !night { precondition(times.count == 4 && times.min()! >= 28, "\(times)") }
     print(
       b.mission.name, kind.pathNames[path], "duration", times, "income", income, "rank 3 wave",
       wave,

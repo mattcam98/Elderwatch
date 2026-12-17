@@ -57,7 +57,7 @@ import SpriteKit
 
   private func number(_ text: String, critical: Bool, scale: CGFloat) -> Number {
     let node = Number()
-    let colour: UIColor = critical ? UIColor(red: 1, green: 0.89, blue: 0.12, alpha: 1) : .white
+    let colour: UIColor = critical ? UIColor(red: 1, green: 0.85, blue: 0.36, alpha: 1) : .white
     let cells = text == "Miss" ? [10] : text.compactMap(\.wholeNumberValue)
     let factor = (critical ? 0.53 : 0.43) * scale
     let advance = 50 * factor

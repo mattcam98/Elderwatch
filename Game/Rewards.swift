@@ -39,13 +39,13 @@ struct Bar: View {
       ZStack(alignment: .leading) {
         Capsule().fill(Color.ink)
         Capsule()
-          .fill(LinearGradient(colors: [.brass, .gold, .paper], startPoint: .leading, endPoint: .trailing))
+          .fill(LinearGradient(colors: [.brass, .gold], startPoint: .leading, endPoint: .trailing))
           .frame(width: max(8, g.size.width * min(1, max(0, share))))
       }
     }
-    .frame(height: 10)
+    .frame(height: 8)
     .accessibilityHidden(true)
-    .overlay(Capsule().stroke(Color.brass.opacity(0.7)))
+    .overlay(Capsule().strokeBorder(Color.line))
   }
 }
 
@@ -93,11 +93,8 @@ struct HaulView: View {
           }
         }
         .padding(10).frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-          LinearGradient(colors: [Color.legend.opacity(0.28), .clear], startPoint: .leading, endPoint: .trailing),
-          in: .rect(cornerRadius: 10)
-        )
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.legend.opacity(0.7)))
+        .background(Color.legend.opacity(0.1), in: .rect(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.legend.opacity(0.55)))
         .transition(reduce ? .identity : .scale(scale: 0.8).combined(with: .opacity))
       }
       ForEach(haul.notes.filter { !$0.hasPrefix("Level") }, id: \.self) { note in
@@ -144,14 +141,13 @@ struct LootCard: View {
       ZStack {
         if drop.rarity == .legendary {
           ForEach(0..<8, id: \.self) { k in
-            Capsule().fill(colour.opacity(0.5)).frame(width: 3, height: 54)
+            Capsule().fill(colour.opacity(0.28)).frame(width: 2, height: 54)
               .rotationEffect(.degrees(Double(k) * 22.5 + (glow ? 22 : 0)))
           }
         }
-        Circle().fill(RadialGradient(colors: [colour.opacity(0.65), .clear], center: .center, startRadius: 2, endRadius: 30))
-          .frame(width: 58, height: 58).scaleEffect(glow ? 1.12 : 0.92)
+        Circle().fill(RadialGradient(colors: [colour.opacity(0.35), .clear], center: .center, startRadius: 2, endRadius: 30))
+          .frame(width: 58, height: 58).scaleEffect(glow ? 1.08 : 0.96)
         Mark(drop.mark, 44)
-          .shadow(color: colour, radius: 6)
       }.frame(width: 58, height: 58)
       VStack(alignment: .leading, spacing: 3) {
         Text(drop.rarity.name.uppercased()).font(.tag).tracking(1.5)
@@ -161,13 +157,14 @@ struct LootCard: View {
       }
       Spacer(minLength: 0)
     }
-    .padding(10)
+    .padding(12)
     .background(
-      LinearGradient(colors: [colour.opacity(0.22), Color.ink], startPoint: .leading, endPoint: .trailing),
-      in: .rect(cornerRadius: 12)
+      LinearGradient(colors: [colour.opacity(0.13), Color.raised], startPoint: .leading, endPoint: .trailing),
+      in: .rect(cornerRadius: 12, style: .continuous)
     )
-    .overlay(RoundedRectangle(cornerRadius: 12).stroke(colour, lineWidth: drop.rarity == .rare ? 1 : 2))
-    .shadow(color: colour.opacity(glow ? 0.6 : 0.2), radius: glow ? 12 : 4)
+    .overlay(
+      RoundedRectangle(cornerRadius: 12, style: .continuous)
+        .strokeBorder(colour.opacity(glow ? 0.8 : 0.5), lineWidth: drop.rarity == .legendary ? 1.5 : 1))
     .onChange(of: reduce, initial: true) { _, reduced in
       guard !reduced else { glow = false; return }
       withAnimation(.easeInOut(duration: drop.rarity == .legendary ? 1.2 : 1.8).repeatForever()) { glow = true }

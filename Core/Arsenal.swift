@@ -8,17 +8,21 @@ struct Upgrade {
 
 enum Tower: String, Codable, CaseIterable {
   case archer, kiln, rime, storm, sun
+  /// Unlocked on the Night watch roads: Thornvale, Cinder Abbey, then the Deep Choir.
+  case thorn, ballista, belfry
   var index: Int { Self.allCases.firstIndex(of: self)! }
-  var name: String { ["Archer", "Ember", "Frost", "Storm", "Dawn"][index] }
-  var cost: Int { [45, 65, 55, 75, 70][index] }
-  var range: Double { [290, 250, 205, 265, 320][index] }
-  var delay: Double { [0.55, 1.6, 1.25, 1.3, 1.75][index] }
-  var damage: Double { [12, 26, 7, 19, 32][index] }
+  var name: String { ["Archer", "Ember", "Frost", "Storm", "Dawn", "Thorn", "Ballista", "Belfry"][index] }
+  var cost: Int { [45, 65, 55, 75, 70, 55, 75, 60][index] }
+  var range: Double { [290, 250, 205, 265, 320, 245, 370, 195][index] }
+  var delay: Double { [0.55, 1.6, 1.25, 1.3, 1.75, 0.85, 1.8, 2.5][index] }
+  var damage: Double { [12, 26, 7, 19, 32, 6, 36, 12][index] }
   /// Percentages apply to each direct target of the basic attack.
-  var hitChance: Int { [96, 100, 100, 100, 98][index] }
-  var critChance: Int { [8, 8, 5, 7, 10][index] }
-  /// Frost pulses around itself and never aims.
-  var aims: Bool { self != .rime }
+  var hitChance: Int { [96, 100, 100, 100, 98, 100, 92, 100][index] }
+  var critChance: Int { [8, 8, 5, 7, 10, 6, 12, 4][index] }
+  /// Frost and the Belfry pulse around themselves and never aim.
+  var aims: Bool { self != .rime && self != .belfry }
+  /// Road it unlocks on, for towers that start locked.
+  var unlock: Int? { [nil, nil, nil, 0, 1, 3, 4, 5][index] }
   var hint: String {
     [
       "Fast shots. Weak against armour.",
@@ -26,11 +30,21 @@ enum Tower: String, Codable, CaseIterable {
       "Slows nearby foes. Builds on water.",
       "Lightning jumps between foes.",
       "Reveals and sears hidden foes.",
+      "Blight stacks and stops healing.",
+      "Bolts pierce every foe in a line.",
+      "Tolls knock foes back and reach hidden Shades.",
+    ][index]
+  }
+  /// What the tower is for, in a few words.
+  var role: String {
+    [
+      "Single target", "Ground area", "Control", "Chains", "Support",
+      "Damage over time", "Line damage", "Control and support",
     ][index]
   }
   var pathNames: [String] {
     [["Marksman", "Volley"], ["Pyre", "Siege"], ["Rime", "Glacier"], ["Tempest", "Conduit"],
-     ["Judgement", "Beacon"]][index]
+     ["Judgement", "Beacon"], ["Blight", "Briar"], ["Piercer", "Winch"], ["Carillon", "Knell"]][index]
   }
   /// Two paths of three ranks. Only one path may go beyond rank 1.
   var upgrades: [[Upgrade]] {
@@ -100,6 +114,45 @@ enum Tower: String, Codable, CaseIterable {
           Upgrade(name: "Tithe", perk: "+30 gold between waves. +1 per nearby kill.", cost: 180),
         ],
       ]
+    case .thorn:
+      return [
+        [
+          Upgrade(name: "Virulence", perk: "Blight stacks up to 5 times.", cost: 50),
+          Upgrade(name: "Rot", perk: "Blighted foes take 15% more damage.", cost: 100),
+          Upgrade(name: "Withering", perk: "Blighted foes burst on death and blight foes nearby.", cost: 210),
+        ],
+        [
+          Upgrade(name: "Snaring Vines", perk: "Hits slow foes by 25% for 1.5s.", cost: 45),
+          Upgrade(name: "Thornfield", perk: "Every 3rd shot seeds thorns that blight for 3s.", cost: 100),
+          Upgrade(name: "Strangleroot", perk: "Every 9s, root the 3 strongest foes for 2s.", cost: 220),
+        ],
+      ]
+    case .ballista:
+      return [
+        [
+          Upgrade(name: "Iron Heads", perk: "+14 damage.", cost: 60),
+          Upgrade(name: "Skewer", perk: "Pins the first foe hit for 0.8s. Bosses resist.", cost: 110),
+          Upgrade(name: "Lance", perk: "Every 4th bolt deals triple damage and knocks foes back.", cost: 240),
+        ],
+        [
+          Upgrade(name: "Windlass", perk: "30% less time between bolts.", cost: 70),
+          Upgrade(name: "Twin Rails", perk: "Fires a second bolt at another foe.", cost: 120),
+          Upgrade(name: "Barrage", perk: "Every 8s, fire 5 bolts in a fan.", cost: 230),
+        ],
+      ]
+    case .belfry:
+      return [
+        [
+          Upgrade(name: "Resonance", perk: "Tolled foes take 15% more damage for 2s.", cost: 55),
+          Upgrade(name: "Vespers", perk: "Towers within 220 gain +10% crit chance.", cost: 110),
+          Upgrade(name: "Grand Peal", perk: "Every 12s, toll every foe for 40 and knock them back.", cost: 240),
+        ],
+        [
+          Upgrade(name: "Heavy Clapper", perk: "+6 damage. Knocks foes 60% farther.", cost: 50),
+          Upgrade(name: "Dirge", perk: "Tolled foes are 25% slower for 2s.", cost: 100),
+          Upgrade(name: "Requiem", perk: "Every 3rd toll stuns for 1s. Bosses resist.", cost: 210),
+        ],
+      ]
     }
   }
 }
@@ -140,7 +193,7 @@ struct Fort: Codable {
   init(kind: Tower, at: Point) {
     self.kind = kind
     self.at = at
-    aim = kind == .sun ? .strong : .first
+    aim = kind == .sun || kind == .thorn ? .strong : .first
     spent = kind.cost
   }
   func has(_ path: Int, _ rank: Int) -> Bool { ranks[path] >= rank }
@@ -152,14 +205,17 @@ struct Fort: Codable {
   }
   var level: Int { ranks[0] + ranks[1] }
   var critChance: Int { kind.critChance + level }
+  /// Ballista lances fire on every 4th bolt, counted after the volley.
+  var lanceReady: Bool { kind == .ballista && has(0, 3) && shots % 4 == 3 }
 
   var deadshotReady: Bool { kind == .archer && has(0, 3) && shots % 4 == 3 }
 
   /// Each of the 10,000 equally likely rolls encodes a hit percentile and a crit percentile.
   /// shots counts completed volleys here, before the next tower attack starts.
-  func result(roll: Int) -> AttackResult {
+  /// bonus adds crit chance from nearby Vespers.
+  func result(roll: Int, bonus: Int = 0) -> AttackResult {
     if deadshotReady { return .deadshot }
     guard roll / 100 < kind.hitChance else { return .miss }
-    return roll % 100 < critChance ? .critical : .hit
+    return roll % 100 < critChance + bonus ? .critical : .hit
   }
 }

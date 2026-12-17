@@ -13,13 +13,15 @@ let deep = 0x125275
 let tide = 0x19bcae
 let ice = 0x93ffee
 let ruby = 0xeb4243
+// Every colour passes through one grade so the marks sit with the interface: a fifth less
+// saturation and a slight warm cast, the same treatment as the painted field.
 func rgb(_ n: Int) -> CGColor {
-  CGColor(
-    colorSpace: space,
-    components: [
-      CGFloat(n >> 16) / 255, CGFloat(n >> 8 & 255) / 255,
-      CGFloat(n & 255) / 255, 1,
-    ])!
+  let r = CGFloat(n >> 16) / 255, g = CGFloat(n >> 8 & 255) / 255, b = CGFloat(n & 255) / 255
+  let luma = 0.2126 * r + 0.7152 * g + 0.0722 * b
+  let k: CGFloat = 0.22
+  let grade = { (v: CGFloat, warm: CGFloat) in min(1, (v + (luma - v) * k) * warm) }
+  return CGColor(
+    colorSpace: space, components: [grade(r, 1.0), grade(g, 0.985), grade(b, 0.94), 1])!
 }
 var c: CGContext!
 func tile(_ name: String, _ draw: () -> Void) {
@@ -329,9 +331,24 @@ func bell() {
   poly(shine, [28, 58, 30, 29, 51, 14, 42, 32, 38, 58])
   poly(bronze, [25, 61, 75, 61, 80, 68, 20, 68])
 }
+func leaf(_ fill: Int = 0x8fd45a, _ vein: Int = 0x2f6b2a) {
+  poly(fill, [50, 4, 78, 32, 82, 62, 50, 96, 18, 62, 22, 32], 4)
+  poly(0xd6f5a0, [50, 6, 50, 94, 20, 60, 24, 32])
+  poly(vein, [48, 20, 52, 20, 53, 92, 47, 92])
+}
+func thorns() {
+  disc(0x6b8f3a, 44, 10)
+  disc(ink, 33, 10)
+  radial(8) { poly(0xb9e07a, [44, 3, 50, 16, 56, 3, 50, 0], 2) }
+}
+func bolthead() {
+  poly(light, [6, 44, 64, 44, 64, 30, 96, 50, 64, 70, 64, 56, 6, 56], 4)
+  poly(shine, [8, 46, 64, 46, 66, 34, 92, 50, 66, 50, 8, 50])
+}
 let runes = [
   "ricochet", "seeker", "galeheart", "pitch", "twin", "phoenix", "glacial", "shackle", "crown",
   "coil", "field", "skyforge", "glass", "halo", "dawnbreaker",
+  "nettle", "wildgrowth", "heartwood", "rails", "chainshot", "skypiercer", "bronze", "sanctus", "elderbell",
 ]
 let facets = [(0x89eaff, 0x3784ea, 0x162f61), (0xefc4ff, 0xa765e6, 0x462260), (0xffea8a, 0xff9832, 0x762619)]
 for (index, name) in runes.enumerated() {
@@ -390,6 +407,32 @@ for (index, name) in runes.enumerated() {
         disc(shine, 48)
         disc(ink, 38)
         transform(50, 50, 0.82) { heart() }
+      case "nettle":
+        poly(0x9bd85e, [50, 2, 80, 52, 76, 78, 50, 96, 24, 78, 20, 52], 4)
+        poly(0xdaf7a8, [50, 6, 50, 92, 26, 76, 24, 52])
+      case "wildgrowth":
+        transform(36, 56, 0.72, angle: -28) { leaf() }
+        transform(64, 44, 0.72, angle: 28) { leaf() }
+      case "heartwood":
+        thorns()
+        transform(50, 50, 0.6) { leaf() }
+      case "rails":
+        transform(angle: -35) { bolthead() }
+      case "chainshot":
+        disc(light, 20)
+        transform(28, 28, 1) { disc(light, 20) }
+        transform(72, 72, 1) { disc(light, 20) }
+        poly(shine, [30, 26, 74, 70, 70, 74, 26, 30])
+      case "skypiercer":
+        transform(angle: -45) { bolthead() }
+        transform(28, 24, 0.4) { star() }
+      case "bronze": bell()
+      case "sanctus":
+        bell()
+        transform(76, 22, 0.38) { star() }
+      case "elderbell":
+        radial(8) { poly(light, [46, 0, 54, 0, 52, 14, 48, 14]) }
+        transform(50, 52, 0.78) { bell() }
       default:
         radial(8) { poly(light, [50, 0, 60, 30, 40, 30]) }
         disc(gold, 30)

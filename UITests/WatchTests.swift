@@ -53,7 +53,7 @@ final class WatchTests: XCTestCase {
     wages.tap()
     XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "starts the next wave after 7s")).firstMatch.waitForExistence(timeout: 3))
     shot("Field guide")
-    buttons["Close"].tap()
+    buttons["Back"].tap()
     let numbers = app.switches["Damage numbers"]
     XCTAssertTrue(numbers.waitForExistence(timeout: 3))
     numbers.tap()
@@ -70,7 +70,7 @@ final class WatchTests: XCTestCase {
     shot("Atlas")
     buttons["Close"].tap()
     buttons["Quests"].tap()
-    XCTAssertTrue(app.staticTexts["Quest log"].waitForExistence(timeout: 4))
+    XCTAssertTrue(buttons["Contracts"].waitForExistence(timeout: 4))
     shot("Quests")
     buttons["Close"].tap()
     app.terminate()
@@ -173,9 +173,11 @@ final class WatchTests: XCTestCase {
     XCTAssertTrue(buttons["Aim Last"].waitForExistence(timeout: 4))
     buttons["Close tower"].tap()
     buttons["Heroes"].tap()
+    let talents = buttons["Talents"]
+    XCTAssertTrue(talents.waitForExistence(timeout: 4))
+    talents.tap()
     app.swipeUp()
-    XCTAssertTrue(app.staticTexts["IV   •   Mastery"].waitForExistence(timeout: 4))
-    XCTAssertTrue(app.staticTexts["Wellspring"].exists)
+    XCTAssertTrue(app.staticTexts["Wellspring"].waitForExistence(timeout: 4))
     buttons["Close"].tap()
     buttons["Forge"].tap()
     XCTAssertTrue(app.staticTexts["Worn II"].waitForExistence(timeout: 4))
@@ -213,6 +215,7 @@ final class WatchTests: XCTestCase {
     XCTAssertTrue(crown.waitForExistence(timeout: 4))
     XCTAssertTrue(crown.label.contains("Legendary Frost rune"))
     crown.tap()
+    app.buttons["rune-action"].tap()
     XCTAssertTrue(crown.label.contains("Socketed"))
     app.terminate()
 
@@ -233,6 +236,7 @@ final class WatchTests: XCTestCase {
     let coil = app.buttons["rune-coil"]
     XCTAssertTrue(coil.waitForExistence(timeout: 4))
     coil.tap()
+    app.buttons["rune-action"].tap()
     XCTAssertTrue(coil.label.contains("Socketed"))
     let runes = XCTAttachment(screenshot: app.screenshot())
     runes.name = "Runes"

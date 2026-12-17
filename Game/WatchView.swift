@@ -84,6 +84,40 @@ struct WatchView: View {
     GeometryReader { geo in
       let compact = geo.size.height < 740
       let deck: CGFloat = compact ? 68 : 82
+      let tabPage = game.page.map(\.isTab) ?? false
+      VStack(spacing: 0) {
+        ZStack {
+          battle(compact, deck: deck)
+          // Tab pages cover the battle and deck but leave the tab bar in place.
+          if let page = game.page, page.isTab {
+            Panels(game: game, page: page).id(page)
+              .transition(game.reducedMotion ? .identity : .opacity)
+          }
+        }
+        nav
+          .padding(.horizontal, 8).padding(.top, 2).padding(.bottom, 1)
+          .background(Color.ink)
+          .overlay(alignment: .top) { Rule() }
+          .allowsHitTesting(game.page == nil || tabPage)
+          .accessibilityHidden(game.page != nil && !tabPage)
+          .dynamicTypeSize(...DynamicTypeSize.large)
+      }
+      .font(.hud)
+      .foregroundStyle(Color.paper)
+      if let page = game.page, !page.isTab {
+        Panels(game: game, page: page).id(page)
+      }
+    }
+    .background(Color.ink.ignoresSafeArea())
+    .buttonStyle(.plain)
+    .animation(game.reducedMotion ? nil : .easeOut(duration: 0.14), value: game.page)
+    .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.reduceMotionStatusDidChangeNotification)) { _ in
+      game.field.loadMap()
+      game.refresh()
+    }
+  }
+
+  func battle(_ compact: Bool, deck: CGFloat) -> some View {
       VStack(spacing: 0) {
         header(compact)
         field
@@ -107,29 +141,14 @@ struct WatchView: View {
             if let i = game.selected, let fort = selected { management(i, fort) } else { shop(compact) }
           }.frame(height: deck)
           actions
-          nav
         }
         .padding(.horizontal, 12)
-        .padding(.top, 5).padding(.bottom, 3)
-        .background(
-          LinearGradient(
-            colors: [Color.slate, Color.ink, Color.ink], startPoint: .top, endPoint: .bottom))
+        .padding(.top, 5).padding(.bottom, 8)
+        .background(Color.ink)
       }
-      .font(.hud)
-      .foregroundStyle(Color.paper)
       .allowsHitTesting(game.page == nil)
       .accessibilityHidden(game.page != nil)
       .dynamicTypeSize(...DynamicTypeSize.large)
-      if let page = game.page {
-        Panels(game: game, page: page)
-      }
-    }
-    .background(Color.ink.ignoresSafeArea())
-    .buttonStyle(.plain)
-    .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.reduceMotionStatusDidChangeNotification)) { _ in
-      game.field.loadMap()
-      game.refresh()
-    }
   }
 
   func header(_ compact: Bool) -> some View {
@@ -139,16 +158,16 @@ struct WatchView: View {
       } label: {
         VStack(alignment: .leading, spacing: 2) {
           HStack(spacing: 6) {
-            Text(b.mission.place).font(.watchHeading).shadow(color: .black, radius: 1, y: 1)
+            Text(b.mission.place).font(.watchTitle).tracking(0.4)
             Mark("down", 12)
           }
           HStack(spacing: 6) {
             Text(b.mission.hard ? "HEROIC  •  \(b.next) / \(b.mission.waves)" : b.mission.vigil ? "VIGIL  •  \(b.next)" : "WAVE  \(b.next) / \(b.mission.waves)")
-              .tracking(1.1)
+              .tracking(1.4)
             if let gold = game.income {
               Text("+\(gold) gold").foregroundStyle(Color.seaGlass)
             }
-          }.font(.tag).foregroundStyle(Color.gold)
+          }.font(.tag).foregroundStyle(Color.brass)
         }.frame(maxWidth: .infinity, alignment: .leading).frame(minHeight: 44)
       }
       HStack(spacing: 4) {
@@ -215,24 +234,29 @@ struct WatchView: View {
       }
     }
     .clipped()
-    .overlay(alignment: .top) { Rectangle().fill(Color.brass).frame(height: 2) }
-    .overlay(alignment: .bottom) { Rectangle().fill(Color.brass).frame(height: 2) }
+    .overlay(alignment: .top) { Rule() }
+    .overlay(alignment: .bottom) { Rule() }
     .layoutPriority(-1)
+  }
+
+  /// The roster, then the next towers still locked, so the shop always shows five.
+  private var stock: [Tower] {
+    let deck = p.deck
+    return deck + Tower.allCases.filter { !p.has($0) }.prefix(max(0, Profile.rosterSize - deck.count))
   }
 
   func shop(_ compact: Bool) -> some View {
     HStack(spacing: 7) {
-      ForEach(Tower.allCases, id: \.self) { t in
+      ForEach(stock, id: \.self) { t in
         let open = p.has(t)
         Button {
           game.choose(t)
         } label: {
           VStack(spacing: 0) {
             Art(t.rawValue).frame(height: compact ? 32 : 44)
-              .background(RadialGradient(colors: [Color(uiColor: t.tint).opacity(0.32), .clear],
-                center: .center, startRadius: 1, endRadius: compact ? 20 : 29))
-              .opacity(open ? 1 : 0.48)
+              .opacity(open ? 1 : 0.4).saturation(open ? 1 : 0)
             Text(t.name).font(.towerName).lineLimit(1).minimumScaleFactor(0.8)
+              .foregroundStyle(open ? Color.paper : Color.mist)
             HStack(spacing: 3) {
               if open {
                 Mark("coin", 13)
@@ -311,7 +335,7 @@ struct WatchView: View {
         Text(f.kind.pathNames[path]).font(.tag).foregroundStyle(colour)
         HStack(spacing: 3) {
           ForEach(0..<3, id: \.self) { r in
-            Rectangle().fill(r < f.ranks[path] ? colour : Color.ink)
+            Rectangle().fill(r < f.ranks[path] ? colour : Color.slate)
               .overlay(Rectangle().stroke(colour, lineWidth: 1)).frame(width: 6, height: 6)
               .rotationEffect(.degrees(45)).padding(1)
           }
@@ -413,14 +437,22 @@ struct WatchView: View {
         }
     }
   }
+  /// A tab bar item. The open tab is marked with a brass bar; tapping it again returns to battle.
   func tab(_ page: Page, _ icon: String, _ title: String) -> some View {
-    Button {
-      game.show(page)
+    let on = game.page == page
+    return Button {
+      game.show(on ? nil : page)
     } label: {
-      VStack(spacing: 1) {
-        Mark(icon, 25)
-        Text(title).font(.hud).foregroundStyle(Color.paper)
-      }.frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+      VStack(spacing: 2) {
+        Mark(icon, 24).opacity(on || game.page == nil ? 1 : 0.7)
+        Text(title).font(.tag).tracking(0.6).foregroundStyle(on ? Color.gold : Color.mist)
+      }
+      .frame(maxWidth: .infinity, minHeight: 46)
+      .overlay(alignment: .top) {
+        Capsule().fill(Color.brass).frame(width: 28, height: 2).opacity(on ? 1 : 0).offset(y: -2)
+      }
+      .contentShape(Rectangle())
     }
+    .accessibilityAddTraits(on ? .isSelected : [])
   }
 }

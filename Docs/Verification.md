@@ -107,3 +107,44 @@ Reduced-size captures. Battle, Atlas, Placing and Upgrades come from the placeme
 - Reaching rank 3 now shows the ability's name in the path's colour.
 - Text now consistently uses foes (not enemies), range (not reach) and hearts (not gate health). Map descriptions are one or two short sentences. The guide's reaction line names all four pairs.
 - `Tools/check.sh` passed after the art and text edits, with output identical to the run before them. All five UI tests passed before and after the callout. The unsigned generic iOS Release build succeeded. The callout and new sheets have not yet been seen on the physical iPhone.
+
+## Visual identity pass • 16 December 2026
+
+- Terrain: facet heights follow smooth noise instead of independent random values, and facet contrast is relative to flat ground. All three lands have a new palette ramp, soft contact shadows, roads with darker edges and a worn centre, graded shallows, stone cliffs on high ground, pines beside broadleaf trees, a redesigned gatehouse and a soft-light grade. The earlier road edge stroke drew hatch marks along curves. It was replaced with a two-pass surface mesh. [Maps](Preview/Maps/vale.png) were regenerated with `Tools/maps.sh`.
+- Interface: new umber, parchment and brass palette, flat plaques with hairline borders, a single panel surface and quieter loot cards with no glows or saturated gradients. Cinzel is now limited to titles and section heads. Names use Alegreya Sans Bold.
+- Field: a shared effect palette replaces the UIKit system colours. Range rings are thinner, tower shadows are soft and health bars are slimmer. Ambient motes and the blocked-ground shade are quieter. Critical numbers are warm gold.
+- Regenerated the tower rank sheets with muted socket and trim colours. Regenerated all marks and the app icon through the new colour grade.
+- Type-checked against the iOS 17 simulator SDK and built Debug with Xcode for iPhone 17 (iOS 27.0) with no new warnings. Inspected the staged Heroic battle, Cinder Abbey, the rewards haul and the rune panel in the simulator. Updated the [showcase](Preview/Showcase.png) and [rewards](Preview/Rewards.png) captures. UI tests, `Tools/check.sh`, the Insignia sheet and the other preview captures were not rerun. No gameplay code changed.
+
+## Panels and navigation pass • 17 December 2026
+
+- The tab bar stays live while a tab page is open, so tabs switch directly. The open tab carries a brass marker, and tapping it again closes the page. Dialogs (pause, report, field guide, leave, away) size to their content instead of filling the screen.
+- Segments split the long pages: Atlas (Roads, Heroic, Delves, Vigil, opening on the kind of road in play), Heroes (Hero, Talents, Levels), Forge (Relics, Trade) and Quests (Contracts, Codex, Lore). Talent tiers and trades are side-by-side choices, so all four tiers fit on one iPhone 17 screen. Heroic roads are grouped by land, so each rule appears once.
+- Function: Runes has a socket strip that shows each tower's rune and filters the collection. Forge shows the equipped slots. Contracts sort ready-to-claim first and show counts for kills, relics, flawless roads, reactions and vigil waves. The codex shows foes met as a grid. Pause groups its settings in one card and folds privacy and credits into a disclosure.
+- Two UI test assertions moved with the layout: the quest page is found by its Contracts segment, and Mastery talents by opening the Talents segment. All other identifiers and labels are unchanged.
+- Type-checked and built for the iOS 17 simulator SDK. Xcode UI tests passed (5 of 5) on iPhone 17 with iOS 27.0, including the full Thornvale campaign. Inspected all five tab pages, the pause dialog and the battle HUD in the simulator. Large Dynamic Type sizes and VoiceOver order on the new pages were not checked.
+
+### Second panels pass • 17 December 2026
+
+- Atlas: locked roads now name the road that unlocks them (for example "Clear Cinder Abbey • Night watch"). The next road to play carries a filled "Next" tag. Flawless clears are tagged "Flawless" instead of using a medal that looked like a quest icon.
+- Heroes › Levels lists upcoming levels first, with renown still needed for the next one. Unlocked levels follow in a second card.
+- Forge is one page: relics, then guild trade. The Trade segment held a single choice and was removed.
+- Codex: undiscovered reactions name their elements in one compact row each, instead of four identical "Unknown reaction" rows.
+- The field guide's header button is "Back" and returns to Pause. The battery saver note now sits under its own toggle.
+- At accessibility text sizes, rows move their state tag under the text so descriptions keep the full width. Socket and foe labels scale down instead of clipping. Checked Heroes and Runes at Accessibility Large.
+- The UI test taps "Back" to leave the field guide.
+
+### Runes overview • 17 December 2026
+
+- The Runes page is now a grid with one row per tower and one column per rarity (Rare, Epic, Legendary). All 15 runes and every socket show at once. Found runes show their mark tinted by rarity, the socketed rune is filled brass with a check, and undiscovered runes are dim.
+- Tapping a rune selects it and opens a detail card below the grid: name, rarity and tower, effect, and one action (Socket, Swap in with the rune it replaces, or Remove from socket). Full sockets, level-gated sockets and mid-wave locks are explained in the card instead of a disabled row. A tap no longer sockets a rune straight away, so browsing can't change a loadout by accident.
+- The forecast of the next finds moved under the grid as "Next finds", with the found count.
+- Each grid cell keeps its `rune-<name>` identifier and its full label. The UI tests now tap the card's `rune-action` button to socket a rune.
+
+## Thorn, Ballista and Belfry • 17 December 2026
+
+- Three towers unlock on the Night watch roads: Thorn (Thornvale), Ballista (Cinder Abbey) and Belfry (The Deep Choir). Each has two three-rank paths, three runes (24 in all), base art from `Tools/Keeps.swift`, rank sheets from `Tools/Towers.swift`, rune marks from `Tools/Icon.swift` and its own battle effects. The Ballista's first path is "Piercer", so it doesn't share a name with Ember's Siege path.
+- The battle shop holds a five-tower roster, edited between waves in Heroes › Towers. Saves without a roster keep the first five unlocked towers. New unit, profile and hazard fields decode from older saves (checked in `Tests/Recruits.swift`).
+- `Tools/check.sh` passed, including the new Recruits rules (unlock and roster, blight cap and anti-heal, pierce, knockback recovery, Vespers aura, old-save decoding), the newcomer balance table with its bounds, and run pacing for all six new paths. The original seven balance builds and the Firelight check matched the previous output. See [Balance](Balance.md#thorn-ballista-and-belfry--17-december-2026).
+- Type-checked and built Debug for iPhone 17 (iOS 27.0). In the simulator, checked the Heroes › Towers roster (removing Storm and adding the Ballista updated the shop), built a Ballista and saw its bolt and pierce damage on wave 1. Reviewed the rank sheets and rune marks as images.
+- Not yet checked: the Thorn and Belfry effects in battle, the eight-row Runes grid on screen, `-parade2`, the roster at accessibility text sizes, and the Tower ranks preview image (not regenerated). A UI test run was still in progress at commit time.

@@ -117,12 +117,27 @@ struct Profile: Codable {
     list[tier - 1] = choice
     paths = (paths ?? [:]).merging([hero: list]) { $1 }
   }
-  func has(_ t: Tower) -> Bool {
-    switch t {
-    case .storm: return clears.contains(0)
-    case .sun: return clears.contains(1)
-    default: return true
+  func has(_ t: Tower) -> Bool { t.unlock.map { clears.contains($0) } ?? true }
+  /// The five towers in the shop. Players choose them once more than five are unlocked.
+  var roster: [Tower]?
+  static let rosterSize = 5
+  /// Until the player edits it, the roster is the first five towers unlocked.
+  var deck: [Tower] {
+    if let roster { return roster.filter(has) }
+    return Array(Tower.allCases.filter(has).prefix(Self.rosterSize))
+  }
+  /// Adds a tower to the roster, or removes it. A full roster refuses new towers.
+  mutating func enlist(_ t: Tower) {
+    guard has(t) else { return }
+    var list = deck
+    if let k = list.firstIndex(of: t) {
+      guard list.count > 1 else { return }
+      list.remove(at: k)
+    } else {
+      guard list.count < Self.rosterSize else { return }
+      list.append(t)
     }
+    roster = list
   }
   func has(_ h: Hero) -> Bool { h == .knight || clears.contains(h.index - 1) }
   func open(_ id: Int) -> Bool {
@@ -175,7 +190,7 @@ struct Campaign: Codable {
     }
     if stored == 2, let b = try? c.decode(Battle.self, forKey: .battle),
       b.forts.allSatisfy({ $0.ranks.count == 2 && $0.ranks.allSatisfy { (0...3).contains($0) } }),
-      b.units.allSatisfy({ $0.lane >= 0 }), b.hazards.allSatisfy({ (0...2).contains($0.kind) })
+      b.units.allSatisfy({ $0.lane >= 0 }), b.hazards.allSatisfy({ (0...3).contains($0.kind) })
     {
       battle = b
     } else {
@@ -235,6 +250,15 @@ struct Campaign: Codable {
         if Set(battle.forts.map(\.kind)).count >= 3 { profile.diverse = true }
         if first && id < 2 {
           haul.notes.append(id == 0 ? "Orrin & Storm unlocked" : "Nima & Dawn unlocked")
+        }
+        if first, let tower = Tower.allCases.first(where: { $0.unlock == id && $0.index >= 5 }) {
+          // A roster with room takes the new tower straight away.
+          if profile.deck.count < Profile.rosterSize {
+            profile.roster = profile.deck + [tower]
+            haul.notes.append(tower.name + " unlocked and added to your roster")
+          } else {
+            haul.notes.append(tower.name + " unlocked • add it to your roster in Heroes")
+          }
         }
         // First clears always find a rune. Replays sometimes do, more often when flawless.
         if first || chance < (flawless ? 50 : 35), let drop = findRune(roll, pick: pick) {

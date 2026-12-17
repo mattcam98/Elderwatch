@@ -10,7 +10,7 @@ How Elderwatch keeps a player moving from the first road to the last level. Prog
 | Wave | 30–60 s | Upgrade paths, a rank 3 ability, a hero skill timed for the boss, swapping a rune between waves |
 | Watch | 4–12 min | The haul: renown fills the bar, a level may land, a rune reveals with its rarity's light and sound |
 | Session | 20–40 min | The next level unlock, a contract, the next road, a first Heroic clear for its epic rune |
-| Campaign | Days | 15 levels, 15 runes, 12 relics, 12 contracts, 4 reactions and 9 foes in the codex, vigil records |
+| Campaign | Days | 15 levels, 8 towers, 24 runes, 12 relics, 12 contracts, 4 reactions and 9 foes in the codex, vigil records |
 
 ## Within a watch
 
@@ -24,6 +24,20 @@ Each wave has two packs. Once the first pack enters, the next waits four seconds
 Kill income still depends on the foe and road. Steward adds 8 to the between-wave payment, and each Tithe adds 30. The final wave has no next-wave payment. Battle gold resets on departure. Auto waits seven seconds between waves, and the player can always call the next wave early. All timings use simulation seconds, so 2× halves the wait.
 
 [Run pacing](../Tests/RunPacing.swift) measures a three-tower opening that saves for one path. Both Archer paths reach rank 3 in wave 3 on the first road. On Thornvale Night watch, all ten paths have at least 98 seconds left at rank 3 in this test. Players who prioritise more towers will reach mastery later.
+
+## Towers and the roster
+
+Five towers are open from the start or early: Archer, Ember and Frost at once, Storm after the first road and Dawn after the second. Three more unlock on the Night watch roads, so each land's hardest standard road pays out a new way to fight:
+
+| Tower | Role | Unlocks after | Paths (rank 3) | Answers |
+|---|---|---|---|---|
+| Thorn | Damage over time | Thornvale • Night watch | Blight (Withering: blighted deaths spread blight) · Briar (Strangleroot: every 9 s, roots the three strongest) | Menders and Cinders regeneration: blight stops healing. Golems and bosses: stacks ignore armour |
+| Ballista | Line damage | Cinder Abbey • Night watch | Piercer (Lance: every 4th bolt triples and knocks back) · Winch (Barrage: every 8 s, 5 bolts in a fan) | Long straight roads and packs in single file. Double damage to Warden shields |
+| Belfry | Control and support | The Deep Choir • Night watch | Carillon (Grand Peal: every 12 s, every foe takes 40 and is knocked back) · Knell (Requiem: every 3rd toll stuns) | Fast packs and leaks near the gate. Its toll reaches hidden Shades. Vespers lifts nearby crit chance by 10 points |
+
+Each new tower teaches one rule the first five don't: blight stacks (up to 3, or 5 with Virulence) at 6 damage per second per stack and blocks healing; bolts strike every foe on a line out to full reach; tolls push foes back along the road. Knockback has a 1.6 s recovery per foe and never moves bosses, so stacked Belfries can't hold a road indefinitely (a rules test checks that a golem still reaches the gate past twelve Grand Peal belfries).
+
+The battle shop holds five towers. Heroes › Towers lists all eight with their role and unlock road, and a tap adds or removes one between waves. Until the player edits it, the roster is the first five towers unlocked. A newly unlocked tower joins automatically while there is room; otherwise the haul says to add it in Heroes. Before five towers are unlocked, the shop fills its spare slots with the next locked towers so the player can see what is coming.
 
 ## Levels
 
@@ -50,7 +64,7 @@ Renown sources: wins (first clears pay most), Heroic wins (30 first, 12 again), 
 
 ## Runes
 
-Fifteen unique runes, three per tower. Rare runes refine a tower. Epic runes change how it fights. Legendary runes add a timed ability with its own effect. A socket holds one rune and applies it to every tower of that type, so five sockets cover all five towers. Runes swap freely between waves.
+Twenty-four unique runes, three per tower. Rare runes refine a tower. Epic runes change how it fights. Legendary runes add a timed ability with its own effect. A socket holds one rune and applies it to every tower of that type. Five sockets match the five-tower roster, so a full roster can be fully socketed. Runes swap freely between waves.
 
 | Tower | Rare | Epic | Legendary |
 |---|---|---|---|
@@ -59,6 +73,9 @@ Fifteen unique runes, three per tower. Rare runes refine a tower. Epic runes cha
 | Frost | Glacial Heart: +15% reach | Rimeshackle: every 3rd pulse roots | Winter’s Crown: every 9 s, a 4 s blizzard on the thickest crowd |
 | Storm | Copper Coil: +1 hop, 15% farther | Static Field: strikes leave a shocking field | Skyforge Rod: every 5th strike triples, stuns and leaps to every shocked foe |
 | Dawn | Morning Glass: +10% reach, longer sear | Halo of Mercy: kills restore up to 3 gate health | Dawnbreaker: every 11 s, a beam through the strongest foe for 110 in line |
+| Thorn | Nettle Sap: blight lasts 2 s longer | Wildgrowth Seed: each hit also blights the nearest other foe | Heartwood Briar: every 10 s, thorns erupt under the largest group for 3 blight and a 1 s root |
+| Ballista | Tempered Rails: +15% reach | Chainshot: bolts knock foes back | Skypiercer Bolt: every 12 s, a bolt across the field through the strongest foe for 160 that pins all it hits |
+| Belfry | Bronze Tongue: +15% toll radius | Sanctus Bell: tolls sear for 2 s | The Elder Bell: every 10 s, foes near the gate are knocked far back, wherever the Belfry stands |
 
 ### Drops
 
@@ -66,7 +83,7 @@ Fifteen unique runes, three per tower. Rare runes refine a tower. Epic runes cha
 - A first Heroic win drops an epic or better, with a strong legendary chance. Repeat Heroic wins drop 60% of the time until level 10, then 100%. First clears and level 10+ wins prioritise epic or better. If both tiers are exhausted, the player receives a missing rare, then dust when complete.
 - Delves still give their epic relics, then a rune 50% of the time. Vigils that hold 10 waves roll once.
 - The base roll is 4% legendary (8% from level 8) and 22% epic. The chance to find a rune, its rarity and the choice within its tier use separate draws. A first Heroic clear adds 30 percentage points to the legendary roll. Bad-luck protection guarantees epic or better by find four since the last epic or better and a legendary by find nine since the last legendary, while available. The Runes forecast counts finds, so a replay without a drop leaves it unchanged.
-- Runes never duplicate. Drops favour towers you have unlocked. Once all 15 are found, finds become rune dust: 10 ore, or 20 from level 13.
+- Runes never duplicate. Drops favour towers you have unlocked. Once all 24 are found, finds become rune dust: 10 ore, or 20 from level 13.
 
 ## Estimated watch counts
 

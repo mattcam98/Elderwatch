@@ -95,7 +95,11 @@ import Foundation
       }
       b.start()
       if b.phase == .ready { return (false, b.lives, b.wave) }
+      var ticks = 0
       while b.phase == .fighting {
+        ticks += 1
+        // Ten simulated minutes on one wave means foes are being held in place.
+        precondition(ticks < 18_000, "\(style.name) stalled wave \(b.wave) of mission \(id)")
         _ = b.advance(p)
         if style.hero != nil && (b.units.count >= 6 || b.units.contains { $0.kind == .boss }) {
           _ = b.cast(p)
@@ -120,6 +124,54 @@ import Foundation
       let wins = (0..<12).filter { play($0, firelight, geared: true).won }
       print("Firelight (geared Ember with Dawn and Storm) wins", wins)
       precondition(wins.count >= 6, "Ember-led mixed build lost its campaign role")
+      newcomers()
+    }
+  }
+
+  /// The Thorn, Ballista and Belfry unlock on roads 3 to 5. Each should lead a winning mixed build
+  /// without beating the old roster on its own.
+  static let recruits = [
+    Style(name: "Thornwood", deck: [.thorn, .kiln, .thorn, .rime],
+      plan: [(.thorn, 0), (.kiln, 0), (.rime, 1)], hero: .knight),
+    Style(name: "Rampart", deck: [.ballista, .archer, .rime, .ballista],
+      plan: [(.ballista, 0), (.rime, 1), (.archer, 1)], hero: .ranger),
+    Style(name: "Carillon", deck: [.archer, .belfry, .archer, .storm],
+      plan: [(.archer, 0), (.belfry, 1), (.storm, 1)], hero: .knight),
+    Style(name: "Thorns", deck: [.thorn], plan: [(.thorn, 0), (.thorn, 1)], hero: nil),
+    Style(name: "Ballistae", deck: [.ballista], plan: [(.ballista, 0), (.ballista, 1)], hero: nil),
+    Style(name: "Bells", deck: [.belfry], plan: [(.belfry, 1), (.belfry, 0)], hero: nil),
+  ]
+  static func newcomers() {
+    for (title, geared) in [("New towers, fresh", false), ("New towers, geared", true)] {
+      print("\n" + title)
+      print("mission".padding(toLength: 9, withPad: " ", startingAt: 0)
+        + recruits.map { $0.name.padding(toLength: 12, withPad: " ", startingAt: 0) }.joined())
+      var wins = [Int](repeating: 0, count: recruits.count)
+      for id in 4..<12 {
+        var row = String(id).padding(toLength: 9, withPad: " ", startingAt: 0)
+        for (k, style) in recruits.enumerated() {
+          // The lead tower unlocks on road 3, 4 or 5, so it can join from the next road.
+          guard let road = style.deck.compactMap(\.unlock).max(), id > road else {
+            row += "–".padding(toLength: 12, withPad: " ", startingAt: 0)
+            continue
+          }
+          let r = play(id, style, geared: geared)
+          if r.won { wins[k] += 1 }
+          row += (r.won ? "♥\(r.lives)" : "✗w\(r.wave)").padding(toLength: 12, withPad: " ", startingAt: 0)
+        }
+        print(row)
+      }
+      print("wins     " + wins.map { String($0).padding(toLength: 12, withPad: " ", startingAt: 0) }.joined())
+      let won = Dictionary(uniqueKeysWithValues: zip(recruits.map(\.name), wins))
+      // Each newcomer leads a mixed build that wins most of the roads it can reach.
+      for name in ["Thornwood", "Rampart", "Carillon"] {
+        precondition(won[name]! >= (geared ? 5 : 3), "\(name) lost its campaign role (\(title))")
+      }
+      // Alone, none is stronger than the generalist Archer. The Belfry supports and never wins alone.
+      for name in ["Thorns", "Ballistae"] {
+        precondition(won[name]! <= (geared ? 6 : 3), "\(name) alone is too strong (\(title))")
+      }
+      precondition(won["Bells"]! == 0, "Belfries alone can win (\(title))")
     }
   }
 

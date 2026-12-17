@@ -14,6 +14,9 @@ enum Rune: String, Codable, CaseIterable {
   case glacial, shackle, crown
   case coil, field, skyforge
   case glass, halo, dawnbreaker
+  case nettle, wildgrowth, heartwood
+  case rails, chainshot, skypiercer
+  case bronze, sanctus, elderbell
 
   var index: Int { Self.allCases.firstIndex(of: self)! }
   var tower: Tower { Tower.allCases[index / 3] }
@@ -25,6 +28,9 @@ enum Rune: String, Codable, CaseIterable {
       "Glacial Heart", "Rimeshackle", "Winter’s Crown",
       "Copper Coil", "Static Field", "Skyforge Rod",
       "Morning Glass", "Halo of Mercy", "Dawnbreaker",
+      "Nettle Sap", "Wildgrowth Seed", "Heartwood Briar",
+      "Tempered Rails", "Chainshot", "Skypiercer Bolt",
+      "Bronze Tongue", "Sanctus Bell", "The Elder Bell",
     ][index]
   }
   var perk: String {
@@ -44,6 +50,15 @@ enum Rune: String, Codable, CaseIterable {
       "Dawn range +10%. Sear lasts 5s.",
       "Dawn kills restore 1 heart, up to 3 per run.",
       "Every 11s, a beam strikes the strongest foe and deals 110 to everyone in its path.",
+      "Blight lasts 2s longer.",
+      "Each hit also blights the nearest other foe.",
+      "Every 10s, thorns erupt under the largest group: 3 blight and a 1s root.",
+      "Ballista range +15%.",
+      "Bolts knock foes back. Bosses resist.",
+      "Every 12s, a bolt crosses the field through the strongest foe for 160 and pins all it hits.",
+      "Toll radius +15%.",
+      "Tolls sear foes for 2s.",
+      "Every 10s, the gate bell rings: foes near the gate are knocked far back.",
     ][index]
   }
   var symbol: String {
@@ -53,6 +68,9 @@ enum Rune: String, Codable, CaseIterable {
       "snowflake.circle", "link", "snowflake",
       "bolt.horizontal", "bolt.circle", "cloud.bolt.fill",
       "sun.min", "heart.circle", "sun.max.fill",
+      "drop.fill", "leaf.fill", "tree.fill",
+      "arrow.right", "link.circle", "arrow.up.right",
+      "bell", "bell.badge", "bell.fill",
     ][index]
   }
 }

@@ -1,19 +1,19 @@
-// swift Tools/Towers.swift — draw the watch's upgrades onto the original transparent tower art.
+// swift Tools/Towers.swift [kinds…] — draw the watch's upgrades onto the original transparent tower art.
 // Four columns by three rows per family. No runtime compositing, file IO or path drawing on a shot.
 import AppKit
 
 let ink = 0x171323
-let brass = 0xc17019
-let gold = 0xffc333
-let sun = 0xfff7a5
-let sea = 0x0096b8
-let cyan = 0x4deaff
-let snow = 0xe7ffff
+let brass = 0xa8692a
+let gold = 0xe6b453
+let sun = 0xf8ecbc
+let sea = 0x2f7f8a
+let cyan = 0x86cfd2
+let snow = 0xeef6f2
 let iron = 0x453951
-let red = 0xff481c
-let plum = 0x743ac5
-let violet = 0xec8cff
-let blue = 0x2353ce
+let red = 0xd9572e
+let plum = 0x67489e
+let violet = 0xc6a2ea
+let blue = 0x3b5a9e
 let space = CGColorSpace(name: CGColorSpace.sRGB)!
 let cell = 192
 let height = 224
@@ -96,6 +96,32 @@ func coil() {
   for y in [-7, 6, 19] { place(0, CGFloat(y), 0.49) { ring(cyan, plum) } }
   place(0, -22, 0.68) { crystal(violet, plum, snow) }
 }
+let leaf = 0x6fae45, moss = 0x2f5a2a, pale = 0xd9e8a6, bloom = 0x7a4aa8
+let steel = 0xc7d0d8, wood = 0x8a5630, bronze = 0xb8732c, gilt = 0xe9a64a
+func briar() {
+  face(moss, [-6, 38, -16, 6, -8, -30, 4, -6, 8, 38], 3)
+  face(leaf, [-4, 34, -12, 6, -7, -22, 2, -4])
+  for (x, y, a) in [(-14.0, 14.0, -1.9), (-9.0, -12.0, -1.3), (5.0, 10.0, 1.6)] {
+    place(x, y, 0.7, a) { face(pale, [-5, 0, 0, -14, 5, 0], 2) }
+  }
+}
+func pod(_ mid: Int, _ dark: Int) {
+  face(dark, [0, -30, 15, -12, 16, 8, 0, 24, -16, 8, -15, -12], 3)
+  face(mid, [0, -27, 13, -11, 13, 6, 0, 20, -2, -4])
+  face(0xe9ffa0, [0, -6, 5, 2, 0, 10, -5, 2], 1.5)
+}
+func bolt() {
+  face(wood, [-4, 36, -4, -16, 4, -16, 4, 36], 3)
+  face(steel, [-9, -14, 0, -36, 9, -14], 3)
+  face(0xffffff, [-5, -16, 0, -31, 0, -16])
+  face(red, [-9, 38, -4, 26, 4, 26, 9, 38, 0, 33], 2)
+}
+func bell(_ mid: Int = bronze, _ hi: Int = gilt) {
+  face(mid, [0, -26, 11, -22, 14, -8, 16, 10, 24, 20, -24, 20, -16, 10, -14, -8, -11, -22], 3)
+  face(hi, [-2, -24, 9, -20, 11, -8, 12, 12, -6, 16, -12, 8, -11, -8])
+  face(sun, [-8, -18, -3, -22, -5, 6, -9, 9])
+  face(0x7a4318, [-24, 20, 24, 20, 21, 25, -21, 25], 2)
+}
 func flank(_ kind: String, _ path: Int) {
   switch (kind, path) {
   case ("archer", 0):
@@ -125,6 +151,24 @@ func flank(_ kind: String, _ path: Int) {
   case ("storm", 1): coil()
   case ("sun", 0):
     for k in 0...2 { place(14, CGFloat(13 - k * 14), 0.7, -0.11) { vane() } }
+  case ("thorn", 0):
+    briar()
+    place(0, -26, 0.7) { pod(bloom, plum) }
+  case ("thorn", 1):
+    place(-4, 0, 1, -0.2) { briar() }
+    place(6, 4, 0.9, 0.25) { briar() }
+  case ("ballista", 0):
+    place(0, 0, 1, -0.3) { bolt() }
+  case ("ballista", 1):
+    face(iron, [-14, 38, -16, -6, 16, -6, 14, 38], 3)
+    place(0, -8, 0.62) { ring(steel, iron) }
+    place(0, -22, 0.62) { ring(steel, iron) }
+  case ("belfry", 0):
+    face(iron, [-3, 38, -3, -10, 3, -10, 3, 38], 2)
+    place(0, -14, 0.8) { bell() }
+  case ("belfry", 1):
+    face(iron, [-3, 38, -3, -10, 3, -10, 3, 38], 2)
+    place(0, -14, 0.8) { bell(0x4b5578, 0x8090b8) }
   default:
     face(brass, [-14, 29, -17, -20, 16, -20, 14, 29, 0, 39], 3)
     face(sun, [-10, -16, 9, -16, 8, 22, 0, 31, -9, 22])
@@ -165,6 +209,23 @@ func crown(_ kind: String, _ path: Int) {
   case ("sun", 0):
     both { place(-22, 8, 0.82, 0.22) { vane() } }
     place(0, 0, 1.25) { crystal(sun, brass, snow) }
+  case ("thorn", 0):
+    both { place(-26, 12, 0.85, -0.3) { pod(bloom, plum) } }
+    place(0, -4, 1.3) { pod(violet, plum) }
+  case ("thorn", 1):
+    both { place(-24, 10, 1, -0.35) { briar() } }
+    place(0, -2, 1.2) { briar() }
+  case ("ballista", 0):
+    both { place(-22, 10, 0.9, -0.35) { bolt() } }
+    place(0, -6, 1.25) { bolt() }
+  case ("ballista", 1):
+    for k in -2...2 { place(CGFloat(k * 14), CGFloat(abs(k) * 6), 0.75, CGFloat(k) * 0.22) { bolt() } }
+  case ("belfry", 0):
+    both { place(-26, 14, 0.7) { bell() } }
+    place(0, 0, 1.15) { bell(gold, sun) }
+  case ("belfry", 1):
+    place(0, 20, 1.5) { ring(0x8090b8, 0x4b5578) }
+    place(0, -4, 1.1) { bell(0x4b5578, 0x8090b8) }
   default:
     place(0, 10, 1.1) { spire(gold, brass) }
     place(0, 21, 0.64) { crystal(sun, sea, snow) }
@@ -174,7 +235,9 @@ func crown(_ kind: String, _ path: Int) {
 let ranks = [
   (0, 0), (1, 0), (2, 0), (3, 0), (1, 1), (0, 1), (0, 2), (0, 3), (2, 1), (3, 1), (1, 2), (1, 3),
 ]
-for kind in ["archer", "kiln", "rime", "storm", "sun"] {
+let kinds = CommandLine.arguments.count > 1 ? Array(CommandLine.arguments.dropFirst())
+  : ["archer", "kiln", "rime", "storm", "sun", "thorn", "ballista", "belfry"]
+for kind in kinds {
   let image = NSImage(contentsOfFile: "Game/Art/\(kind).png")!.cgImage(
     forProposedRect: nil, context: nil, hints: nil)!
   c.clear(CGRect(x: 0, y: 0, width: cell * 4, height: height * 3))
