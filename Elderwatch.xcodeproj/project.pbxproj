@@ -32,6 +32,23 @@
 		37B0B644E492CC5CA064681D /* wolf.png in Resources */ = {isa = PBXBuildFile; fileRef = 1C76074B939F421E029FA516 /* wolf.png */; };
 		3946D2072DCB7E13F53A9766 /* mark-heart.png in Resources */ = {isa = PBXBuildFile; fileRef = DF3B7309CC34E9E28A398228 /* mark-heart.png */; };
 		3C36AEC5B42953F098D5C8FF /* ranks-archer.png in Resources */ = {isa = PBXBuildFile; fileRef = D6A1BEE34BFA4CBAAB85BD56 /* ranks-archer.png */; };
+		ACA606B0FD014BD05B273617 /* fx-beam.png in Resources */ = {isa = PBXBuildFile; fileRef = 306016E0AA731D6B468C360D /* fx-beam.png */; };
+		888A05261447ECD92D77D69D /* fx-frost.png in Resources */ = {isa = PBXBuildFile; fileRef = 998E029A0F27D193CF42BB60 /* fx-frost.png */; };
+		F804104E4A7AD76172E56BE8 /* fx-mote.png in Resources */ = {isa = PBXBuildFile; fileRef = DA59B30D64C6DF7D6E882309 /* fx-mote.png */; };
+		ED954782DE83011C9250C631 /* fx-pillar.png in Resources */ = {isa = PBXBuildFile; fileRef = A8CCE5FAEFBBAA1FD77734F7 /* fx-pillar.png */; };
+		BA15C6C495BEB51465A61D94 /* fx-puff.png in Resources */ = {isa = PBXBuildFile; fileRef = EB8F30A82505BC2553FFBFCD /* fx-puff.png */; };
+		C6488055E1C2791C092DC721 /* fx-ring.png in Resources */ = {isa = PBXBuildFile; fileRef = A7B0F39B5F7F4B4ECBF7AF8C /* fx-ring.png */; };
+		C3686F2B8B119141ECFFF467 /* fx-rune.png in Resources */ = {isa = PBXBuildFile; fileRef = B41DA91D1C9770661F0D0029 /* fx-rune.png */; };
+		D1556C6F9C4667A484857377 /* fx-shard.png in Resources */ = {isa = PBXBuildFile; fileRef = 4F27D8525F2D1C3FF2240936 /* fx-shard.png */; };
+		87B1EA7AF981F59702A3E7A7 /* fx-spark.png in Resources */ = {isa = PBXBuildFile; fileRef = 6520EAB44DC43F42A7BF3230 /* fx-spark.png */; };
+		32730DA957CFC931CA697A35 /* shot-arrow.png in Resources */ = {isa = PBXBuildFile; fileRef = E4D6395DE8FED77EA5602F2D /* shot-arrow.png */; };
+		30AA6AE53C62C15ED262E832 /* shot-barb.png in Resources */ = {isa = PBXBuildFile; fileRef = BCB23AFA22359EFC2612282E /* shot-barb.png */; };
+		1F23F06165F0DF8F14D8797C /* shot-bolt.png in Resources */ = {isa = PBXBuildFile; fileRef = 7599150CFC777E92909F1568 /* shot-bolt.png */; };
+		D9619A9AE0F0E38F97A0F717 /* shot-ember.png in Resources */ = {isa = PBXBuildFile; fileRef = 757C5EA21F5D33796F243091 /* shot-ember.png */; };
+		8EA00EB6CC19F18F123FA1F3 /* shot-lance.png in Resources */ = {isa = PBXBuildFile; fileRef = A3364A6C31446C96D66D01A9 /* shot-lance.png */; };
+		C6815C89A504E25A6306E0BF /* shot-meteor.png in Resources */ = {isa = PBXBuildFile; fileRef = BAFF45D7BD2401046E44D073 /* shot-meteor.png */; };
+		2774CA53F2D9F52DD6519293 /* shot-shell.png in Resources */ = {isa = PBXBuildFile; fileRef = 05EE120E6C12650BC1E549F8 /* shot-shell.png */; };
+		49F85D08E22AEF06CF6E910A /* shot-volley.png in Resources */ = {isa = PBXBuildFile; fileRef = 964CBCA803D2DE6DDB4E30EF /* shot-volley.png */; };
 		E3273B5AED95ECA34489F402 /* land-abbey.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 016E9C5A0ED949CE03F0C472 /* land-abbey.jpg */; };
 		89BA222F4791614C5A5BC565 /* land-vale.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 650267B2DF518B75156DD743 /* land-vale.jpg */; };
 		59A2CC8C61A24D2F9271D8CA /* land-vault.jpg in Resources */ = {isa = PBXBuildFile; fileRef = ED8EA288E30A27C353998319 /* land-vault.jpg */; };
@@ -264,6 +281,23 @@
 		CD44B17434601E0C6F3B9A85 /* mark-relic-crown.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "mark-relic-crown.png"; sourceTree = "<group>"; };
 		CF43D6CCCAA7FEFBAC15F55A /* mark-play.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "mark-play.png"; sourceTree = "<group>"; };
 		D6A1BEE34BFA4CBAAB85BD56 /* ranks-archer.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "ranks-archer.png"; sourceTree = "<group>"; };
+		306016E0AA731D6B468C360D /* fx-beam.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "fx-beam.png"; sourceTree = "<group>"; };
+		998E029A0F27D193CF42BB60 /* fx-frost.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "fx-frost.png"; sourceTree = "<group>"; };
+		DA59B30D64C6DF7D6E882309 /* fx-mote.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "fx-mote.png"; sourceTree = "<group>"; };
+		A8CCE5FAEFBBAA1FD77734F7 /* fx-pillar.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "fx-pillar.png"; sourceTree = "<group>"; };
+		EB8F30A82505BC2553FFBFCD /* fx-puff.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "fx-puff.png"; sourceTree = "<group>"; };
+		A7B0F39B5F7F4B4ECBF7AF8C /* fx-ring.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "fx-ring.png"; sourceTree = "<group>"; };
+		B41DA91D1C9770661F0D0029 /* fx-rune.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "fx-rune.png"; sourceTree = "<group>"; };
+		4F27D8525F2D1C3FF2240936 /* fx-shard.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "fx-shard.png"; sourceTree = "<group>"; };
+		6520EAB44DC43F42A7BF3230 /* fx-spark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "fx-spark.png"; sourceTree = "<group>"; };
+		E4D6395DE8FED77EA5602F2D /* shot-arrow.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "shot-arrow.png"; sourceTree = "<group>"; };
+		BCB23AFA22359EFC2612282E /* shot-barb.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "shot-barb.png"; sourceTree = "<group>"; };
+		7599150CFC777E92909F1568 /* shot-bolt.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "shot-bolt.png"; sourceTree = "<group>"; };
+		757C5EA21F5D33796F243091 /* shot-ember.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "shot-ember.png"; sourceTree = "<group>"; };
+		A3364A6C31446C96D66D01A9 /* shot-lance.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "shot-lance.png"; sourceTree = "<group>"; };
+		BAFF45D7BD2401046E44D073 /* shot-meteor.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "shot-meteor.png"; sourceTree = "<group>"; };
+		05EE120E6C12650BC1E549F8 /* shot-shell.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "shot-shell.png"; sourceTree = "<group>"; };
+		964CBCA803D2DE6DDB4E30EF /* shot-volley.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "shot-volley.png"; sourceTree = "<group>"; };
 		016E9C5A0ED949CE03F0C472 /* land-abbey.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "land-abbey.jpg"; sourceTree = "<group>"; };
 		650267B2DF518B75156DD743 /* land-vale.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "land-vale.jpg"; sourceTree = "<group>"; };
 		ED8EA288E30A27C353998319 /* land-vault.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "land-vault.jpg"; sourceTree = "<group>"; };
@@ -438,6 +472,23 @@
 				07138A88E126EF0B3671B671 /* mage.png */,
 				E8B3776C26F24C68393A6984 /* ranger.png */,
 				D6A1BEE34BFA4CBAAB85BD56 /* ranks-archer.png */,
+				306016E0AA731D6B468C360D /* fx-beam.png */,
+				998E029A0F27D193CF42BB60 /* fx-frost.png */,
+				DA59B30D64C6DF7D6E882309 /* fx-mote.png */,
+				A8CCE5FAEFBBAA1FD77734F7 /* fx-pillar.png */,
+				EB8F30A82505BC2553FFBFCD /* fx-puff.png */,
+				A7B0F39B5F7F4B4ECBF7AF8C /* fx-ring.png */,
+				B41DA91D1C9770661F0D0029 /* fx-rune.png */,
+				4F27D8525F2D1C3FF2240936 /* fx-shard.png */,
+				6520EAB44DC43F42A7BF3230 /* fx-spark.png */,
+				E4D6395DE8FED77EA5602F2D /* shot-arrow.png */,
+				BCB23AFA22359EFC2612282E /* shot-barb.png */,
+				7599150CFC777E92909F1568 /* shot-bolt.png */,
+				757C5EA21F5D33796F243091 /* shot-ember.png */,
+				A3364A6C31446C96D66D01A9 /* shot-lance.png */,
+				BAFF45D7BD2401046E44D073 /* shot-meteor.png */,
+				05EE120E6C12650BC1E549F8 /* shot-shell.png */,
+				964CBCA803D2DE6DDB4E30EF /* shot-volley.png */,
 				016E9C5A0ED949CE03F0C472 /* land-abbey.jpg */,
 				650267B2DF518B75156DD743 /* land-vale.jpg */,
 				ED8EA288E30A27C353998319 /* land-vault.jpg */,
@@ -682,6 +733,23 @@
 				FC8D081A698AAB3DE4176423 /* mark-victory.png in Resources */,
 				493F2434C67817ED73FEEE6B /* ranger.png in Resources */,
 				3C36AEC5B42953F098D5C8FF /* ranks-archer.png in Resources */,
+				ACA606B0FD014BD05B273617 /* fx-beam.png in Resources */,
+				888A05261447ECD92D77D69D /* fx-frost.png in Resources */,
+				F804104E4A7AD76172E56BE8 /* fx-mote.png in Resources */,
+				ED954782DE83011C9250C631 /* fx-pillar.png in Resources */,
+				BA15C6C495BEB51465A61D94 /* fx-puff.png in Resources */,
+				C6488055E1C2791C092DC721 /* fx-ring.png in Resources */,
+				C3686F2B8B119141ECFFF467 /* fx-rune.png in Resources */,
+				D1556C6F9C4667A484857377 /* fx-shard.png in Resources */,
+				87B1EA7AF981F59702A3E7A7 /* fx-spark.png in Resources */,
+				32730DA957CFC931CA697A35 /* shot-arrow.png in Resources */,
+				30AA6AE53C62C15ED262E832 /* shot-barb.png in Resources */,
+				1F23F06165F0DF8F14D8797C /* shot-bolt.png in Resources */,
+				D9619A9AE0F0E38F97A0F717 /* shot-ember.png in Resources */,
+				8EA00EB6CC19F18F123FA1F3 /* shot-lance.png in Resources */,
+				C6815C89A504E25A6306E0BF /* shot-meteor.png in Resources */,
+				2774CA53F2D9F52DD6519293 /* shot-shell.png in Resources */,
+				49F85D08E22AEF06CF6E910A /* shot-volley.png in Resources */,
 				E3273B5AED95ECA34489F402 /* land-abbey.jpg in Resources */,
 				89BA222F4791614C5A5BC565 /* land-vale.jpg in Resources */,
 				59A2CC8C61A24D2F9271D8CA /* land-vault.jpg in Resources */,

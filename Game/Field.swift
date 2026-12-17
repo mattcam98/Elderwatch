@@ -173,103 +173,82 @@ final class Field: SKScene {
   private func glow(_ shape: String, _ color: UIColor) -> SKTexture {
     let key = shape + color.description
     if let t = textures[key] { return t }
-    let sizes: [String: CGSize] = [
-      "beam": CGSize(width: 64, height: 24), "arrow": CGSize(width: 64, height: 14), "fletched": CGSize(width: 64, height: 14),
-      "pillar": CGSize(width: 48, height: 128), "shard": CGSize(width: 18, height: 30),
-    ]
-    let size = sizes[shape] ?? CGSize(width: 64, height: 64)
-    let image = UIGraphicsImageRenderer(size: size).image { ctx in
-      let c = ctx.cgContext
-      let rect = CGRect(origin: .zero, size: size)
-      switch shape {
-      case "beam":
-        for (inset, alpha) in [(0.0, 0.25), (5.0, 0.55), (9.0, 1.0)] {
-          let band = rect.insetBy(dx: 2, dy: inset)
-          c.setFillColor((inset == 9 ? UIColor.white : color).withAlphaComponent(alpha).cgColor)
-          c.addPath(UIBezierPath(roundedRect: band, cornerRadius: band.height / 2).cgPath)
-          c.fillPath()
-        }
-      case "arrow", "fletched":
-        c.setFillColor(UIColor(red: 0.45, green: 0.3, blue: 0.16, alpha: 1).cgColor)
-        c.fill(CGRect(x: 8, y: 6, width: 44, height: 2.5))
-        c.setFillColor(color.cgColor)
-        c.move(to: CGPoint(x: 64, y: 7))
-        c.addLine(to: CGPoint(x: 50, y: 1))
-        c.addLine(to: CGPoint(x: 50, y: 13))
-        c.fillPath()
-        c.setFillColor(UIColor.white.cgColor)
-        c.move(to: CGPoint(x: 0, y: 2))
-        c.addLine(to: CGPoint(x: 14, y: 7))
-        c.addLine(to: CGPoint(x: 0, y: 12))
-        c.fillPath()
-        if shape == "fletched" {
-          c.setFillColor(color.cgColor)
-          c.fill(CGRect(x: 6, y: 2, width: 20, height: 3))
-          c.fill(CGRect(x: 6, y: 9, width: 20, height: 3))
-        }
-      case "pillar":
-        let colors = [color.withAlphaComponent(0).cgColor, color.cgColor, UIColor.white.cgColor] as CFArray
-        let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 0.6, 1])!
-        c.addPath(UIBezierPath(roundedRect: rect.insetBy(dx: 10, dy: 0), cornerRadius: 14).cgPath)
-        c.clip()
-        c.drawLinearGradient(g, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
-      case "shard":
-        c.setFillColor(color.cgColor)
-        c.move(to: CGPoint(x: 9, y: 0))
-        c.addLine(to: CGPoint(x: 18, y: 15))
-        c.addLine(to: CGPoint(x: 9, y: 30))
-        c.addLine(to: CGPoint(x: 0, y: 15))
-        c.fillPath()
-        c.setFillColor(UIColor.white.withAlphaComponent(0.7).cgColor)
-        c.move(to: CGPoint(x: 9, y: 0))
-        c.addLine(to: CGPoint(x: 9, y: 30))
-        c.addLine(to: CGPoint(x: 0, y: 15))
-        c.fillPath()
-      case "ring":
-        c.setFillColor(color.withAlphaComponent(0.3).cgColor)
-        c.fillEllipse(in: rect.insetBy(dx: 6, dy: 6))
-        c.setStrokeColor(color.cgColor)
-        c.setLineWidth(4)
-        c.strokeEllipse(in: rect.insetBy(dx: 6, dy: 6))
-      case "frost":
-        // A crystalline ring: twelve spikes around a pale band.
-        c.setStrokeColor(color.withAlphaComponent(0.9).cgColor)
-        c.setLineWidth(3)
-        c.strokeEllipse(in: rect.insetBy(dx: 8, dy: 8))
-        c.setFillColor(UIColor.white.withAlphaComponent(0.85).cgColor)
-        for k in 0..<12 {
-          let a = Double(k) / 12 * 2 * .pi
-          let mid = CGPoint(x: 32 + cos(a) * 24, y: 32 + sin(a) * 24)
-          c.move(to: CGPoint(x: 32 + cos(a) * 31, y: 32 + sin(a) * 31))
-          c.addLine(to: CGPoint(x: mid.x + cos(a + 1.6) * 3, y: mid.y + sin(a + 1.6) * 3))
-          c.addLine(to: CGPoint(x: mid.x - cos(a + 1.6) * 3, y: mid.y - sin(a + 1.6) * 3))
-          c.fillPath()
-        }
-        c.setFillColor(color.withAlphaComponent(0.18).cgColor)
-        c.fillEllipse(in: rect.insetBy(dx: 8, dy: 8))
-      case "rune":
-        c.setStrokeColor(color.cgColor)
-        c.setLineWidth(2.5)
-        c.strokeEllipse(in: rect.insetBy(dx: 4, dy: 4))
-        c.strokeEllipse(in: rect.insetBy(dx: 11, dy: 11))
-        for k in 0..<8 {
-          let a = Double(k) / 8 * 2 * .pi
-          c.move(to: CGPoint(x: 32 + cos(a) * 22, y: 32 + sin(a) * 22))
-          c.addLine(to: CGPoint(x: 32 + cos(a + 0.3) * 27, y: 32 + sin(a + 0.3) * 27))
-        }
-        c.strokePath()
-      default:
+    let image: UIImage
+    if let path = Bundle.main.path(forResource: "fx-" + shape, ofType: "png"), let art = UIImage(contentsOfFile: path) {
+      // Greyscale effect art from Tools/fx.py, hard-lit over the colour: mid-grey takes the colour,
+      // light greys go white-hot and dark greys deepen. The art's alpha is kept.
+      let format = UIGraphicsImageRendererFormat()
+      format.scale = 1
+      let rect = CGRect(origin: .zero, size: art.size)
+      image = UIGraphicsImageRenderer(size: art.size, format: format).image { ctx in
+        color.setFill()
+        ctx.fill(rect)
+        art.draw(in: rect, blendMode: .hardLight, alpha: 1)
+        art.draw(in: rect, blendMode: .destinationIn, alpha: 1)
+      }
+    } else {
+      // A soft round falloff: tower shadows, and the fallback if an effect texture is missing.
+      let size = CGSize(width: 64, height: 64)
+      image = UIGraphicsImageRenderer(size: size).image { ctx in
         let colors = [color.cgColor, color.withAlphaComponent(0).cgColor] as CFArray
         let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 1])!
-        let mid = CGPoint(x: size.width / 2, y: size.height / 2)
-        c.drawRadialGradient(
-          gradient, startCenter: mid, startRadius: 0, endCenter: mid, endRadius: size.width / 2,
-          options: [])
+        let mid = CGPoint(x: 32, y: 32)
+        ctx.cgContext.drawRadialGradient(gradient, startCenter: mid, startRadius: 0, endCenter: mid, endRadius: 32, options: [])
       }
     }
     let texture = SKTexture(image: image)
     textures[key] = texture
     return texture
+  }
+  /// A solid projectile rendered with the towers (Tools/fx.py), pointing right, `width` long.
+  private func shot(_ name: String, width: CGFloat) -> SKSpriteNode {
+    let n = sprite("shot-" + name, width: width)
+    n.zPosition = 9
+    return n
+  }
+  /// A short streak in the path's colour behind a projectile, so hue stays a secondary cue.
+  private func trail(_ shot: SKSpriteNode, _ color: UIColor, length: CGFloat, thick: CGFloat) {
+    let streak = SKSpriteNode(texture: glow("beam", color))
+    streak.size = CGSize(width: length, height: thick)
+    streak.position = CGPoint(x: -shot.size.width * 0.3 - length * 0.4, y: 0)
+    streak.blendMode = .add
+    streak.alpha = 0.7
+    streak.zPosition = -0.1
+    shot.addChild(streak)
+  }
+  /// A brief bright hit: a star that pops and fades in under a fifth of a second.
+  private func spark(_ p: CGPoint, _ color: UIColor, _ size: CGFloat, delay: TimeInterval = 0) {
+    let s = SKSpriteNode(texture: glow("spark", color))
+    s.size = CGSize(width: size, height: size)
+    s.position = p
+    s.zRotation = CGFloat.random(in: 0...CGFloat.pi)
+    s.blendMode = .add
+    s.zPosition = 10
+    s.setScale(0.5)
+    s.alpha = 0
+    addChild(s)
+    s.run(.sequence([.wait(forDuration: delay), .fadeIn(withDuration: 0),
+                     .group([.scale(to: 1, duration: 0.08), .fadeOut(withDuration: 0.16)]), .removeFromParent()]))
+  }
+  /// Two puffs that swell, drift up and thin out: smoke after fire, spores after blight.
+  private func smoke(_ p: CGPoint, _ color: UIColor, _ radius: CGFloat, delay: TimeInterval = 0) {
+    guard game?.reducedMotion == false else { return }
+    for k in 0..<2 {
+      let puff = SKSpriteNode(texture: glow("puff", color))
+      let side = radius * (k == 0 ? 0.9 : 0.65)
+      puff.size = CGSize(width: side, height: side)
+      puff.position = CGPoint(x: p.x + CGFloat(k * 2 - 1) * radius * 0.22, y: p.y + CGFloat(k) * radius * 0.1)
+      puff.zPosition = 9.5
+      puff.alpha = 0
+      puff.setScale(0.5)
+      addChild(puff)
+      puff.run(.sequence([
+        .wait(forDuration: delay + Double(k) * 0.05), .fadeAlpha(to: 0.8, duration: 0),
+        .group([.scale(to: 1.25, duration: 0.65), .moveBy(x: 0, y: radius * 0.45, duration: 0.65),
+                .sequence([.wait(forDuration: 0.2), .fadeOut(withDuration: 0.45)])]),
+        .removeFromParent(),
+      ]))
+    }
   }
 
   /// Faceted silhouettes at field scale. Render once per design, including the broken-shield state.
@@ -330,10 +309,10 @@ final class Field: SKScene {
   private func towerNode(_ f: Fort) -> SKNode {
     let base = SKNode()
     base.position = f.at.sk
-    let shadow = SKSpriteNode(texture: glow("mote", UIColor(fx: 0.04, 0.04, 0.07)))
+    let shadow = SKSpriteNode(texture: glow("shadow", UIColor(fx: 0.04, 0.04, 0.07)))
     shadow.size = CGSize(width: 132, height: 52)
     shadow.alpha = 0.55
-    shadow.position = CGPoint(x: 10, y: -8)
+    shadow.position = CGPoint(x: 12, y: 2)
     shadow.zPosition = -0.2
     base.addChild(shadow)
     if let deep = f.ranks.firstIndex(where: { $0 == 3 }) {
@@ -752,33 +731,29 @@ final class Field: SKScene {
       withKey: "recoil")
     return f
   }
-  private func bolt(_ a: CGPoint, _ b: CGPoint, width: CGFloat) -> CGPath {
-    let path = CGMutablePath()
-    path.move(to: a)
-    let steps = 5
-    let nx = -(b.y - a.y)
-    let ny = b.x - a.x
-    let len = max(1, hypot(nx, ny))
-    for k in 1..<steps {
-      let t = CGFloat(k) / CGFloat(steps)
-      let j = CGFloat.random(in: -width...width)
-      path.addLine(to: CGPoint(x: a.x + (b.x - a.x) * t + nx / len * j, y: a.y + (b.y - a.y) * t + ny / len * j))
-    }
-    path.addLine(to: b)
-    return path
-  }
+  /// Jagged lightning built from glowing beam segments: one texture, batched, no shape nodes.
   private func lightning(_ points: [CGPoint], _ color: UIColor, thick: CGFloat, jitter: CGFloat = 16) {
-    let path = CGMutablePath()
-    for (a, b) in zip(points, points.dropFirst()) { path.addPath(bolt(a, b, width: jitter)) }
-    for (w, c, alpha) in [(thick * 2.6, color, 0.45), (thick, UIColor.white, 1.0)] {
-      let line = SKShapeNode(path: path)
-      line.strokeColor = c.withAlphaComponent(alpha)
-      line.lineWidth = w
-      line.lineCap = .round
-      line.lineJoin = .round
-      line.zPosition = 9
-      addChild(line)
-      fade(line, after: 0.2)
+    var path = [points[0]]
+    for (a, b) in zip(points, points.dropFirst()) {
+      let len = max(1, hypot(b.x - a.x, b.y - a.y))
+      let nx = -(b.y - a.y) / len, ny = (b.x - a.x) / len
+      for k in 1..<5 {
+        let t = CGFloat(k) / 5
+        let j = CGFloat.random(in: -jitter...jitter)
+        path.append(CGPoint(x: a.x + (b.x - a.x) * t + nx * j, y: a.y + (b.y - a.y) * t + ny * j))
+      }
+      path.append(b)
+    }
+    let texture = glow("beam", color)
+    for (a, b) in zip(path, path.dropFirst()) {
+      let segment = SKSpriteNode(texture: texture)
+      segment.size = CGSize(width: hypot(b.x - a.x, b.y - a.y) + thick * 3, height: thick * 4.5)
+      segment.position = CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)
+      segment.zRotation = atan2(b.y - a.y, b.x - a.x)
+      segment.blendMode = .add
+      segment.zPosition = 9
+      addChild(segment)
+      fade(segment, after: 0.2)
     }
   }
 
@@ -858,24 +833,34 @@ final class Field: SKScene {
         case .archer:
           let head: UIColor = heavy ? .fxSun : colour
           let deadshot = source.map { $0.has(0, 3) && $0.shots % 4 == 0 } ?? false
-          let arrow = SKSpriteNode(texture: glow(deadshot ? "beam" : secondary ? "fletched" : "arrow", head))
           let length = (heavy ? 58.0 : 42.0) + depth * (secondary ? 2 : 8)
-          arrow.size = CGSize(width: deadshot ? 105 : length, height: deadshot ? 23 : 10 + depth * 2)
+          let arrow: SKSpriteNode
+          if deadshot {
+            arrow = SKSpriteNode(texture: glow("beam", head))
+            arrow.size = CGSize(width: 105, height: 23)
+            arrow.zPosition = 9
+          } else {
+            arrow = shot(secondary ? "volley" : "arrow", width: length * 1.2)
+            trail(arrow, head, length: length * 0.9, thick: 8 + depth * 2)
+          }
           arrow.position = a
           arrow.zRotation = atan2(z.y - a.y, z.x - a.x)
-          arrow.zPosition = 9
           addChild(arrow)
           flight = TimeInterval(distance / 1900)
           arrow.run(.sequence([.move(to: z, duration: flight), .removeFromParent()]))
+          spark(z, head, (heavy || deadshot ? 46 : 30) + depth * 3, delay: flight)
         case .kiln:
           // A lobbed fireball on an arc. The blast effect that follows waits for it to land.
-          let ball = SKSpriteNode(texture: glow(secondary ? "shard" : "mote", colour))
           let diameter = 42 + depth * 5
-          ball.size = CGSize(width: secondary ? diameter * 0.66 : diameter, height: diameter)
-          if secondary { ball.run(.rotate(byAngle: .pi * 2, duration: emberFlight)) }
-          else { ball.blendMode = .add }
+          let ball = shot(secondary ? "shell" : "ember", width: diameter * (secondary ? 0.7 : 0.75))
+          let heat = SKSpriteNode(texture: glow("mote", secondary ? .fxSun : colour))
+          heat.size = CGSize(width: diameter * (secondary ? 0.6 : 1.6), height: diameter * (secondary ? 0.6 : 1.6))
+          heat.position = secondary ? CGPoint(x: ball.size.width * 0.2, y: ball.size.height * 0.45) : .zero
+          heat.blendMode = .add
+          heat.zPosition = secondary ? 0.1 : -0.1
+          ball.addChild(heat)
+          ball.run(.rotate(byAngle: secondary ? .pi * 2 : .pi * 0.6, duration: emberFlight))
           ball.position = a
-          ball.zPosition = 9
           addChild(ball)
           let arc = CGMutablePath()
           arc.move(to: a)
@@ -895,10 +880,8 @@ final class Field: SKScene {
           flash(CGPoint(x: z.x, y: z.y - 20), colour, 46 + depth * 6, 0.3, texture: secondary ? "rune" : "ring")
         case .thorn:
           // A spinning briar shard that bursts into a puff of blight.
-          let shard = SKSpriteNode(texture: glow("shard", colour))
-          shard.size = CGSize(width: 14 + depth * 2, height: 26 + depth * 3)
+          let shard = shot("barb", width: (26 + depth * 3) * 1.3)
           shard.position = a
-          shard.zPosition = 9
           addChild(shard)
           flight = TimeInterval(distance / 1500)
           let arc = CGMutablePath()
@@ -907,16 +890,17 @@ final class Field: SKScene {
           shard.run(.group([.rotate(byAngle: .pi * 3, duration: flight),
                             .sequence([.follow(arc, asOffset: false, orientToPath: false, duration: flight), .removeFromParent()])]))
           flash(z, .fxBlight, heavy ? 34 : 24, 0.3, texture: "mote", delay: flight)
+          smoke(z, .fxBlight, heavy ? 58 : 42, delay: flight)
         case .ballista:
           // A long iron bolt that flies the tower's full reach. Lances and barrage bolts are heavier.
-          let bolt = SKSpriteNode(texture: glow(heavy ? "beam" : "fletched", heavy ? .fxSun : colour))
-          bolt.size = CGSize(width: heavy ? 120 : 70 + depth * 6, height: heavy ? 26 : 14)
+          let bolt = shot(heavy ? "lance" : "bolt", width: heavy ? 120 : 70 + depth * 6)
+          trail(bolt, heavy ? .fxSun : colour, length: heavy ? 90 : 60, thick: heavy ? 18 : 10)
           bolt.position = a
           bolt.zRotation = atan2(z.y - a.y, z.x - a.x)
-          bolt.zPosition = 9
           addChild(bolt)
           let time = TimeInterval(distance / 2600)
           bolt.run(.sequence([.move(to: z, duration: time), .fadeOut(withDuration: 0.06), .removeFromParent()]))
+          spark(z, heavy ? .fxSun : colour, heavy ? 60 : 40, delay: time)
           // A faint wake marks the line every foe on it was struck along.
           let wake = SKSpriteNode(texture: glow("beam", colour))
           wake.size = CGSize(width: distance, height: heavy ? 18 : 8)
@@ -957,7 +941,11 @@ final class Field: SKScene {
         }
       case .blast(let at, let radius):
         flash(at.sk, landing == nil ? Tower.sun.tint : .fxEmber, radius, 0.32, delay: landing ?? 0)
-        if let landing { embers(at.sk, .fxEmber, count: 7, spread: CGFloat(radius) * 0.8, delay: landing) }
+        if let landing, !lite {
+          embers(at.sk, .fxEmber, count: 7, spread: CGFloat(radius) * 0.8, delay: landing)
+          spark(at.sk, .fxSun, CGFloat(radius) * 0.9, delay: landing)
+          smoke(at.sk, UIColor(fx: 0.3, 0.26, 0.24), CGFloat(radius) * 0.9, delay: landing + 0.04)
+        }
         landing = nil
       case .strike(let at, let radius, let kind):
         strike(at.sk, radius, kind)
@@ -994,6 +982,7 @@ final class Field: SKScene {
         flash(p.sk, .fxSun, foe == .boss ? 140 : 34, foe == .boss ? 0.5 : 0.25)
         if foe == .boss {
           embers(p.sk, .fxSun, count: lite ? 6 : 16, spread: 160)
+          smoke(p.sk, UIColor(fx: 0.3, 0.26, 0.24), 150)
           shake(delay: 0)
           if !lite { hitstop = 0.14 }
           game?.impact()
@@ -1013,14 +1002,14 @@ final class Field: SKScene {
     switch kind {
     case .arrows:
       for k in 0..<12 {
-        let arrow = SKSpriteNode(texture: glow("fletched", .fxLeaf))
-        arrow.size = CGSize(width: 40, height: 9)
+        let arrow = shot("volley", width: 46)
         let target = CGPoint(
           x: p.x + .random(in: -radius...radius) * 0.8, y: p.y + .random(in: -radius...radius) * 0.6)
         arrow.position = CGPoint(x: target.x - 60, y: target.y + 260)
         arrow.zRotation = atan2(-260, 60)
         arrow.zPosition = 11
         arrow.alpha = 0
+        trail(arrow, .fxLeaf, length: 40, thick: 8)
         addChild(arrow)
         arrow.run(
           .sequence([
@@ -1030,14 +1019,19 @@ final class Field: SKScene {
       }
       flash(p, .fxLeaf, radius, 0.35, delay: 0.3)
     case .meteor:
-      let rock = SKSpriteNode(texture: glow("mote", .fxEmber))
-      rock.size = CGSize(width: 90, height: 90)
-      rock.blendMode = .add
+      let rock = shot("meteor", width: 76)
+      let heat = SKSpriteNode(texture: glow("mote", .fxEmber))
+      heat.size = CGSize(width: 150, height: 150)
+      heat.blendMode = .add
+      heat.zPosition = -0.1
+      rock.addChild(heat)
       rock.position = CGPoint(x: p.x + 260, y: p.y + 520)
       rock.zPosition = 11
       addChild(rock)
-      rock.run(.sequence([.move(to: p, duration: 0.4), .removeFromParent()]))
+      rock.run(.group([.rotate(byAngle: -.pi, duration: 0.4), .sequence([.move(to: p, duration: 0.4), .removeFromParent()])]))
       flash(p, .fxEmber, radius * 1.3, 0.45, delay: 0.4)
+      spark(p, .fxSun, CGFloat(radius) * 1.2, delay: 0.4)
+      smoke(p, UIColor(fx: 0.3, 0.26, 0.24), CGFloat(radius), delay: 0.45)
       embers(p, .fxSun, count: 10, spread: CGFloat(radius), delay: 0.4)
       shake(delay: 0.4)
     case .freeze:
@@ -1235,8 +1229,7 @@ final class Field: SKScene {
       fade(wake, after: 0.5)
     default:
       // A gale lance: a spinning spearhead trailed by wind ribbons.
-      let head = SKSpriteNode(texture: glow("arrow", UIColor(red: 0.75, green: 1, blue: 0.85, alpha: 1)))
-      head.size = CGSize(width: 90, height: 22)
+      let head = shot("lance", width: 96)
       head.position = from
       head.zRotation = angle
       head.zPosition = 11

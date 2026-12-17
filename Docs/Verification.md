@@ -166,3 +166,10 @@ Done on Windows (RTX 5090, Blender 5.2 with OptiX, Swift 6.4 for Windows). No Xc
 5. Tower sprite anchors and the game's offset shadow against the baked lighting (key light from upper left; baked shadows fall to the right and up).
 6. Memory and frame rate on a device with a late wave and the boss: three 1086 × 1448 terrain textures are never resident together (the cache keeps one), but each rank sheet is 768 × 672.
 7. UI tests (5 of 5), then regenerate Docs/Preview screenshots, which still show the old art.
+8. Effects: `Field.glow` now tints the greyscale `fx-*.png` art with a hard-light blend. Check that colours match the composite in `.art/review/fx-field.png`; if they come out washed or dark, the blend or premultiplied alpha differs from the Python twin `fx.tint`. Then fire every tower and path: arrows and bolts point along their flight with the trail behind them, the mortar shell spins with its fuse, embers and the meteor glow, lightning chains look continuous, and hit sparks and smoke land on the target. Watch a crowded late wave at double speed for frame drops, since each arrow is now three short-lived nodes.
+9. Tower shadows now sit up and right of the base (12, 2) to agree with the baked light.
+
+## Combat effects and battlefield redesign • 17 December 2026
+
+- Replaced the CoreGraphics effect drawing in Field.swift. Projectiles are modelled sprites. Glows, rings, frost and ward circles, light pillars, beams, shards, sparks and smoke are greyscale textures tinted at load. Lightning is built from sprites. Impacts gained a spark, and fire and blight gained smoke or spores. Reduced motion is unchanged.
+- Checked on Windows with Python twins of the runtime tint and the action timings: `.art/review/fx-sheet.png`, `fx-field.png` and `fx-blast-frames.png`. Field.swift was not compiled; see items 8 and 9 above.

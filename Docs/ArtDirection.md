@@ -29,6 +29,14 @@ All renders come from [Tools/Blender](../Tools/Blender) through `python Tools/ar
 - Foe strips: `walk-<name>.png`, square frames left to right, one continuous phase so the last frame loops into the first. Field plays the whole cycle in the time it takes to walk half a body width. The Warden has 8 frames: 0–3 shield intact, 4–7 broken.
 - Lands: Tools/Blender/lands/land.py bakes 1086 × 1448 from `.art/maps.json`, with the camera tilted 30° from vertical and ground stretched so map points land on their pixels. Art.py adds portal-coloured entry fog and a vignette, then saves JPEG quality 90.
 
+## Combat effects
+
+`python Tools/fx.py` renders the projectiles in Blender (`Tools/Blender/shots/shots.py`) and draws the effect textures. `python Tools/fx.py review` writes a tinted contact sheet and a combat composite to `.art/review`.
+
+- Projectiles (`shot-*.png`) are solid models with the tower light and a 1 px ink line, pointing right: arrow, volley arrow, ballista bolt, lance, molten ember, mortar shell, thorn barb and meteor. Shape carries the tower and path; a short trail in the path colour is the secondary cue.
+- Effect textures (`fx-*.png`) are greyscale with alpha. `Field.glow` hard-lights them over the effect colour (mid-grey becomes the colour, light grey goes white-hot, dark grey deepens), so one texture serves every colour. Shapes: mote, ring, frost, rune, pillar, beam, shard, spark and puff.
+- Impacts are brief: a spark peaks within 0.08 s and is gone by 0.16 s, and rings fade within about 0.3 s. Fire and blight leave two puffs of smoke or spores that rise and thin out over 0.65 s. Lightning is built from beam sprites, not shape nodes. Reduced motion keeps only the flashes.
+
 ## Known kit limits
 
 - `stone*`, `slate` and `ember_rock` get masonry courses and `violet` and `plum` a crystal pattern. Creatures use their own tones (`foes/walkrig.tone`, `foes/stride.plain`) so they do not look like brick walls or cracked glass.
