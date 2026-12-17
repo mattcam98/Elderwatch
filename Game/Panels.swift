@@ -17,6 +17,8 @@ struct Panels: View {
   @State private var claimedLevel: Int?
   @State private var tab: Int?
   @State private var pickedRune: Rune?
+  @State private var pickedItem: Int?
+  @State private var armedSalvage: Int?
   @State private var contentHeight: CGFloat = 2000
   private var p: Profile { game.run.profile }
   private var b: Battle { game.run.battle }
@@ -27,7 +29,7 @@ struct Panels: View {
     switch page {
     case .options: return "Paused"
     case .atlas: return "Atlas"
-    case .guild: return "Heroes"
+    case .guild: return "Warden"
     case .forge: return "Forge"
     case .runes: return "Runes"
     case .journal: return "Quests"
@@ -56,6 +58,7 @@ struct Panels: View {
     switch page {
     case .atlas: return "\(p.clears.filter { $0 < 9 }.count) / 9 roads"
     case .forge: return "\(p.ore) ore"
+    case .guild: return "\(p.armory.bag.count) / \(Gear.capacity) in bag"
     case .runes: return "\(p.book.runes.count) / \(Rune.allCases.count)"
     case .journal: return "\(p.claimed.count) / \(Quest.allCases.count)"
     default: return nil
@@ -65,7 +68,7 @@ struct Panels: View {
   private var tabs: [String] {
     switch page {
     case .atlas: return ["Roads", "Heroic", "Delves", "Vigil"]
-    case .guild: return ["Hero", "Towers", "Talents", "Levels"]
+    case .guild: return ["Gear", "Bag", "Towers", "Levels"]
     case .journal: return ["Contracts", "Codex", "Lore"]
     default: return []
     }
@@ -120,7 +123,7 @@ struct Panels: View {
     VStack(alignment: .leading, spacing: 8) {
       switch page {
       case .atlas: atlas
-      case .guild: heroes
+      case .guild: warden
       case .forge: forge
       case .runes: runes
       case .journal: quests
@@ -258,7 +261,7 @@ struct Panels: View {
       case 2:
         GroupLabel(
           title: "Delves", value: "\(p.clears.filter { $0 >= 9 }.count) / 3",
-          note: "12 waves and 2 bosses. Clear a road’s Night watch to enter. Each delve holds two epic relics.")
+          note: "12 waves and 2 bosses. Clear a road’s Night watch to enter. Each delve holds two epic charms.")
         ForEach(9..<12, id: \.self) { road($0) }
       default: vigils
       }
@@ -386,52 +389,271 @@ struct Panels: View {
     }
   }
 
-  // MARK: Heroes
+  // MARK: Warden
 
-  var heroes: some View {
+  var warden: some View {
     Group {
       switch segment.wrappedValue {
-      case 0: hero
-      case 1: roster
-      case 2: talents
+      case 0: gear
+      case 1: bag
+      case 2: roster
       default: levels
       }
     }
   }
 
-  var hero: some View {
+  private var name: Binding<String> {
+    Binding(
+      get: { p.nickname ?? "" },
+      set: {
+        let text = String($0.prefix(16))
+        game.run.profile.nickname = text.trimmingCharacters(in: .whitespaces).isEmpty ? nil : text
+        game.refresh()
+      })
+  }
+
+  var gear: some View {
     Group {
       LevelTrack(profile: p).padding(12).plaque()
-      GroupLabel(title: "Hero", note: canChange ? nil : "Change heroes between waves.")
-      HStack(spacing: 8) {
-        ForEach(Hero.allCases, id: \.self) { hero in
-          let owned = p.has(hero)
-          Button {
-            guard owned, canChange else { return }
-            game.run.profile.hero = hero
-            update()
-          } label: {
-            VStack(spacing: 4) {
-              Art(hero.rawValue).frame(height: 62)
-                .saturation(owned ? 1 : 0).opacity(owned ? 1 : 0.4)
-              Text(owned ? hero.name : "Locked").font(.hud)
-                .foregroundStyle(p.hero == hero ? Color.paper : Color.mist)
-            }
-            .frame(maxWidth: .infinity).padding(.vertical, 10).plaque(p.hero == hero)
+      VStack(alignment: .leading, spacing: 10) {
+        HStack(spacing: 12) {
+          Art(p.face.rawValue).frame(width: 60, height: 64)
+          VStack(alignment: .leading, spacing: 2) {
+            TextField(p.face.warden, text: name)
+              .font(.watchName).textInputAutocapitalization(.words).autocorrectionDisabled()
+              .submitLabel(.done).onSubmit { game.changed() }
+              .accessibilityLabel("Warden name")
+            Text("The Warden • \(p.face.name)").font(.detail).foregroundStyle(Color.mist)
           }
-          .disabled(!owned || !canChange)
-          .accessibilityAddTraits(p.hero == hero ? .isSelected : [])
+        }
+        HStack(spacing: 8) {
+          ForEach(Look.allCases, id: \.self) { look in
+            Button {
+              game.run.profile.look = look
+              update()
+            } label: {
+              VStack(spacing: 2) {
+                Art(look.rawValue).frame(height: 40)
+                Text(look.name).font(.tag).foregroundStyle(p.face == look ? Color.paper : Color.mist)
+              }
+              .frame(maxWidth: .infinity).padding(.vertical, 6).plaque(p.face == look)
+            }
+            .accessibilityLabel("\(look.name) look")
+            .accessibilityAddTraits(p.face == look ? .isSelected : [])
+          }
         }
       }
-      if !p.has(.mage) { detail("Rescue Orrin in Thornvale and Nima at Cinder Abbey.") }
+      .padding(12).plaque()
       VStack(alignment: .leading, spacing: 4) {
         HStack(alignment: .firstTextBaseline) {
-          Text(p.hero.spell).font(.rowTitle).foregroundStyle(Color.gold)
+          Text(p.arm.spell).font(.rowTitle).foregroundStyle(Color.gold)
           Spacer()
           Pill("Skill", .gold)
         }
-        Text(p.hero.role).font(.hud)
-        detail(p.hero.effect)
+        detail(p.arm.effect)
+        if let perk = p.armory.worn.first(where: { $0.slot == .weapon })?.perk {
+          Text(perk.name).font(.hud).padding(.top, 2)
+          detail(perk.perk)
+        }
+      }
+      .padding(12).frame(maxWidth: .infinity, alignment: .leading).plaque()
+      GroupLabel(
+        title: "Worn",
+        note: canChange ? "Your weapon sets the skill. Tap a piece to compare or remove it." : "Change gear between waves.")
+      VStack(spacing: 6) {
+        ForEach([Slot.weapon, .helm, .gloves, .mantle], id: \.self) { slot in
+          gearRow(p.armory.worn.first { $0.slot == slot }, slot: slot)
+        }
+        let charms = p.armory.worn.filter { $0.slot == .charm }
+        gearRow(charms.first, slot: .charm)
+        gearRow(charms.dropFirst().first, slot: .charm, second: true)
+      }
+      if let item = picked, p.armory.worn.contains(item) { itemCard(item) }
+      totals
+    }
+  }
+
+  var bag: some View {
+    Group {
+      let items = p.armory.bag.sorted {
+        ($0.rarity, -$0.slot.index, $0.ilvl) > ($1.rarity, -$1.slot.index, $1.ilvl)
+      }
+      GroupLabel(
+        title: "Bag", value: "\(items.count) / \(Gear.capacity)",
+        note: !canChange
+          ? "Change gear between waves."
+          : items.count >= Gear.capacity
+            ? "Your bag is full. New finds become ore until you salvage something."
+            : "Tap a piece to compare it with what you wear.")
+      if let item = picked, p.armory.bag.contains(item) { itemCard(item) }
+      if items.isEmpty {
+        empty("Foes and bosses drop gear on the road. Finds wait here.", "forge")
+      }
+      VStack(spacing: 6) {
+        ForEach(items) { gearRow($0, slot: $0.slot) }
+      }
+    }
+  }
+
+  private var picked: Item? {
+    guard let pickedItem else { return nil }
+    return (p.armory.worn + p.armory.bag).first { $0.id == pickedItem }
+  }
+
+  /// A worn slot or a bag item. Empty and locked slots say when they open.
+  func gearRow(_ item: Item?, slot: Slot, second: Bool = false) -> some View {
+    let level = second ? 7 : slot.level
+    let open = second ? p.slots == 2 : p.unlocked(slot)
+    let worn = item.map { p.armory.worn.contains($0) } ?? true
+    let label = slot == .charm && worn ? (second ? "Charm II" : "Charm I") : slot.name
+    return Button {
+      guard let item else { return }
+      pickedItem = pickedItem == item.id ? nil : item.id
+      armedSalvage = nil
+      game.feedback()
+    } label: {
+      Row(
+        title: item?.name ?? (open ? "Empty" : "Opens at level \(level)" + (second ? " or a delve" : "")),
+        subtitle: item.map(summary) ?? label, tint: item?.rarity.colour ?? .mist,
+        selected: item != nil && item?.id == pickedItem
+      ) {
+        ItemIcon(item: item, slot: slot).opacity(item == nil ? 0.45 : 1)
+      } trailing: {
+        if !open {
+          Mark("lock", 18).opacity(0.7)
+        } else if let item {
+          Pill(item.rarity.name, item.rarity.colour)
+        }
+      }
+    }
+    .disabled(item == nil)
+    .accessibilityLabel(
+      item.map { "\(label), \($0.rarity.name) \($0.name). " + summary($0).replacingOccurrences(of: " • ", with: ", ") }
+        ?? "\(label), " + (open ? "empty" : "locked until level \(level)"))
+  }
+
+  func summary(_ item: Item) -> String {
+    ([item.perk?.name].compactMap { $0 } + item.lines + ["item level \(item.ilvl)"]).joined(separator: " • ")
+  }
+
+  /// The piece a bag item would replace: the same slot, or the last charm when every charm slot is full.
+  func replaced(by item: Item) -> Item? {
+    let same = p.armory.worn.filter { $0.slot == item.slot }
+    return same.count >= (item.slot == .charm ? p.slots : 1) ? same.last : nil
+  }
+
+  /// Stat changes from wearing `item` instead of `old`. Affinity for another tower counts as a loss and a gain.
+  func changes(_ item: Item, _ old: Item?) -> [(String, Bool)] {
+    var out = [(String, Bool)]()
+    for s in Stat.allCases {
+      let gain = item.value(s), loss = old?.value(s) ?? 0
+      if s == .affinity && gain > 0 && loss > 0 && item.school != old?.school {
+        out.append((s.line(gain, item.school), true))
+        out.append(("−" + s.line(loss, old?.school).dropFirst(), false))
+        continue
+      }
+      let d = gain - loss
+      guard d != 0 else { continue }
+      let line = s.line(abs(d), item.school ?? old?.school)
+      out.append((d > 0 ? line : "−" + line.dropFirst(), d > 0))
+    }
+    return out
+  }
+
+  /// The picked piece: its lines, effect and set, a comparison for bag items, and its actions.
+  func itemCard(_ item: Item) -> some View {
+    let worn = p.armory.worn.contains(item)
+    let old = worn ? nil : replaced(by: item)
+    return VStack(alignment: .leading, spacing: 6) {
+      HStack(spacing: 10) {
+        ItemIcon(item: item, slot: item.slot, size: 44)
+        VStack(alignment: .leading, spacing: 1) {
+          Text(item.name).font(.rowTitle).foregroundStyle(item.rarity.colour)
+          Text("\(item.rarity.name) \(item.slot == .weapon ? (item.arm ?? .bell).name : item.slot.name) • item level \(item.ilvl)")
+            .font(.detail).foregroundStyle(Color.mist)
+        }
+      }
+      ForEach(item.lines, id: \.self) { Text($0).font(.hud) }
+      if let perk = item.perk { detail(perk.name + " • " + perk.perk) }
+      if let set = item.set {
+        let n = p.pieces(set)
+        Text("\(set.name) • \(n) of 3 worn").font(.hud).foregroundStyle(Color.gold)
+        ForEach(0..<2, id: \.self) { k in
+          detail("(\(k + 2)) " + set.bonus[k]).opacity(n >= k + 2 ? 1 : 0.6)
+        }
+      }
+      if !worn {
+        Rule()
+        Text(!p.unlocked(item.slot) ? "Opens at level \(item.slot.level)" : old.map { "Replaces \($0.name)" } ?? "Fills an empty slot")
+          .font(.tag).tracking(0.6)
+          .foregroundStyle(Color.brass)
+        let delta = changes(item, old)
+        if delta.isEmpty { detail("No change to your stats.") }
+        ForEach(delta, id: \.0) { change in
+          Text(change.0).font(.detail).foregroundStyle(change.1 ? Color.seaGlass : Color.emberRed)
+        }
+        if let lost = old?.perk, lost != item.perk { detail("Loses " + lost.name + ".") }
+        if let set = old?.set, set != item.set { detail("Leaves " + set.name + ".") }
+      }
+      HStack(spacing: 8) {
+        if worn {
+          if item.slot == .weapon {
+            detail("Swap your weapon from the bag. You always carry one.")
+          } else {
+            secondary("Remove") {
+              game.run.profile.unequip(item.id)
+              armedSalvage = nil
+              update()
+            }
+            .disabled(!canChange || p.armory.bag.count >= Gear.capacity)
+          }
+        } else {
+          let open = p.unlocked(item.slot)
+          main(open ? "Wear" : "Level \(item.slot.level)") {
+            game.run.profile.equip(item.id)
+            armedSalvage = nil
+            game.feedback("confirmation_001")
+            game.changed()
+          }
+          .disabled(!canChange || !open)
+          secondary(armedSalvage == item.id ? "Confirm • \(item.rarity.salvage) ore" : "Salvage") {
+            // A second tap confirms, so a stray tap never destroys an epic.
+            guard armedSalvage == item.id else {
+              armedSalvage = item.id
+              game.feedback()
+              return
+            }
+            game.run.profile.salvage(item.id)
+            pickedItem = nil
+            armedSalvage = nil
+            game.feedback("confirmation_001")
+            game.changed()
+          }
+          .disabled(!canChange)
+        }
+      }
+      .padding(.top, 4)
+    }
+    .padding(12).frame(maxWidth: .infinity, alignment: .leading).plaque(true)
+  }
+
+  /// Everything worn adds up: stats, tower affinities and set bonuses.
+  var totals: some View {
+    Group {
+      GroupLabel(title: "Total")
+      VStack(alignment: .leading, spacing: 4) {
+        let general = Stat.allCases.filter { $0 != .affinity && p.stat($0) > 0 }
+        ForEach(general, id: \.self) { Text($0.line(p.stat($0), nil)).font(.hud) }
+        ForEach(Tower.allCases.filter { p.stat(.affinity, $0) > 0 }, id: \.self) { t in
+          Text(Stat.affinity.line(p.stat(.affinity, t), t)).font(.hud)
+        }
+        ForEach(GearSet.allCases.filter { p.pieces($0) > 0 }, id: \.self) { set in
+          let n = p.pieces(set)
+          Text("\(set.name) • \(n) of 3").font(.hud).foregroundStyle(Color.gold).padding(.top, 4)
+          ForEach(0..<2, id: \.self) { k in
+            detail("(\(k + 2)) " + set.bonus[k]).opacity(n >= k + 2 ? 1 : 0.6)
+          }
+        }
       }
       .padding(12).frame(maxWidth: .infinity, alignment: .leading).plaque()
     }
@@ -477,48 +699,6 @@ struct Panels: View {
     .accessibilityLabel(
       "\(t.name), \(t.role). " + (!open ? "Locked. " + subtitle : chosen ? "In roster" : full ? "Roster full" : "Not in roster"))
     .accessibilityAddTraits(chosen ? .isSelected : [])
-  }
-
-  var talents: some View {
-    Group {
-      if !canChange { detail("Hero and talent changes unlock between waves.") }
-      GroupLabel(title: "I • Class talent", value: p.hero.name)
-      pair(
-        option(p.hero.talents[0], p.hero.perks[0], chosen: p.choice == 0) { talent(0) },
-        option(p.hero.talents[1], p.hero.perks[1], chosen: p.choice == 1) { talent(1) })
-      .disabled(!canChange)
-      let trained = p.rank >= 2
-      GroupLabel(title: "II • Guild training", value: trained ? nil : "Level 2")
-      pair(
-        option("Watchfire", "Skills recharge 2s sooner.", chosen: trained && p.training == 0, open: trained) { train(0) },
-        option("Steward", "+8 gold between waves.", chosen: trained && p.training == 1, open: trained) { train(1) })
-      .disabled(!trained || !canChange)
-      ForEach(1..<3, id: \.self) { tier in
-        let rank = tier == 1 ? 3 : 5
-        let open = p.rank >= rank
-        GroupLabel(title: tier == 1 ? "III • Discipline" : "IV • Mastery", value: open ? nil : "Level \(rank)")
-        let paths = p.hero.paths[tier - 1]
-        pair(
-          option(paths[0].name, paths[0].perk, chosen: open && p.path(tier, is: 0), open: open) { choose(tier, 0, open) },
-          option(paths[1].name, paths[1].perk, chosen: open && p.path(tier, is: 1), open: open) { choose(tier, 1, open) })
-        .disabled(!open || !canChange)
-      }
-    }
-  }
-  private func talent(_ i: Int) {
-    guard canChange else { return }
-    game.run.profile.talents[p.hero] = i
-    update()
-  }
-  private func train(_ i: Int) {
-    guard canChange, p.rank >= 2 else { return }
-    game.run.profile.training = i
-    update()
-  }
-  private func choose(_ tier: Int, _ i: Int, _ open: Bool) {
-    guard canChange, open else { return }
-    game.run.profile.choose(tier, i)
-    update()
   }
 
   /// Upcoming levels first, so the next unlock is on screen without scrolling.
@@ -575,73 +755,57 @@ struct Panels: View {
 
   var forge: some View {
     Group {
-      relics
+      commissions
       trades
     }
   }
 
-  var relics: some View {
+  /// Ore buys a rare piece of the player's choosing, at their best item level.
+  var commissions: some View {
     Group {
-      GroupLabel(title: "Equipped", value: p.slots == 2 ? "2 slots" : "1 slot")
-      pair(slot("Slot I", p.item), p.slots == 2 ? AnyView(slot("Slot II", p.second)) : AnyView(lockedSlot))
+      let full = p.armory.bag.count >= Gear.capacity
       GroupLabel(
-        title: "Relics", value: "\(p.owned.count) / \(Relic.allCases.count)",
+        title: "Commission",
         note: !canChange
-          ? "Finish the wave to forge or swap relics."
-          : p.slots == 2
-            ? "A new pick moves your first relic to slot II. Epic relics come from delves."
-            : "Forge with ore, then tap to wear. Epic relics come from delves.")
-      ForEach(Relic.allCases, id: \.self) { r in
-        let owned = p.owned.contains(r)
-        let worn = p.wears(r)
-        let ready = canChange && !worn && (owned || (!r.epic && p.ore >= r.cost))
-        Button {
-          guard ready else { return }
-          game.run.profile.equip(r)
-          game.feedback("confirmation_001")
-          game.changed()
-        } label: {
-          Row(title: r.name, subtitle: r.perk, tint: r.epic ? .epic : .paper, selected: worn) {
-            Mark("relic-" + r.rawValue, 32).opacity(owned || ready ? 1 : 0.55)
-          } trailing: {
-            if worn {
-              Pill(p.item == r ? "Worn" : "Worn II", .gold)
-            } else if owned {
-              Pill("Equip", canChange ? .paper : .mist)
-            } else if r.epic {
-              Pill("Delve", .epic)
-            } else {
-              Pill("\(r.cost) ore", ready ? .gold : .mist, filled: ready)
-            }
-          }
+          ? "Finish the wave to commission gear."
+          : full ? "Your bag is full. Salvage something first."
+          : "A rare piece of item level \(p.finest), made to order. It goes to your bag.")
+      VStack(spacing: 6) {
+        ForEach(Arm.allCases, id: \.self) { arm in
+          commission(.weapon, title: "\(arm.name) • \(arm.spell)", subtitle: "Weapon • sets your skill", arm: arm)
         }
-        .disabled(!ready)
+        ForEach([Slot.helm, .gloves, .mantle], id: \.self) { slot in
+          commission(
+            slot, title: slot.name,
+            subtitle: p.unlocked(slot) ? "Two stat lines" : "Two stat lines • worn from level \(slot.level)")
+        }
+      }
+      GroupLabel(title: "Charms", note: "Choose the effect. Delve charms are found, never made.")
+      VStack(spacing: 6) {
+        ForEach(Perk.allCases.filter { $0.arm == nil && !$0.epic }, id: \.self) { perk in
+          commission(.charm, title: perk.name, subtitle: perk.perk, perk: perk)
+        }
       }
     }
   }
-  func slot(_ name: String, _ relic: Relic?) -> some View {
-    HStack(spacing: 10) {
-      if let relic { Mark("relic-" + relic.rawValue, 30) } else { Mark("socket", 26) }
-      VStack(alignment: .leading, spacing: 1) {
-        Text(name.uppercased()).font(.tag).tracking(0.8).foregroundStyle(Color.brass)
-        Text(relic?.name ?? "Empty").font(.hud).lineLimit(2).minimumScaleFactor(0.85)
+  func commission(_ slot: Slot, title: String, subtitle: String, arm: Arm? = nil, perk: Perk? = nil) -> some View {
+    let price = p.price(slot, perk: perk)
+    let ready = canChange && p.ore >= price && p.armory.bag.count < Gear.capacity
+    return Button {
+      guard ready, let item = game.run.profile.commission(slot, arm: arm, perk: perk) else { return }
+      pickedItem = item.id
+      game.feedback("confirmation_001")
+      game.tell("\(item.name) is in your bag")
+      game.changed()
+    } label: {
+      Row(title: title, subtitle: subtitle, tint: ready ? .paper : .mist) {
+        ItemIcon(item: Item(slot: slot, rarity: .rare, ilvl: 10, stats: [], arm: arm, perk: perk), slot: slot, size: 32)
+      } trailing: {
+        Pill("\(price) ore", ready ? .gold : .mist, filled: ready)
       }
-      Spacer(minLength: 0)
     }
-    .padding(10).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).plaque()
-    .accessibilityElement(children: .combine)
-  }
-  var lockedSlot: some View {
-    HStack(spacing: 10) {
-      Mark("lock", 22).opacity(0.7)
-      VStack(alignment: .leading, spacing: 1) {
-        Text("SLOT II").font(.tag).tracking(0.8).foregroundStyle(Color.mist)
-        Text("Level 7 or a delve").font(.detail).foregroundStyle(Color.mist)
-      }
-      Spacer(minLength: 0)
-    }
-    .padding(10).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).plaque()
-    .accessibilityElement(children: .combine)
+    .disabled(!ready)
+    .accessibilityLabel("Commission \(title), \(price) ore. \(subtitle)")
   }
 
   var trades: some View {
@@ -678,7 +842,7 @@ struct Panels: View {
       VStack(spacing: 6) {
         HStack(spacing: 6) {
           Color.clear.frame(width: 92, height: 1)
-          ForEach(Rarity.allCases, id: \.self) { rarity in
+          ForEach(Rarity.allCases.filter { $0 >= .rare }, id: \.self) { rarity in
             Text(rarity.name.uppercased()).font(.tag).tracking(0.8).foregroundStyle(rarity.colour)
               .lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
           }
@@ -856,7 +1020,7 @@ struct Panels: View {
   private func tally(_ q: Quest) -> (Int, Int)? {
     switch q {
     case .toll: return (p.kills, 30)
-    case .hoard: return (p.owned.count, 9)
+    case .hoard: return (GearSet.allCases.map { p.pieces($0) }.max() ?? 0, 3)
     case .flawless: return (p.perfect.count, 5)
     case .elements: return (Reaction.allCases.filter { p.book.seen.contains("reaction." + $0.rawValue) }.count, 4)
     case .vigil: return (p.records.values.max() ?? 0, 15)
@@ -1045,7 +1209,7 @@ struct Panels: View {
 
   var help: some View {
     Group {
-      Text("Choose a tower, then tap open ground. Start a wave and tap your hero to cast. Lose all 12 hearts or let a boss through and the gate falls.")
+      Text("Choose a tower, then tap open ground. Start a wave and tap your Warden to cast. Lose all 12 hearts or let a boss through and the gate falls.")
         .font(.prose).fixedSize(horizontal: false, vertical: true)
       detail("Each wave comes in two packs. Spend the gold that arrives between them. Tap a tower, then tap an upgrade once to preview it and again to buy.")
       GroupLabel(title: "Topics")
@@ -1080,7 +1244,7 @@ struct Panels: View {
         guide("Hits and critical strikes") {
           detail("White numbers show damage. Yellow numbers mark critical hits for \(AttackResult.criticalPercent)% damage. Burns and hazards show totals.")
           detail("Each target rolls for a hit, then a critical. Misses apply no effects. Each upgrade adds 1 percentage point to crit chance.")
-          detail("Hero skills, reactions and separate ability hits always land and can’t crit. Hide numbers in Pause.")
+          detail("Warden skills, reactions and separate ability hits always land and can’t crit. Hide numbers in Pause.")
         }
         Rule()
         guide("Foes and counters") {

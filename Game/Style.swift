@@ -34,6 +34,7 @@ extension Color {
   static let gold = Color(red: 0.9, green: 0.78, blue: 0.56)
   static let paper = Color(red: 0.94, green: 0.91, blue: 0.85)
   static let mist = Color(red: 0.66, green: 0.63, blue: 0.57)
+  static let uncommon = Color(red: 0.56, green: 0.8, blue: 0.5)
   static let rare = Color(red: 0.55, green: 0.73, blue: 0.87)
   static let epic = Color(red: 0.74, green: 0.64, blue: 0.9)
   static let legend = Color(red: 0.92, green: 0.66, blue: 0.38)
@@ -110,8 +111,22 @@ extension Drop {
   // Old saves store a system symbol, sometimes shared by several items. Resolve by the unique name.
   var mark: String {
     if let rune = Rune.allCases.first(where: { $0.name == name }) { return "rune-" + rune.rawValue }
-    if let relic = Relic.allCases.first(where: { $0.name == name }) { return "relic-" + relic.rawValue }
+    if let charm = Perk.allCases.first(where: { $0.arm == nil && $0.name == name }) { return "relic-" + charm.rawValue }
     return "crest"
+  }
+}
+
+/// A gear piece's picture: charms keep the relic marks, other pieces use their rendered art.
+struct ItemIcon: View {
+  let item: Item?
+  let slot: Slot
+  var size: CGFloat = 34
+  var body: some View {
+    if slot == .charm {
+      if let perk = item?.perk { Mark("relic-" + perk.rawValue, size) } else { Mark("socket", size * 0.8) }
+    } else {
+      Art(item?.art ?? "gear-" + slot.rawValue).frame(width: size, height: size)
+    }
   }
 }
 

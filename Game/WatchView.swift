@@ -177,6 +177,10 @@ struct WatchView: View {
               .tracking(1.4)
             if let gold = game.income {
               Text("+\(gold) gold").foregroundStyle(Color.seaGlass)
+            } else if let found = b.found, let best = found.map(\.rarity).max() {
+              // Gear found this watch, in the colour of the best piece. It is kept even if the gate falls.
+              Text("\(found.count) found").foregroundStyle(best.colour)
+                .accessibilityLabel("\(found.count) gear found")
             }
           }.font(.tag).foregroundStyle(Color.brass)
         }.frame(maxWidth: .infinity, alignment: .leading).frame(minHeight: 44)
@@ -286,7 +290,9 @@ struct WatchView: View {
   private func attackStats(_ fort: Fort) -> some View {
     let guaranteed = fort.deadshotReady
     let hit = guaranteed ? 100 : fort.kind.hitChance
-    let crit = guaranteed ? 100 : fort.critChance
+    // Gear Precision and the full Huntsman set add to every attack, as in Battle.advance.
+    let hunt = p.pieces(.huntsman) >= 3 && (fort.kind == .archer || fort.kind == .ballista) ? 5 : 0
+    let crit = guaranteed ? 100 : fort.critChance + p.stat(.precision) + hunt
     let power = guaranteed ? Int(AttackResult.deadshot.multiplier * 100) : AttackResult.criticalPercent
     return HStack(spacing: 10) {
       Text(fort.kind.name).font(.towerName).foregroundStyle(Color.paper)
@@ -381,8 +387,8 @@ struct WatchView: View {
         game.cast()
       } label: {
         HStack(spacing: 3) {
-          Art(p.hero.rawValue).frame(width: 42, height: 45)
-          Text(b.silenced && b.phase == .fighting ? "Silenced" : b.cooldown > 0 && b.phase == .fighting ? "\(Int(ceil(b.cooldown)))s" : p.hero.spell)
+          Art(p.face.rawValue).frame(width: 42, height: 45)
+          Text(b.silenced && b.phase == .fighting ? "Silenced" : b.cooldown > 0 && b.phase == .fighting ? "\(Int(ceil(b.cooldown)))s" : p.arm.spell)
             .font(.hud)
         }.padding(.horizontal, 5).frame(minWidth: 112, minHeight: 46).plaque(
           !b.silenced && b.cooldown <= 0 && b.phase == .fighting)
@@ -429,7 +435,11 @@ struct WatchView: View {
   var nav: some View {
     HStack(spacing: 0) {
       tab(.atlas, "atlas", "Atlas")
-      tab(.guild, "heroes", "Heroes")
+      tab(.guild, "heroes", "Warden")
+        .overlay(alignment: .topTrailing) {
+          if gearToWear { Circle().fill(Color.legend).frame(width: 8).padding(.trailing, 20) }
+        }
+        .accessibilityValue(gearToWear ? "Gear to wear" : "")
       tab(.forge, "forge", "Forge")
       tab(.runes, "runes", "Runes")
         .overlay(alignment: .topTrailing) {
@@ -446,6 +456,13 @@ struct WatchView: View {
             Circle().fill(Color.gold).frame(width: 8).padding(.trailing, 22)
           }
         }
+    }
+  }
+  /// A bag piece fits an empty, open slot.
+  var gearToWear: Bool {
+    let gear = p.armory
+    return gear.bag.contains { item in
+      p.unlocked(item.slot) && gear.worn.filter { $0.slot == item.slot }.count < (item.slot == .charm ? p.slots : 1)
     }
   }
   /// A tab bar item. The open tab is marked with a brass bar; tapping it again returns to battle.

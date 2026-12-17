@@ -17,6 +17,7 @@
 		0C027411099A28DF42A977B9 /* mark-unlock.png in Resources */ = {isa = PBXBuildFile; fileRef = BBDFB25864A5B7026C8D551C /* mark-unlock.png */; };
 		0E80A91F7E2B77077C44AA6B /* mark-rune-halo.png in Resources */ = {isa = PBXBuildFile; fileRef = B5AC355F348C1140EDD0AEC6 /* mark-rune-halo.png */; };
 		10C6B469F94B91E3460B7322 /* Loot.swift in Sources */ = {isa = PBXBuildFile; fileRef = B34CAA9898C343478A36718D /* Loot.swift */; };
+		63F48E7A73591931FEB3AA9A /* Gear.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2526D86394630FA0CED3EC3 /* Gear.swift */; };
 		1248ABF72324D4E3969A2153 /* mark-socket.png in Resources */ = {isa = PBXBuildFile; fileRef = 05C6D36E6337C9EE33EA913B /* mark-socket.png */; };
 		1292C7EB3D4A4D35A376D7B4 /* mark-right.png in Resources */ = {isa = PBXBuildFile; fileRef = F143472298F361FD5129FBD4 /* mark-right.png */; };
 		1406E9E15E07198AC09759BC /* Profile.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7FD7F8F96AC65E3879875E /* Profile.swift */; };
@@ -156,6 +157,12 @@
 		EE3ACC657B887C182DE9FF95 /* mark-quests.png in Resources */ = {isa = PBXBuildFile; fileRef = B0E540AB32A4AA95E908B3B9 /* mark-quests.png */; };
 		EFDC49A87A8884794E6CEC4E /* Painter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A15B2770884AF58B7BC4449 /* Painter.swift */; };
 		F1CCE1FA369B8FF617BB723A /* knight.png in Resources */ = {isa = PBXBuildFile; fileRef = 7A120014DF7FD757D89A11FB /* knight.png */; };
+		3FF43C0D1F9E6A7F39700E3D /* gear-mantle.png in Resources */ = {isa = PBXBuildFile; fileRef = 39A66899FF5C7E039FBF450F /* gear-mantle.png */; };
+		21DAE57538046A22055A66C8 /* gear-gloves.png in Resources */ = {isa = PBXBuildFile; fileRef = B47A2766A7F427752E7DC7FC /* gear-gloves.png */; };
+		CA69D48091D2D6D715A0080D /* gear-helm.png in Resources */ = {isa = PBXBuildFile; fileRef = 3D38CDD6240C41E3117DE546 /* gear-helm.png */; };
+		4BC70459C808A196590FA3D0 /* gear-staff.png in Resources */ = {isa = PBXBuildFile; fileRef = 87DFABF9AF08743F937E785F /* gear-staff.png */; };
+		C940A786FB34DA324CFD822A /* gear-bow.png in Resources */ = {isa = PBXBuildFile; fileRef = ED03EBA00F914F2A561F1207 /* gear-bow.png */; };
+		EBC67C54A93482DA267B72B1 /* gear-bell.png in Resources */ = {isa = PBXBuildFile; fileRef = 8B98C2FED55844FC36FB9E55 /* gear-bell.png */; };
 		F215094DBDE72CDB45DC4123 /* mark-rune-glass.png in Resources */ = {isa = PBXBuildFile; fileRef = BD1C0A21D94A2985F10E1BE4 /* mark-rune-glass.png */; };
 		F25375F99DEEF945AE957A39 /* mark-rune-skypiercer.png in Resources */ = {isa = PBXBuildFile; fileRef = C69F699135056C7525B36695 /* mark-rune-skypiercer.png */; };
 		F316CBECDF50AFECD738F760 /* reward.wav in Resources */ = {isa = PBXBuildFile; fileRef = 6FFA5BF406839B53EA5E8923 /* reward.wav */; };
@@ -245,6 +252,12 @@
 		78543B95716B74CFD6188E88 /* mark-relic-prism.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "mark-relic-prism.png"; sourceTree = "<group>"; };
 		785E998855547784F1610144 /* mark-rune-seeker.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "mark-rune-seeker.png"; sourceTree = "<group>"; };
 		7A120014DF7FD757D89A11FB /* knight.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = knight.png; sourceTree = "<group>"; };
+		39A66899FF5C7E039FBF450F /* gear-mantle.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = gear-mantle.png; sourceTree = "<group>"; };
+		B47A2766A7F427752E7DC7FC /* gear-gloves.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = gear-gloves.png; sourceTree = "<group>"; };
+		3D38CDD6240C41E3117DE546 /* gear-helm.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = gear-helm.png; sourceTree = "<group>"; };
+		87DFABF9AF08743F937E785F /* gear-staff.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = gear-staff.png; sourceTree = "<group>"; };
+		ED03EBA00F914F2A561F1207 /* gear-bow.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = gear-bow.png; sourceTree = "<group>"; };
+		8B98C2FED55844FC36FB9E55 /* gear-bell.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = gear-bell.png; sourceTree = "<group>"; };
 		7A1A13876BBBB3774C124480 /* levelup.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = levelup.wav; sourceTree = "<group>"; };
 		7BFD2C6EFDF1DECE7F416C88 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		7CB9856847DB6524184DF1D4 /* mark-close.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "mark-close.png"; sourceTree = "<group>"; };
@@ -273,6 +286,7 @@
 		B13B5B1C1D289200FB41AC17 /* glass_001.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = glass_001.wav; sourceTree = "<group>"; };
 		B209C5CBF9C20B380543933F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B34CAA9898C343478A36718D /* Loot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Loot.swift; sourceTree = "<group>"; };
+		E2526D86394630FA0CED3EC3 /* Gear.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Gear.swift; sourceTree = "<group>"; };
 		B517CE983E14F4BA9A123804 /* ranks-belfry.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "ranks-belfry.png"; sourceTree = "<group>"; };
 		B5AC355F348C1140EDD0AEC6 /* mark-rune-halo.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "mark-rune-halo.png"; sourceTree = "<group>"; };
 		B5FB24BD1A78141B7C39B60B /* Rewards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rewards.swift; sourceTree = "<group>"; };
@@ -427,6 +441,7 @@
 				22E458E2E9A826B254DBA969 /* Arsenal.swift */,
 				D85FB1C045638EF62DD8AC07 /* Battle.swift */,
 				B34CAA9898C343478A36718D /* Loot.swift */,
+				E2526D86394630FA0CED3EC3 /* Gear.swift */,
 				734F616F23F3E5F91F8AA4D9 /* Map.swift */,
 				DA7FD7F8F96AC65E3879875E /* Profile.swift */,
 				A1C1705D3B46E6E25EECC461 /* World.swift */,
@@ -478,6 +493,12 @@
 				4CB883B25B4522EA05CECD6D /* golem.png */,
 				0118883690A1F340B5D76FE9 /* kiln.png */,
 				7A120014DF7FD757D89A11FB /* knight.png */,
+				39A66899FF5C7E039FBF450F /* gear-mantle.png */,
+				B47A2766A7F427752E7DC7FC /* gear-gloves.png */,
+				3D38CDD6240C41E3117DE546 /* gear-helm.png */,
+				87DFABF9AF08743F937E785F /* gear-staff.png */,
+				ED03EBA00F914F2A561F1207 /* gear-bow.png */,
+				8B98C2FED55844FC36FB9E55 /* gear-bell.png */,
 				336CA4F4921AED20B0C3A00A /* loot.png */,
 				07138A88E126EF0B3671B671 /* mage.png */,
 				E8B3776C26F24C68393A6984 /* ranger.png */,
@@ -681,6 +702,12 @@
 				240F28CE69FA2587E4E566BE /* crack.wav in Resources */,
 				4074B00312CF5405B9AF3AC3 /* kiln.png in Resources */,
 				F1CCE1FA369B8FF617BB723A /* knight.png in Resources */,
+				3FF43C0D1F9E6A7F39700E3D /* gear-mantle.png in Resources */,
+				21DAE57538046A22055A66C8 /* gear-gloves.png in Resources */,
+				CA69D48091D2D6D715A0080D /* gear-helm.png in Resources */,
+				4BC70459C808A196590FA3D0 /* gear-staff.png in Resources */,
+				C940A786FB34DA324CFD822A /* gear-bow.png in Resources */,
+				EBC67C54A93482DA267B72B1 /* gear-bell.png in Resources */,
 				3EF01494DCC45BFA6BD162C7 /* legendary.wav in Resources */,
 				D44DAD599AD4C807A32A8643 /* levelup.wav in Resources */,
 				D62E1A17D58B30BFDD3E4DBB /* loot.png in Resources */,
@@ -821,6 +848,7 @@
 				E4C28960105D7F049D79FCAA /* Field.swift in Sources */,
 				E4FA1ED3EC8B46BF429EE2F7 /* Game.swift in Sources */,
 				10C6B469F94B91E3460B7322 /* Loot.swift in Sources */,
+				63F48E7A73591931FEB3AA9A /* Gear.swift in Sources */,
 				8AA6BC1B1BBB5D985EE02994 /* Map.swift in Sources */,
 				EFDC49A87A8884794E6CEC4E /* Painter.swift in Sources */,
 				CC1F6C4D390F30C64BDB055B /* Panels.swift in Sources */,

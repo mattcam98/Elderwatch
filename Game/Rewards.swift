@@ -1,8 +1,8 @@
 import SwiftUI
 
 extension Rarity {
-  var colour: Color { [Color.rare, Color.epic, Color.legend][rawValue] }
-  var cue: String { ["rare", "epic", "legendary"][rawValue] }
+  var colour: Color { [Color.uncommon, Color.rare, Color.epic, Color.legend][rawValue + 1] }
+  var cue: String { ["rare", "rare", "epic", "legendary"][rawValue + 1] }
 }
 
 /// Renown toward the next level, as a bar with the level badge.
@@ -147,7 +147,11 @@ struct LootCard: View {
         }
         Circle().fill(RadialGradient(colors: [colour.opacity(0.35), .clear], center: .center, startRadius: 2, endRadius: 30))
           .frame(width: 58, height: 58).scaleEffect(glow ? 1.08 : 0.96)
-        Mark(drop.mark, 44)
+        if drop.symbol.hasPrefix("gear-") && drop.mark == "crest" {
+          Art(drop.symbol).frame(width: 44, height: 44)
+        } else {
+          Mark(drop.mark, 44)
+        }
       }.frame(width: 58, height: 58)
       VStack(alignment: .leading, spacing: 3) {
         Text(drop.rarity.name.uppercased()).font(.tag).tracking(1.5)

@@ -23,7 +23,7 @@ INK = (27, 22, 34)
 CELL = (192, 224)
 TOWERS = ["archer", "kiln", "rime", "storm", "sun", "thorn", "ballista", "belfry"]
 FOES = ["goblin", "wolf", "golem", "shade", "boss", "warden", "mender", "ram"]
-HEROES = ["knight", "ranger", "mage"]
+HEROES = ["knight", "ranger", "mage"] + ["gear-" + n for n in ("bell", "bow", "staff", "helm", "gloves", "mantle")]
 
 
 def blender(group, name, cells=None):

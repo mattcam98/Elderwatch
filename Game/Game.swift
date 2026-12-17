@@ -49,7 +49,8 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
         file = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         run.profile.clears = [0, 1]
         run.depart(2)
-        run.profile.hero = .mage
+        run.profile.look = .mage
+        run.profile.armory.worn[0].arm = .staff
         run.profile.auto = true
         run.battle.gold = 260
         let spots = [Point(543, 300), Point(543, 545), Point(543, 700), Point(543, 1110)]
@@ -131,9 +132,8 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
         file = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         run.profile.clears = Set(0..<10)
         run.profile.renown = 140
-        run.profile.owned = [.compass, .prism, .lantern]
-        run.profile.second = .prism
-        run.profile.hero = .mage
+        // Migrated from the old mage, talents and relics, so it also exercises the version 2 path.
+        run.profile.migrate(Legacy(hero: .mage, talents: [.mage: 1], owned: [.compass, .prism, .lantern], second: .prism))
         run.depart(10)
       }
     #endif

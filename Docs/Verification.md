@@ -2,6 +2,26 @@
 
 Built with Xcode 27.2 on Apple silicon. The selected simulator was iPhone 17 with iOS 27.0. Verification used local debug and unsigned device builds. No Apple account, production signing key or external distribution was used.
 
+## The Warden's gear • 17 December 2026
+
+Verified on a Windows 11 PC with Swift 6.4 for Windows (Foundation only) and Blender 5.2. No Mac, simulator or device was available for this pass.
+
+Verified here:
+
+- `Tools/check.sh` passes all six suites. New Rules cases cover every gear rule: slots by level, equip, unequip and salvage, the full bag, commissions, stat values by rarity and item level, each stat in combat, all four sets at two and three pieces, the three weapons and their effects, boss loot and set-piece targeting, seeded drops that never touch combat rolls, rarity odds over 10,000 rolls, finds kept after a defeat, the training yard dropping nothing, save round trips and a version 2 save (a mage with a talent, discipline and relics) migrating once into a Thaw staff, worn charms and a bag.
+- Balance meets every route minimum with the gear each road expects ([Balance](Balance.md#the-wardens-gear--17-december-2026)). Pacing puts the first full set on the sixth win. RunPacing's eighteen paths still reach rank 3 by wave 3 or 4.
+- Gear icons for the bell, bow, staff, helm, gloves and mantle were rendered with the Blender pipeline, checked at full size and at row size on the panel colour, and registered with `Tools/pbx.py`. Charms reuse the relic marks.
+- Every changed app and UI test source parses with the Swift compiler. They were not type-checked.
+- An independent read of the Game/ and UITests changes found one build break: `Core/Gear.swift` was missing from the checked-in Xcode project. It is now registered by hand, mirroring `Loot.swift`, the same entries XcodeGen writes. That read also found the tower card's crit leaving out gear Precision (the delve UI test now expects 12%), Salvage working mid-wave, a stale salvage confirmation and three label issues. All of them are fixed.
+
+Needs a Mac, simulator or iPhone:
+
+- Building Game/ and UITests/: the Warden tab (Gear, Bag, Towers, Levels), the forge's commissions, the haul's gear rows, the `.loot` glint on the field and the finds counter in the HUD.
+- Running the UI tests. `testDelveScreens` now checks the migrated Warden, the bag's Wear and Salvage buttons and the forge's commissions.
+- A version 2 save made by the previous build opening on device: heroes, talents and relics should become gear, and a battle saved mid-wave should continue.
+- How the new icons, the uncommon green and the drop glint read at phone size, and whether a legendary find feels special enough.
+- Human playtests: whether the bag and comparison are understood without help, whether 30 bag slots are enough, and whether found gear feels worth having on Heroic roads, where foes are tougher to match it.
+
 ## Formations, Siege Ram and training yard • 17 December 2026
 
 Verified on a headless Ubuntu 22.04 server (36-core Xeon) with the Swift 6.0.3 toolchain, Blender 4.2.5, ImageMagick and FFmpeg. No Mac, simulator or device was available for this pass.

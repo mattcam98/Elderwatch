@@ -999,6 +999,14 @@ final class Field: SKScene {
           if !lite { hitstop = 0.14 }
           game?.impact()
         }
+      case .loot(let at, let rarity):
+        // A glint in the rarity's colour where the piece fell. Legendaries get a ring as well.
+        let colour = UIColor(rarity.colour)
+        var p = at.sk
+        p.y += 30
+        flash(p, colour, rarity >= .epic ? 70 : 48, 0.6, texture: "mote")
+        if rarity == .legendary && !lite { flash(p, colour, 120, 0.8, delay: 0.1) }
+        popup(rarity.name + " find", p, colour)
       case .breach(let p): flash(p.sk, .fxBlood, 110)
       case .cast:
         for n in actors.values { flash(n.root.position, .fxFrost, 70) }
