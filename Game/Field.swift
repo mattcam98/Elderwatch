@@ -449,10 +449,10 @@ final class Field: SKScene {
   private func actor(_ u: Unit) -> Actor {
     let root = SKNode()
     let b = game?.run.battle
-    let lord = u.kind == .boss && b?.mission.delve == true && b?.wave == 7
+    let lord = u.kind == .boss && b?.mission.delve == true && b?.wave == b?.mission.waves
     let width: CGFloat =
       lord ? 190 : u.kind == .boss ? 150 : u.kind == .golem ? 96 : u.kind == .golemling ? 62
-      : u.kind == .warden ? 92 : 82
+      : u.kind == .warden ? 92 : u.kind == .ram ? 124 : 82
     let art: SKSpriteNode
     var shieldNode: SKNode?
     if u.kind == .wisp {
@@ -477,7 +477,7 @@ final class Field: SKScene {
       }
       art.anchorPoint = CGPoint(x: 0.5, y: 0.5)
     } else {
-      let frames = walk(u.kind.art, broken: u.shield <= 0)
+      let frames = walk(u.kind.art, broken: u.broke)
       art = SKSpriteNode(texture: frames[0])
       art.size = CGSize(width: width, height: width * frames[0].size().height / frames[0].size().width)
       pace(art, frames, u.kind)
@@ -503,6 +503,7 @@ final class Field: SKScene {
         aura.run(.repeatForever(.sequence([.fadeAlpha(to: 0.3, duration: 0.8), .fadeAlpha(to: 0.8, duration: 0.8)])))
       }
     }
+    // Walk strips carry each foe's own gait (the wolf's lope, the shade's float, the ram's jolt).
     if u.kind == .wisp, game?.reducedMotion == false {
       let hop = SKAction.moveBy(x: 0, y: 6, duration: 0.21)
       art.run(.repeatForever(.sequence([hop, hop.reversed()])))
@@ -593,6 +594,11 @@ final class Field: SKScene {
       }
       if let shield = actor.shield, u.shield <= 0, !shield.isHidden {
         shield.isHidden = true
+        pace(body, walk(u.kind.art, broken: true), u.kind)
+      }
+      // A Siege Ram cracks at half health, a warning that its wolves are about to spill out.
+      if u.kind == .ram, u.broke, body.userData?["cracked"] == nil {
+        body.userData = ["cracked": true]
         pace(body, walk(u.kind.art, broken: true), u.kind)
       }
       if let glint = actor.glint, glint.texture !== body.texture { glint.texture = body.texture }
@@ -964,6 +970,12 @@ final class Field: SKScene {
         embers(p, UIColor(red: 1, green: 0.7, blue: 0.3, alpha: 1), count: 9, spread: 80, texture: "shard")
         flash(p, .white, 60, 0.25)
         popup("Shield broken", p, UIColor(red: 1, green: 0.75, blue: 0.35, alpha: 1))
+      case .crack(let at):
+        var p = at.sk
+        p.y += 50
+        embers(p, .fxEmber, count: 12, spread: 110, texture: "shard")
+        flash(p, .fxEmber, 90, 0.35)
+        popup("Shell cracked", p, UIColor(red: 1, green: 0.62, blue: 0.3, alpha: 1))
       case .mercy(let at):
         popup("+1 ♥", at.sk, UIColor(red: 1, green: 0.5, blue: 0.55, alpha: 1))
         flash(at.sk, Tower.sun.tint, 60, 0.4)
@@ -975,7 +987,7 @@ final class Field: SKScene {
         // Telegraph the boss where it enters, with a horn and a warning pulse.
         let at = b.position(boss).sk
         flash(at, .fxBlood, 150, 0.8)
-        popup(b.mission.delve && b.wave == 7 ? "The delve lord wakes" : "Boss approaches", at, UIColor(red: 1, green: 0.45, blue: 0.4, alpha: 1))
+        popup(b.mission.delve && b.wave == b.mission.waves ? "The delve lord wakes" : "Boss approaches", at, UIColor(red: 1, green: 0.45, blue: 0.4, alpha: 1))
         game?.alarm()
       case .fall(let id, let p, let foe):
         fallen.insert(id)

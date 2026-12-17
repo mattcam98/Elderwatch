@@ -8,9 +8,9 @@ How Elderwatch keeps a player moving from the first road to the last level. Prog
 |---|---|---|
 | Moment | Seconds | Reactions announced on the field, shields breaking, legendary rune abilities firing, Halo hearts restored |
 | Wave | 30–60 s | Upgrade paths, a rank 3 ability, a hero skill timed for the boss, swapping a rune between waves |
-| Watch | 4–12 min | The haul: renown fills the bar, a level may land, a rune reveals with its rarity's light and sound |
+| Watch | 5–12 min | The haul: renown fills the bar, a level may land, a rune reveals with its rarity's light and sound |
 | Session | 20–40 min | The next level unlock, a contract, the next road, a first Heroic clear for its epic rune |
-| Campaign | Days | 15 levels, 8 towers, 24 runes, 12 relics, 12 contracts, 4 reactions and 9 foes in the codex, vigil records |
+| Campaign | Days | 15 levels, 8 towers, 24 runes, 12 relics, 12 contracts, 4 reactions and 10 foes in the codex, vigil records |
 
 ## Within a watch
 
@@ -21,9 +21,31 @@ Each wave has two packs. Once the first pack enters, the next waits four seconds
 | 1–2 | 40 | 75 |
 | 3 onwards | 25 | 55 |
 
-Kill income still depends on the foe and road. Steward adds 8 to the between-wave payment, and each Tithe adds 30. The final wave has no next-wave payment. Battle gold resets on departure. Auto waits seven seconds between waves, and the player can always call the next wave early. All timings use simulation seconds, so 2× halves the wait.
+Kill income still depends on the foe and road. Steward adds 8 to the between-wave payment, and each Tithe adds 45. The final wave has no next-wave payment. Battle gold resets on departure. Auto waits seven seconds between waves, and the player can always call the next wave early. All timings use simulation seconds, so 2× halves the wait.
 
-[Run pacing](../Tests/RunPacing.swift) measures a three-tower opening that saves for one path. Both Archer paths reach rank 3 in wave 3 on the first road. On Thornvale Night watch, all ten paths have at least 98 seconds left at rank 3 in this test. Players who prioritise more towers will reach mastery later.
+Roads run 8 + land + 2 × tier waves: Pilgrimages 8–10, Night watches 10–12, Hollow oaths 12–14. Delves have 12, with the mid-boss on wave 6 and the lord on wave 12. Every road opens with the same four lessons, then cycles through the rest:
+
+| Formation | The question it asks | Spacing |
+|---|---|---|
+| Single file | Does the defence cover the road? | 0.7–1.2 s |
+| Wolf rush | Can it slow fast foes early? | 0.55 s |
+| Tight packs | Does splash or pierce have a crowd? Packs keep to one lane and stay plain | 0.16 s inside, 2.6 s between packs of six |
+| Armoured column | Can it blast or pierce golems? | 1.25 s |
+| Shades | Can it see veiled foes? The first road mixes one in eight into goblins | 0.7–1.2 s |
+| Wisps overhead | Can it hit the sky? From the third road | 0.7–1.2 s |
+| Menders in the column | Can it focus the healers? From the second Night watch | 0.4 s inside, 1.9 s between |
+| Siege ram | Where does the shell break? From the second Night watch | Rams lead the second pack |
+| Boss | Everything, with the land's power | As the road |
+
+The wave preview names the formation and shows its signature foe. The Siege Ram is slow, takes 42% from arrows like a golem, ignores stuns and pushback, cracks visibly and audibly at half health, and breaks into four wolves where it dies. An early break leaves the most road to catch them; Heavy Shot, Bodkin, Storm and Ballista bolts are the natural counters.
+
+Health grows by 10% per wave plus 1.3% times the square of the wave index (0.8% on the first road). Income stays near 150–200 gold per wave, so upgrades carry the defence.
+
+[Run pacing](../Tests/RunPacing.swift) checks the study's two clocks: a three-tower opening that saves for one path must reach rank 3 within the first 60% of waves and still have at least half of the combat time to come. Every one of the eighteen paths reaches rank 3 in wave 3 or 4 and spends 75–85% of the run's combat at rank 3. Previously rank 3 landed on wave 3 of 4 with about 80 seconds left.
+
+A defeat names its costliest breach: an unseen Shade points at detection, Wisps over an Ember and Frost defence point at the sky, a foe at high health points at coverage, otherwise the foe's hint. Rank 2 previews say which path they cap at rank 1.
+
+The training yard, open after Thornvale, is an endless vigil with every foe, 50,000 gold, no lost hearts and no rewards, for comparing finished paths without replaying a run.
 
 ## Towers and the roster
 
@@ -35,7 +57,7 @@ Five towers are open from the start or early: Archer, Ember and Frost at once, S
 | Ballista | Line damage | Cinder Abbey • Night watch | Piercer (Lance: every 4th bolt triples and knocks back) · Winch (Barrage: every 8 s, 5 bolts in a fan) | Long straight roads and packs in single file. Double damage to Warden shields |
 | Belfry | Control and support | The Deep Choir • Night watch | Carillon (Grand Peal: every 12 s, every foe takes 40 and is knocked back) · Knell (Requiem: every 3rd toll stuns) | Fast packs and leaks near the gate. Its toll reaches hidden Shades. Vespers lifts nearby crit chance by 10 points |
 
-Each new tower teaches one rule the first five don't: blight stacks (up to 3, or 5 with Virulence) at 6 damage per second per stack and blocks healing; bolts strike every foe on a line out to full reach; tolls push foes back along the road. Knockback has a 1.6 s recovery per foe and never moves bosses, so stacked Belfries can't hold a road indefinitely (a rules test checks that a golem still reaches the gate past twelve Grand Peal belfries).
+Each new tower teaches one rule the first five don't: blight stacks (up to 3; with Virulence, two per hit up to 5) at 6 damage per second per stack and blocks healing; bolts strike every foe on a line out to full reach; tolls push foes back along the road. Knockback has a 1.6 s recovery per foe, undoes at most 60% of the ground gained since the last push and never moves bosses or rams. Stacked Belfries and Frosts can't hold a road indefinitely (rules tests walk a golem to the gate past Grand Peal belfries, and past Knell belfries mixed with Deep Chill frosts).
 
 The battle shop holds five towers. Heroes › Towers lists all eight with their role and unlock road, and a tap adds or removes one between waves. Until the player edits it, the roster is the first five towers unlocked. A newly unlocked tower joins automatically while there is room; otherwise the haul says to add it in Heroes. Before five towers are unlocked, the shop fills its spare slots with the next locked towers so the player can see what is coming.
 

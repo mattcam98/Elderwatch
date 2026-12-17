@@ -207,7 +207,7 @@ struct Campaign: Codable {
   // Only settle a finished encounter once, including when restoring from disk.
   // Independent percentiles for a rune drop and its rarity, plus a separate pool index.
   mutating func settle(roll: Int, chance: Int, pick: Int) {
-    guard battle.finished, reward.isEmpty else { return }
+    guard battle.finished, reward.isEmpty, !battle.mission.sandbox else { return }
     var haul = Haul()
     haul.before = profile.renown
     let ore = profile.ore
@@ -352,13 +352,15 @@ struct Campaign: Codable {
     }
   }
 
-  mutating func depart(_ id: Int, vigil: Bool = false, heroic: Bool = false) {
+  mutating func depart(_ id: Int, vigil: Bool = false, heroic: Bool = false, trial: Bool = false) {
     guard profile.open(id), !vigil || (id < 3 && profile.clears.contains(2)) else { return }
     guard !heroic || profile.heroic(id) else { return }
-    var mission = Mission(id: id, vigil: vigil)
+    guard !trial || (id < 3 && profile.clears.contains(0)) else { return }
+    var mission = Mission(id: id, vigil: vigil || trial)
     if heroic { mission.heroic = true }
+    if trial { mission.trial = true }
     battle = Battle(mission: mission)
-    battle.gold += profile.startGold
+    battle.gold += trial ? 50_000 : profile.startGold
     reward = ""
     haul = nil
   }

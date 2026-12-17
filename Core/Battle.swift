@@ -22,7 +22,9 @@ struct Unit: Codable {
   // Thorn blight, vine and dirge snares, and Belfry resonance. Optional so older battles decode.
   var blightTime: Double?, blightStacks: Int?, snareTime: Double?, snareSlow: Double?, ringTime: Double?
   var steadyTime: Double?
-  /// Time before this foe can be knocked back again, so stacked bells can't hold a road forever.
+  /// Where the last push left this foe. The next one can't undo all the ground gained since.
+  var heldAt: Double?
+  /// Time before this foe can be knocked back again.
   var steady: Double {
     get { steadyTime ?? 0 }
     set { steadyTime = newValue }
@@ -86,6 +88,8 @@ enum Effect {
   case line(Point, Point, Strike)
   case heal(Point, Double)
   case shieldBreak(Point)
+  /// A Siege Ram's shell cracks at half health: its wolves are coming.
+  case crack(Point)
   case mercy(Point)
   case arrival(Foe)
   case supplies(Int)
@@ -95,6 +99,14 @@ enum Effect {
 }
 
 enum Phase: Codable { case ready, fighting, won, lost }
+
+/// The costliest foe to reach the gate this wave, kept to explain a defeat.
+struct Breach: Codable, Equatable {
+  var foe: Foe
+  var health: Double
+  /// Veiled, and no tower on the field could spot it.
+  var unseen: Bool
+}
 
 struct Battle: Codable {
   var mission = Mission()
@@ -113,13 +125,14 @@ struct Battle: Codable {
   func clearGold(_ profile: Profile) -> Int {
     let steward = profile.rank >= 2 && profile.training == 1
     return (wave <= 2 ? 75 : 55) + (steward ? 8 : 0)
-      + 30 * forts.filter { $0.kind == .sun && $0.has(1, 3) }.count
+      + 45 * forts.filter { $0.kind == .sun && $0.has(1, 3) }.count
   }
   var serial = 0
   /// Gate health restored by Halo of Mercy this watch.
   var mercy = 0
   /// Shared across Archers, including newly built towers. Absent in older battles.
   var galeCooldown: Double?
+  var breach: Breach?
   /// SplitMix64 state. Only combat rolls advance it. Older watches start at the road seed.
   var attackState: UInt64?
 
@@ -136,13 +149,38 @@ struct Battle: Codable {
   var silenced: Bool { mission.hard && mission.land == .vault }
   var finished: Bool { phase == .won || phase == .lost }
   var next: Int { min(mission.waves, wave + (phase == .ready ? 1 : 0)) }
-  var incoming: Foe { mission.isBoss(next) ? .boss : mission.pattern(next)[0] }
+  /// The foe that defines the next wave's problem, for its preview.
+  var incoming: Foe {
+    switch mission.formation(next) {
+    case .boss: return .boss
+    case .rush: return .wolf
+    case .column: return .golem
+    case .veil: return .shade
+    case .sky: return .wisp
+    case .escort: return .mender
+    case .carrier: return .ram
+    case .file, .packs: return mission.pattern(next)[0]
+    }
+  }
   var preview: String {
     incoming == .boss
       ? (next == mission.waves ? mission.lord : mission.land.boss) + " • " + mission.land.power
-      : incoming.hint
+      : mission.formation(next).hint
   }
   var gloom: Bool { mission.delve && mission.land == .vale }
+
+  /// A specific reason for the last leak, so a retry starts from a hypothesis.
+  var diagnosis: String {
+    guard let b = breach else { return "Build near a crossing to cover both lanes." }
+    let health = Int((b.health * 100).rounded())
+    if b.foe == .boss { return "\(wave == mission.waves ? mission.lord : mission.land.boss) reached the gate at \(health)% health. Save a skill and stack damage near the gate." }
+    if b.unseen { return "\(b.foe.name)s slipped past unseen. Dawn and Hawkeye Archers can spot them." }
+    if b.foe.flies && forts.allSatisfy({ $0.kind == .kiln || $0.kind == .rime }) {
+      return "Wisps flew over. Ember and Frost can’t reach the sky."
+    }
+    if b.health > 0.75 { return "A \(b.foe.name) reached the gate almost untouched. Cover its lane earlier." }
+    return "A \(b.foe.name) reached the gate at \(health)% health. \(b.foe.hint)."
+  }
 
   func route(_ u: Unit) -> Road {
     let l = layout
@@ -231,6 +269,7 @@ struct Battle: Codable {
     guard phase == .ready, !forts.isEmpty else { return }
     phase = .fighting
     wave += 1
+    breach = nil
     pending = mission.lineup(wave)
     spawnIn = 0
   }
@@ -252,7 +291,7 @@ struct Battle: Codable {
     units[i].chill = max(units[i].chill, time)
   }
   private mutating func stun(_ i: Int, _ time: Double) {
-    guard units[i].kind != .boss else { return }
+    guard !units[i].kind.heavy else { return }
     units[i].stun = max(units[i].stun, time)
   }
   /// Ashfall foes can't burn. Fire meeting chill or shock reacts instead of burning.
@@ -289,11 +328,14 @@ struct Battle: Codable {
     units[i].snareFactor = units[i].snare > 0 ? min(units[i].snareFactor, factor) : factor
     units[i].snare = max(units[i].snare, time)
   }
-  /// Pushes a foe back along its road. Bosses hold their ground. A foe recovers for 1.6s before it
-  /// can be knocked again, which caps pushback below the slowest walking speed.
+  /// Pushes a foe back along its road. Bosses and rams hold their ground. A foe recovers for 1.6s
+  /// before it can be knocked again, and a push undoes at most 60% of the ground gained since the
+  /// last one, so stacked bells and slows can delay a foe but never hold it forever.
   private mutating func knock(_ i: Int, _ amount: Double, force: Bool = false) {
-    guard units[i].kind != .boss, amount > 0, force || units[i].steady <= 0 else { return }
-    units[i].distance = max(0, units[i].distance - amount)
+    guard !units[i].kind.heavy, amount > 0, force || units[i].steady <= 0 else { return }
+    let gained = units[i].heldAt.map { max(0, units[i].distance - $0) * 0.6 } ?? amount
+    units[i].distance = max(0, units[i].distance - min(amount, gained))
+    units[i].heldAt = units[i].distance
     units[i].steady = Self.recovery
   }
   static let recovery = 1.6
@@ -323,9 +365,7 @@ struct Battle: Codable {
       units[i].burn = 0
       for j in near where position(units[j]).distance(at) <= 95 {
         hurt(j, 30, nil, p, &events)
-        if units[j].kind != .boss && !units[j].kind.flies {
-          units[j].distance = max(0, units[j].distance - 35)
-        }
+        if !units[j].kind.flies { knock(j, 35) }
       }
     case .pinpoint:
       break
@@ -388,7 +428,7 @@ struct Battle: Codable {
     }
     if units[i].shock > 0 { d *= 1.15 }
     if units[i].ring > 0 { d *= 1.15 }
-    if units[i].blight > 0 && forts.contains(where: { $0.kind == .thorn && $0.has(0, 2) }) { d *= 1.15 }
+    if units[i].blight > 0 && forts.contains(where: { $0.kind == .thorn && $0.has(0, 2) }) { d *= 1.3 }
     if source != nil { units[i].last = source }
     var absorbed = 0.0
     if units[i].shield > 0 {
@@ -435,7 +475,7 @@ struct Battle: Codable {
         if units[i].chill > 0 || !first { applyDamage(i, 90, &events) }
         if first { stun(i, 3) }
         chill(i, 6, p, &events)
-        if p.path(1, is: 1) { units[i].distance = max(0, units[i].distance - 90) }
+        if p.path(1, is: 1), !units[i].kind.heavy { units[i].distance = max(0, units[i].distance - 90) }
       }
     }
     if p.hero == .ranger && p.path(1, is: 1) {
@@ -467,6 +507,17 @@ struct Battle: Codable {
         lives += 1
         events.append(.mercy(at))
       }
+      if u.kind == .ram {
+        // The shell breaks where it dies. An early break leaves the most road to catch the wolves.
+        events.append(.arrival(.wolf))
+        for offset in [-30.0, -10.0, 10.0, 30.0] {
+          serial += 1
+          let hp = Foe.wolf.hp * u.maxHP / Foe.ram.hp
+          born.append(
+            Unit(id: serial, kind: .wolf, maxHP: hp, hp: hp, lane: u.lane,
+              distance: min(max(0, u.distance + offset), route(u).length - 1), stun: 0.5))
+        }
+      }
       if u.kind == .golem {
         // Golems break into two golemlings, so area damage and pierce both matter.
         events.append(.arrival(.golemling))
@@ -491,8 +542,8 @@ struct Battle: Codable {
     }
     // Withering spreads blight from blighted deaths.
     for at in bursts.prefix(4) {
-      events.append(.strike(at, 100, .wither))
-      for i in units.indices where position(units[i]).distance(at) <= 100 { blight(i, 2, cap: 5, p) }
+      events.append(.strike(at, 130, .wither))
+      for i in units.indices where position(units[i]).distance(at) <= 130 { blight(i, 5, cap: 5, p) }
     }
   }
 
@@ -530,10 +581,13 @@ struct Battle: Codable {
     spawnIn -= dt
     if spawnIn <= 0, !pending.isEmpty {
       let kind = pending.removeFirst()
+      // A queue restored from an older save can be longer than the current lineup.
+      let k = max(0, mission.totalArrivals(wave) - pending.count - 1)
       serial += 1
       let hp = mission.spawnHealth(kind, wave: wave)
-      // Packs of three alternate between lanes.
-      let lane = ((serial - 1) / 3) % layout.paths.count
+      // Groups of three alternate between lanes. A tight pack keeps to one lane.
+      let group = mission.formation(wave) == .packs ? k / 6 : k / 3
+      let lane = group % layout.paths.count
       var u = Unit(id: serial, kind: kind, maxHP: hp, hp: hp, lane: lane)
       u.shield = hp * kind.shield
       u.tick = 1.5
@@ -544,7 +598,7 @@ struct Battle: Codable {
         events.append(.supplies(supplies))
         spawnIn += 4
       } else {
-        spawnIn += max(0.7, 1.24 - Double(wave) * 0.05)
+        spawnIn += mission.gap(wave, after: k)
       }
     }
     let heraldAt = mission.land == .abbey ? units.first { $0.kind == .boss }.map(position) : nil
@@ -599,7 +653,11 @@ struct Battle: Codable {
       }
     }
     for u in units where u.hp > 0 && remaining(u) <= 0 {
-      lives = max(0, lives - u.kind.leak)
+      if !mission.sandbox { lives = max(0, lives - u.kind.leak) }
+      if u.kind.leak >= breach?.foe.leak ?? 0 {
+        let spotted = forts.indices.contains { forts[$0].kind == .sun || (forts[$0].kind == .archer && forts[$0].has(0, 2)) || aura($0).sight }
+        breach = Breach(foe: u.kind, health: u.hp / u.maxHP, unseen: u.kind.veiled && u.sear <= 0 && !spotted)
+      }
       events.append(.breach(position(u)))
     }
     let l = layout
@@ -697,14 +755,14 @@ struct Battle: Codable {
           events.append(.blast(at, size))
           for i in units.indices
           where !units[i].kind.flies && units[i].hp > 0 && positions[i].distance(at) <= size {
-            let tough = [.golem, .golemling, .boss].contains(units[i].kind)
+            let tough = [.golem, .golemling, .boss, .ram].contains(units[i].kind)
             let result = rollAttack(fort, support.crit)
             hurt(i, fort.kind.damage * scale * (tough && fort.has(1, 1) ? 1.6 : 1), .kiln, profile, &events, result: result, delivery: .ember)
             guard result != .miss else { continue }
             if fort.has(0, 1) || rune == .pitch {
               ignite(i, 3, 8 + (rune == .pitch ? 4 : 0), profile, &events)
             }
-            if fort.has(1, 2) { stun(i, 0.5) }
+            if fort.has(1, 2) { stun(i, 0.35) }
             if profile.wears(.lantern) { chill(i, 1.5, profile, &events) }
           }
           if fort.has(0, 3) {
@@ -724,7 +782,7 @@ struct Battle: Codable {
           chill(i, time, profile, &events, power: fort.has(0, 1) ? 0.35 : 0.5, full: fort.has(1, 2))
           if fort.has(0, 2) { units[i].brittle = time }
           if root { stun(i, 0.7) }
-          if fort.has(0, 3), units[i].kind != .boss, units[i].chill > 0,
+          if fort.has(0, 3), !units[i].kind.heavy, units[i].chill > 0,
             units[i].hp > 0, units[i].hp < units[i].maxHP * 0.15
           {
             applyDamage(i, units[i].hp, &events)
@@ -765,7 +823,7 @@ struct Battle: Codable {
         events.append(.chain(f, [fort.at] + struck.map { positions[$0] }))
         if sky { events.append(.strike(positions[primary], 60, .skybolt)) }
         for i in struck {
-          let power = (fort.has(1, 1) ? 1.4 : 1) * (sky ? 2 : 1) * (forge && i == primary ? 3 : 1)
+          let power = (fort.has(1, 1) ? 1.5 : 1) * (sky ? 3 : 1) * (forge && i == primary ? 3 : 1)
           let result = rollAttack(fort, support.crit)
           hurt(i, fort.kind.damage * power, .storm, profile, &events, result: result)
           guard result != .miss else { continue }
@@ -831,7 +889,7 @@ struct Battle: Codable {
           events.append(.shot(k == 0 ? f : -1, k == 0 ? fort.at : positions[primary], positions[i], .thorn, result.critical))
           hurt(i, fort.kind.damage, .thorn, profile, &events, result: result, delivery: .arrow)
           guard result != .miss else { continue }
-          blight(i, 1, cap: cap, profile)
+          blight(i, fort.has(0, 1) ? 2 : 1, cap: cap, profile)
           if fort.has(1, 1) { snare(i, 1.5, 0.75) }
         }
         if fort.has(1, 2) && forts[f].shots % 3 == 0 && hazards.count < 24 {
@@ -871,6 +929,11 @@ struct Battle: Codable {
     for i in units.indices where units[i].shield <= 0 && units[i].kind.shield > 0 && !units[i].broke {
       units[i].broke = true
       events.append(.shieldBreak(position(units[i])))
+    }
+    for i in units.indices
+    where units[i].kind == .ram && !units[i].broke && units[i].hp > 0 && units[i].hp < units[i].maxHP / 2 {
+      units[i].broke = true
+      events.append(.crack(position(units[i])))
     }
     reap(&events, profile)
     if pending.isEmpty && units.isEmpty {
@@ -918,7 +981,7 @@ struct Battle: Codable {
       events.append(.line(fort.at, end, .gale))
       for i in hits {
         hurt(i, 50, .archer, p, &events, pierce: true)
-        if units[i].kind != .boss { units[i].distance = max(0, units[i].distance - 40) }
+        if !units[i].kind.heavy { units[i].distance = max(0, units[i].distance - 40) }
       }
     case .crown:
       guard let centre = densest(near, positions, 130) else { return }
@@ -955,7 +1018,7 @@ struct Battle: Codable {
     case .elderbell:
       let gates = layout.paths.map { $0.at($0.length) }
       let close = units.indices.filter { i in
-        units[i].hp > 0 && units[i].kind != .boss && gates.contains { $0.distance(positions[i]) <= 300 }
+        units[i].hp > 0 && !units[i].kind.heavy && gates.contains { $0.distance(positions[i]) <= 300 }
       }
       guard !close.isEmpty else { return }
       forts[f].charge = 10
@@ -979,7 +1042,7 @@ struct Battle: Codable {
       let at = positions[centre]
       forts[f].ability = 7
       events.append(.strike(at, 130, .arrows))
-      for i in units.indices where positions[i].distance(at) <= 130 { hurt(i, 45, .archer, p, &events, delivery: .arrowstorm) }
+      for i in units.indices where positions[i].distance(at) <= 130 { hurt(i, 60, .archer, p, &events, delivery: .arrowstorm) }
     case (.kiln, false):
       guard let strongest = visible.max(by: { units[$0].hp < units[$1].hp }) else { return }
       let at = positions[strongest]
@@ -994,7 +1057,7 @@ struct Battle: Codable {
       forts[f].ability = 8
       events.append(.strike(fort.at, radius, .freeze))
       for i in near {
-        if units[i].kind == .boss {
+        if units[i].kind.heavy {
           if mission.land != .vault { units[i].stun = max(units[i].stun, 0.5) }
         } else {
           stun(i, 1.5)
@@ -1014,7 +1077,7 @@ struct Battle: Codable {
       forts[f].ability = 9
       for i in strongest {
         events.append(.strike(positions[i], 50, .roots))
-        if units[i].kind == .boss { snare(i, 3, 0.5) } else { stun(i, 2) }
+        if units[i].kind.heavy { snare(i, 3, 0.5) } else { stun(i, 2) }
       }
     case (.ballista, false):
       // Barrage: five bolts fanned towards the thickest group.

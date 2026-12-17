@@ -92,7 +92,7 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
         run.battle.start()
         for (kind, distance, lane) in [
           (Foe.warden, 320.0, 0), (.mender, 280, 1), (.wisp, 760, 0),
-          (.warden, 875, 0), (.mender, 650, 1), (.wisp, 1050, 1),
+          (.warden, 875, 0), (.mender, 650, 1), (.wisp, 1050, 1), (.ram, 470, 1),
         ] {
           run.battle.serial += 1
           run.battle.units.append(Unit(id: run.battle.serial, kind: kind, maxHP: 650, hp: 650,
@@ -266,16 +266,17 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
     feedback()
     refresh()
   }
-  func travel(_ id: Int, vigil: Bool = false, heroic: Bool = false, confirm: Bool = true) {
+  func travel(_ id: Int, vigil: Bool = false, heroic: Bool = false, trial: Bool = false, confirm: Bool = true) {
     guard run.profile.open(id) else { return }
     if confirm && run.battle.wave > 0 && !run.battle.finished {
       destination = Mission(id: id, vigil: vigil)
       if heroic { destination.heroic = true }
+      if trial { destination.trial = true }
       show(.abandon)
       return
     }
     paidUntil = 0
-    run.depart(id, vigil: vigil, heroic: heroic)
+    run.depart(id, vigil: vigil, heroic: heroic, trial: trial)
     selected = nil
     armed = nil
     pick = nil
@@ -339,8 +340,8 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
     refresh()
   }
   func choose(_ t: Tower) {
-    guard run.profile.has(t) else {
-      tell("Clear \(t == .storm ? "Thornvale" : "Cinder Abbey") to unlock \(t.name)")
+    if let road = t.unlock.map({ Mission(id: $0) }), !run.profile.has(t) {
+      tell("Clear \(road.place) • \(road.name) to unlock \(t.name)")
       return
     }
     selected = nil
@@ -474,7 +475,11 @@ extension Game {
   fileprivate func discover(_ events: [Effect]) {
     let previousLevel = run.profile.level
     for event in events {
-      if case .arrival(let kind) = event, run.profile.discover("foe." + kind.rawValue) {
+      // Heavy arrivals and broken shells get their own sounds, so they stand out in a crowd.
+      // The first sighting already announces itself, so the rumble starts from the second.
+      if case .arrival(.ram) = event, run.battle.mission.sandbox || run.profile.book.seen.contains("foe.ram") { feedback("rumble", haptic: true) }
+      if case .crack = event { feedback("crack", haptic: true) }
+      if case .arrival(let kind) = event, !run.battle.mission.sandbox, run.profile.discover("foe." + kind.rawValue) {
         announce("New foe • " + kind.hint, for: 3.5)
         if kind != .boss { feedback("rare") }
       }
@@ -483,7 +488,8 @@ extension Game {
         lastReact = ticks
         Task { await audio.play("react") }
       }
-      if run.profile.discover("reaction." + r.rawValue) {
+      // The training yard gives no rewards, so its sightings are not recorded.
+      if !run.battle.mission.sandbox, run.profile.discover("reaction." + r.rawValue) {
         announce("\(r.name) • +5 renown", for: 3.5)
         feedback("epic", haptic: true)
       }

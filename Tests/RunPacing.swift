@@ -4,6 +4,7 @@ import Foundation
 /// Counts simulation time only. Socket and relic bonuses are deliberately excluded.
 @main enum RunPacing {
   static func main() throws {
+    setvbuf(stdout, nil, _IONBF, 0)  // unbuffered: the Windows CRT rejects a zero-size line buffer
     try checkDeliveries()
     for path in 0...1 { play(.archer, path, night: false) }
     for kind in Tower.allCases {
@@ -36,8 +37,8 @@ import Foundation
     let deck: [(Tower, Point)] = [
       (kind, Point(376, 544)), (night ? .archer : .kiln, Point(520, 1000)),
       (night ? .kiln : .archer, Point(616, 1000)), (.storm, Point(304, 592)),
-      (.archer, Point(496, 904)),
-    ]
+      (.archer, Point(496, 904)), (.rime, Point(420, 760)),
+    ].filter { p.has($0.0) }
     for (tower, at) in deck.prefix(2) { precondition(b.build(tower, at: at, profile: p)) }
     var seconds = 0.0
     var first: Double?
@@ -49,7 +50,7 @@ import Foundation
       let purse = b.gold + b.forts.map(\.spent).reduce(0, +)
       b.start()
       while b.phase == .fighting {
-        if b.forts.count < 3 || (night && first != nil && b.forts.count < deck.count) {
+        if b.forts.count < 3 {
           let (tower, at) = deck[b.forts.count]
           _ = b.build(tower, at: at, profile: p)
         } else if first == nil {
@@ -57,10 +58,15 @@ import Foundation
             first = seconds
             wave = b.wave
           }
-        } else if !b.forts[1].has(0, 3) {
+        } else if !b.forts[1].has(0, 2) {
+          // Save for the second tower's rank 2 first: Hawkeye spots the Shades of wave 5.
           _ = b.upgrade(1, 0)
-        } else if night {
-          _ = b.upgrade(2, 0)
+        } else if !b.forts.indices.dropFirst().contains(where: { b.upgrade($0, 0) }),
+          b.forts.count < deck.count
+        {
+          // Then keep investing: the first path on each support tower, then the next tower.
+          let (tower, at) = deck[b.forts.count]
+          _ = b.build(tower, at: at, profile: p)
         }
         _ = b.advance(p)
         if b.units.count >= 6 || b.units.contains(where: { $0.kind == .boss }) { _ = b.cast(p) }
@@ -73,14 +79,16 @@ import Foundation
     guard let first else { preconditionFailure("Never reached rank 3") }
     // The Belfry supports and can't hold a boss alone, so its rush checks pacing only.
     let carries = kind != .belfry
+    // Two clocks: rank 3 by the first 60% of waves, then at least half the combat still to come.
+    let share = (seconds - first) / seconds
     precondition(
-      (b.phase == .won || !carries) && wave <= 3 && seconds - first >= 60,
+      (b.phase == .won || !carries) && Double(wave) <= Double(b.mission.waves) * 0.6 && share >= 0.5,
       "\(kind) \(path) \(b.phase) wave \(wave) at \(Int(first)) of \(Int(seconds)) lives \(b.lives)")
-    if !night { precondition(times.count == 4 && times.min()! >= 28, "\(times)") }
+    if !night { precondition(times.count == b.mission.waves && times.reduce(0, +) >= 240, "\(times)") }
     print(
       b.mission.name, kind.pathNames[path], "duration", times, "income", income, "rank 3 wave",
       wave,
-      "at", Int(first), "seconds at rank 3", Int(seconds - first), "lives", b.lives)
+      "at", Int(first), "seconds at rank 3", Int(seconds - first), "of", Int(seconds), "lives", b.lives)
   }
 
   static func checkDeliveries() throws {
@@ -92,9 +100,9 @@ import Foundation
     beacon.ranks = [0, 3]
     boosted.forts = [beacon]
     p.training = 1
-    precondition(boosted.clearGold(p) == 105)
+    precondition(boosted.clearGold(p) == 120)
     p.renown = 25
-    precondition(boosted.clearGold(p) == 113)
+    precondition(boosted.clearGold(p) == 128)
     p.renown = 0
     for id in 0..<12 {
       let m = Mission(id: id)
