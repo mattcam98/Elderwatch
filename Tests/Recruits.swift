@@ -117,6 +117,23 @@ import Foundation
     precondition(pushed, "Belfries should knock foes back")
     precondition(bells.units.isEmpty, "stacked Belfries held a golem for four minutes")
 
+    // Knell bells among Deep Chill frosts once undid more ground than a slowed foe could walk.
+    var mire = fight(0)
+    for k in 0..<14 {
+      let q = road.at(150 + (road.length - 250) * Double(k) / 14)
+      var f = Fort(kind: k % 2 == 0 ? .belfry : .rime, at: Point(q.x + (k % 2 == 0 ? -60 : 60), q.y))
+      f.ranks = k % 2 == 0 ? [1, 3] : [3, 1]
+      f.timer = Double(k) * 0.37
+      mire.forts.append(f)
+    }
+    _ = foe(&mire, .golem, at: 0, hp: 1e9)
+    ticks = 0
+    while !mire.units.isEmpty && ticks < 30 * 600 {
+      _ = mire.advance(unlocked)
+      ticks += 1
+    }
+    precondition(mire.units.isEmpty, "bells and frost held a golem for ten minutes")
+
     // Vespers raises the crit chance of towers nearby.
     var vespers = fight()
     vespers.forts.append(Fort(kind: .archer, at: Point(300, 300)))
@@ -130,7 +147,7 @@ import Foundation
     // New fields decode from battles saved before these towers existed.
     let saved = try! JSONEncoder().encode(Unit(id: 1, kind: .goblin, maxHP: 10, hp: 10))
     var json = try! JSONSerialization.jsonObject(with: saved) as! [String: Any]
-    for key in ["blightTime", "blightStacks", "snareTime", "snareSlow", "ringTime", "steadyTime"] {
+    for key in ["blightTime", "blightStacks", "snareTime", "snareSlow", "ringTime", "steadyTime", "heldAt"] {
       json.removeValue(forKey: key)
     }
     let old = try! JSONDecoder().decode(Unit.self, from: JSONSerialization.data(withJSONObject: json))

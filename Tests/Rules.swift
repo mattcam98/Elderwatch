@@ -635,6 +635,11 @@ import Foundation
     brink.units = [Unit(id: 1, kind: .ram, maxHP: 1, hp: 0, lane: 0, distance: end - 5)]
     _ = brink.advance(Profile())
     precondition(brink.units.contains { $0.kind == .wolf } && brink.units.allSatisfy { $0.distance < end } && brink.lives == 12)
+    // No road repeats a formation back to back.
+    for id in 0..<12 {
+      let m = Mission(id: id)
+      for wave in 2...m.waves { precondition(m.formation(wave) != m.formation(wave - 1), "road \(id) wave \(wave) repeats") }
+    }
     // Rank 2 is the commitment: the preview warns that it caps the other path.
     var fork = Fort(kind: .archer, at: Point(0, 0))
     precondition(!fork.locks(0))

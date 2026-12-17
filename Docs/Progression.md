@@ -21,7 +21,7 @@ Each wave has two packs. Once the first pack enters, the next waits four seconds
 | 1–2 | 40 | 75 |
 | 3 onwards | 25 | 55 |
 
-Kill income still depends on the foe and road. Steward adds 8 to the between-wave payment, and each Tithe adds 30. The final wave has no next-wave payment. Battle gold resets on departure. Auto waits seven seconds between waves, and the player can always call the next wave early. All timings use simulation seconds, so 2× halves the wait.
+Kill income still depends on the foe and road. Steward adds 8 to the between-wave payment, and each Tithe adds 45. The final wave has no next-wave payment. Battle gold resets on departure. Auto waits seven seconds between waves, and the player can always call the next wave early. All timings use simulation seconds, so 2× halves the wait.
 
 Roads run 8 + land + 2 × tier waves: Pilgrimages 8–10, Night watches 10–12, Hollow oaths 12–14. Delves have 12, with the mid-boss on wave 6 and the lord on wave 12. Every road opens with the same four lessons, then cycles through the rest:
 
@@ -34,7 +34,7 @@ Roads run 8 + land + 2 × tier waves: Pilgrimages 8–10, Night watches 10–12,
 | Shades | Can it see veiled foes? The first road mixes one in eight into goblins | 0.7–1.2 s |
 | Wisps overhead | Can it hit the sky? From the third road | 0.7–1.2 s |
 | Menders in the column | Can it focus the healers? From the second Night watch | 0.4 s inside, 1.9 s between |
-| Siege ram | Where does the shell break? From the first Night watch | Rams lead the second pack |
+| Siege ram | Where does the shell break? From the second Night watch | Rams lead the second pack |
 | Boss | Everything, with the land's power | As the road |
 
 The wave preview names the formation and shows its signature foe. The Siege Ram is slow, takes 42% from arrows like a golem, ignores stuns and pushback, cracks visibly and audibly at half health, and breaks into four wolves where it dies. An early break leaves the most road to catch them; Heavy Shot, Bodkin, Storm and Ballista bolts are the natural counters.
@@ -57,7 +57,7 @@ Five towers are open from the start or early: Archer, Ember and Frost at once, S
 | Ballista | Line damage | Cinder Abbey • Night watch | Piercer (Lance: every 4th bolt triples and knocks back) · Winch (Barrage: every 8 s, 5 bolts in a fan) | Long straight roads and packs in single file. Double damage to Warden shields |
 | Belfry | Control and support | The Deep Choir • Night watch | Carillon (Grand Peal: every 12 s, every foe takes 40 and is knocked back) · Knell (Requiem: every 3rd toll stuns) | Fast packs and leaks near the gate. Its toll reaches hidden Shades. Vespers lifts nearby crit chance by 10 points |
 
-Each new tower teaches one rule the first five don't: blight stacks (up to 3, or 5 with Virulence) at 6 damage per second per stack and blocks healing; bolts strike every foe on a line out to full reach; tolls push foes back along the road. Knockback has a 1.6 s recovery per foe and never moves bosses, so stacked Belfries can't hold a road indefinitely (a rules test checks that a golem still reaches the gate past twelve Grand Peal belfries).
+Each new tower teaches one rule the first five don't: blight stacks (up to 3; with Virulence, two per hit up to 5) at 6 damage per second per stack and blocks healing; bolts strike every foe on a line out to full reach; tolls push foes back along the road. Knockback has a 1.6 s recovery per foe, undoes at most 60% of the ground gained since the last push and never moves bosses or rams. Stacked Belfries and Frosts can't hold a road indefinitely (rules tests walk a golem to the gate past Grand Peal belfries, and past Knell belfries mixed with Deep Chill frosts).
 
 The battle shop holds five towers. Heroes › Towers lists all eight with their role and unlock road, and a tap adds or removes one between waves. Until the player edits it, the roster is the first five towers unlocked. A newly unlocked tower joins automatically while there is room; otherwise the haul says to add it in Heroes. Before five towers are unlocked, the shop fills its spare slots with the next locked towers so the player can see what is coming.
 

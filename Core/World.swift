@@ -118,7 +118,10 @@ struct Mission: Codable, Equatable {
     if isBoss(wave) { return .boss }
     let k = wave <= 4 ? wave - 1 : 4 + (wave - 5) % (Self.script.count - 4)
     switch Self.script[max(0, k)] {
-    case .sky where stage < 2: return .packs
+    // Stand-ins differ from the waves beside them, so no road repeats a lesson back to back.
+    case .sky where stage < 2: return .rush
+    // Before Menders arrive, Shades come first and the column's bounty pays for the boss wave.
+    case .column where stage < 4 && k == 7: return .veil
     case .escort where stage < 4: return .column
     case .carrier where stage < 3: return .rush
     case let f: return f

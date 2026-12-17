@@ -100,9 +100,9 @@ import Foundation
     beacon.ranks = [0, 3]
     boosted.forts = [beacon]
     p.training = 1
-    precondition(boosted.clearGold(p) == 105)
+    precondition(boosted.clearGold(p) == 120)
     p.renown = 25
-    precondition(boosted.clearGold(p) == 113)
+    precondition(boosted.clearGold(p) == 128)
     p.renown = 0
     for id in 0..<12 {
       let m = Mission(id: id)

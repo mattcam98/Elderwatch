@@ -11,6 +11,22 @@ Tuning, in order:
 3. Frost+Storm won 2 fresh missions. Overcharge rises from +40% to +60% damage: 3 fresh, 7 Heroic.
 4. The first road's Shade wave wiped a defence without detection in one wave. It now mixes one Shade in eight among goblins, so it costs that defence 8 hearts, which is a warning it can survive.
 
+5. A second pass played 240 random builds (two to four tower types, random paths and hero) over missions 6, 7, 8 and 10, fresh and geared. 36 of those 1,920 runs never ended: Knell bells pushed slowed foes back farther than they could walk while Menders healed them. A push now undoes at most 60% of the ground gained since the last one, and Overload's push follows the same limits. The same 1,920 runs then all ended.
+6. The same pass compared each tower's two paths in identical decks (60 decks on missions 7 and 8, fresh). Four were lopsided, so their weaker side was raised:
+
+| Tower | Weaker path | Win rate before → after | Stronger path after | Change |
+|---|---|---|---|---|
+| Archer | Volley | 39% → 49% | Marksman 73% | Arrowstorm 45 → 60 |
+| Storm | Tempest | 41% → 50% | Conduit 61% | Thunderhead ×2 → ×3, Overcharge +60% → +50% |
+| Dawn | Beacon | 32% → 39% | Judgement 72% | Tithe +30 → +45 |
+| Thorn | Blight | 16% → 30% | Briar 55% | Virulence adds 2 stacks, Rot +15% → +30%, Withering spreads full blight within 130 |
+
+7. Roads 1–4 repeated a formation back to back where a later foe was not unlocked yet. Wolves now stand in for Wisps on roads 1 and 2, and Shades replace the first of two columns on roads 2–4. Packs were tried there first, but goblins pay less than golems, and the Piercer opening then lost to the Night watch boss.
+
+Larger raises were rejected: they let Siege win every fresh mission or made Beacon flawless on every Heroic road. Marksman, Judgement and Briar are still the safer picks on the last roads. Known limit: fourteen Skewer Ballistas can pin a foe forever if it can't be killed. No random build did this, because their bolts kill real foes.
+
+The tables below are from after both passes.
+
 Solo Ember still loses at the first Shade wave on every road, by design: blasts need visible targets to aim at. Solo Thorn, Ballista and Belfry stay below the Archer as before. The Ember-led Firelight script wins all 12 geared missions.
 
 ### Fresh
@@ -18,38 +34,38 @@ Solo Ember still loses at the first Shade wave on every road, by design: blasts 
 | Mission | Archers | Embers | Frost+Storm | Marksmen | Siege | Beacon | Tempest | Routes |
 |---|---|---|---|---|---|---|---|---|
 | 0 | ♥12 | ✗w8 | ✗w8 | ♥12 | ♥12 | ✗w8 | ♥12 | 4 |
-| 1 | ♥2 | ♥6 | ♥12 | ♥12 | ♥10 | ✗w5 | ♥12 | 6 |
-| 2 | ✗w4 | ✗w5 | ✗w10 | ♥12 | ♥12 | ♥12 | ✗w10 | 3 |
+| 1 | ♥2 | ♥4 | ♥12 | ♥12 | ♥12 | ✗w5 | ♥12 | 6 |
+| 2 | ✗w4 | ✗w5 | ✗w10 | ♥12 | ♥12 | ♥12 | ♥12 | 4 |
 | 3 | ♥12 | ✗w5 | ♥7 | ♥12 | ♥12 | ♥12 | ♥12 | 6 |
-| 4 | ♥12 | ✗w5 | ♥12 | ♥9 | ♥10 | ♥10 | ♥12 | 6 |
+| 4 | ♥12 | ✗w5 | ♥12 | ♥9 | ♥10 | ♥12 | ✗w11 | 5 |
 | 5 | ♥12 | ✗w5 | ✗w12 | ♥4 | ♥10 | ♥12 | ✗w12 | 4 |
-| 6 | ♥8 | ✗w5 | ✗w12 | ♥12 | ♥12 | ♥12 | ♥12 | 5 |
-| 7 | ✗w13 | ✗w5 | ✗w13 | ✗w13 | ♥12 | ✗w13 | ♥12 | 2 |
+| 6 | ♥8 | ✗w5 | ♥6 | ♥12 | ♥12 | ♥12 | ♥12 | 6 |
+| 7 | ✗w13 | ✗w5 | ♥12 | ✗w13 | ♥12 | ♥12 | ♥12 | 4 |
 | 8 | ✗w14 | ✗w5 | ✗w14 | ♥4 | ✗w14 | ♥12 | ✗w14 | 2 |
-| 9 | ♥12 | ✗w5 | ✗w12 | ♥12 | ♥12 | ♥12 | ♥12 | 5 |
-| 10 | ♥10 | ✗w5 | ✗w12 | ✗w6 | ♥8 | ♥10 | ♥12 | 4 |
-| 11 | ♥12 | ✗w5 | ✗w12 | ♥12 | ♥10 | ♥12 | ♥12 | 5 |
-| wins | 9 | 1 | 3 | 10 | 11 | 9 | 9 |
-| flawless | 6 | 0 | 2 | 7 | 6 | 7 | 9 |
+| 9 | ♥12 | ✗w5 | ✗w12 | ♥12 | ♥10 | ♥12 | ♥12 | 5 |
+| 10 | ♥10 | ✗w5 | ✗w12 | ✗w6 | ♥12 | ♥12 | ♥12 | 4 |
+| 11 | ♥12 | ✗w5 | ✗w6 | ♥12 | ♥10 | ♥12 | ♥12 | 5 |
+| wins | 9 | 1 | 5 | 10 | 11 | 10 | 9 |  |
+| flawless | 6 | 0 | 3 | 7 | 7 | 10 | 9 |  |
 
 ### Geared
 
 | Mission | Archers | Embers | Frost+Storm | Marksmen | Siege | Beacon | Tempest | Routes |
 |---|---|---|---|---|---|---|---|---|
 | 0 | ♥12 | ✗w8 | ✗w8 | ♥12 | ♥12 | ✗w8 | ♥12 | 4 |
-| 1 | ♥9 | ♥8 | ♥12 | ♥12 | ♥12 | ✗w5 | ♥12 | 6 |
-| 2 | ♥6 | ✗w5 | ✗w10 | ♥12 | ♥12 | ♥12 | ✗w10 | 4 |
-| 3 | ♥12 | ✗w5 | ♥6 | ♥12 | ♥12 | ♥12 | ♥12 | 6 |
+| 1 | ♥9 | ♥4 | ♥12 | ♥12 | ♥12 | ✗w5 | ♥12 | 6 |
+| 2 | ♥6 | ✗w5 | ✗w10 | ♥12 | ♥12 | ♥12 | ♥12 | 5 |
+| 3 | ♥12 | ✗w5 | ✗w10 | ♥12 | ♥12 | ♥12 | ♥12 | 5 |
 | 4 | ♥12 | ✗w5 | ♥12 | ♥12 | ♥12 | ♥12 | ♥12 | 6 |
 | 5 | ♥12 | ✗w5 | ✗w12 | ♥12 | ♥8 | ♥12 | ♥12 | 5 |
-| 6 | ♥12 | ✗w5 | ♥11 | ♥12 | ♥12 | ♥12 | ♥12 | 6 |
+| 6 | ♥12 | ✗w5 | ♥10 | ♥12 | ♥12 | ♥12 | ♥12 | 6 |
 | 7 | ✗w13 | ✗w5 | ♥12 | ♥12 | ♥12 | ♥12 | ♥12 | 5 |
 | 8 | ✗w14 | ✗w5 | ✗w14 | ♥6 | ♥12 | ♥12 | ✗w14 | 3 |
 | 9 | ♥12 | ✗w5 | ♥12 | ♥12 | ♥12 | ♥12 | ♥12 | 6 |
 | 10 | ♥11 | ✗w5 | ♥12 | ✗w6 | ♥12 | ♥12 | ♥12 | 5 |
 | 11 | ♥12 | ✗w5 | ✗w12 | ♥12 | ♥12 | ♥12 | ♥12 | 5 |
-| wins | 10 | 1 | 7 | 11 | 12 | 10 | 10 |
-| flawless | 7 | 0 | 5 | 10 | 11 | 10 | 10 |
+| wins | 10 | 1 | 6 | 11 | 12 | 10 | 11 |  |
+| flawless | 7 | 0 | 5 | 10 | 11 | 10 | 11 |  |
 
 ### Heroic
 
@@ -58,14 +74,14 @@ Solo Ember still loses at the first Shade wave on every road, by design: blasts 
 | 0 | ✗w4 | ✗w5 | ♥12 | ♥4 | ♥12 | ♥12 | ♥12 | 5 |
 | 1 | ♥12 | ✗w5 | ♥12 | ♥12 | ♥12 | ♥12 | ♥12 | 6 |
 | 2 | ♥12 | ✗w4 | ♥12 | ♥7 | ✗w10 | ♥12 | ♥12 | 5 |
-| 3 | ✗w4 | ✗w5 | ♥12 | ✗w4 | ♥12 | ♥12 | ♥12 | 4 |
-| 4 | ♥12 | ✗w4 | ♥12 | ✗w11 | ♥12 | ♥12 | ♥12 | 5 |
-| 5 | ♥12 | ✗w4 | ✗w12 | ✗w12 | ✗w7 | ♥12 | ✗w12 | 2 |
+| 3 | ✗w4 | ✗w5 | ♥10 | ✗w4 | ♥12 | ♥12 | ♥12 | 4 |
+| 4 | ♥12 | ✗w4 | ✗w11 | ✗w11 | ♥12 | ♥12 | ♥12 | 4 |
+| 5 | ♥12 | ✗w4 | ✗w12 | ✗w12 | ✗w7 | ♥12 | ♥8 | 3 |
 | 6 | ✗w2 | ✗w5 | ♥12 | ♥8 | ♥12 | ♥12 | ♥12 | 5 |
 | 7 | ✗w13 | ✗w4 | ♥12 | ♥12 | ♥12 | ✗w13 | ♥12 | 4 |
 | 8 | ✗w14 | ✗w4 | ✗w14 | ♥3 | ✗w14 | ♥12 | ✗w14 | 2 |
-| wins | 4 | 0 | 7 | 6 | 6 | 8 | 7 |
-| flawless | 4 | 0 | 7 | 2 | 6 | 8 | 7 |
+| wins | 4 | 0 | 6 | 6 | 6 | 8 | 8 |  |
+| flawless | 4 | 0 | 5 | 2 | 6 | 8 | 7 |  |
 
 ### Placement
 
@@ -332,6 +348,6 @@ Open question: geared Carillon is flawless on all six roads it can reach. The or
 
 Tuning on the way: the first pass had Carillon at 0 fresh wins and Bells failing on wave 1. Belfry: cost 65 → 60, delay 3.0 → 2.5 s, damage 8 → 12, knockback 28 → 32. Thorn: cost 60 → 55, delay 0.9 → 0.85 s, damage 5 → 6, blight 5 → 6 per second per stack. Ballista: cost 80 → 75, damage 34 → 36, delay 2.2 → 1.8 s, the last step after the run-pacing replay lost Thornvale's Night watch with a Piercer rush. Heavy Clapper gained +6 damage. Dirge's slow fell from 30% to 25%. Carillon also now leads with Archers and takes Knell, because a Belfry-first opening had no damage.
 
-An early version let stacked knockback hold foes indefinitely, which stalled the simulator. Knockback now has a 1.6 s recovery per foe (Grand Peal ignores it once), and each simulated wave fails if it runs past ten minutes.
+An early version let stacked knockback hold foes indefinitely, which stalled the simulator. Knockback then gained a 1.6 s recovery per foe, and each simulated wave fails if it runs past ten minutes.
 
 [Run pacing](../Tests/RunPacing.swift) replays all six new paths on Thornvale's Night watch. Each reaches rank 3 on wave 3. Knell, which spends everything on control, reaches rank 3 with all 12 hearts but loses the road to its boss. Bosses ignore knockback, so a lone Belfry rush can't carry, and the replay checks Belfry pacing only.

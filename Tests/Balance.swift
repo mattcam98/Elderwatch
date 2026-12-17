@@ -144,7 +144,33 @@ import Foundation
       print("Firelight (geared Ember with Dawn and Storm) wins", wins)
       check(wins.count >= 6, "Ember-led mixed build lost its campaign role")
       newcomers()
+      wildcards()
     }
+  }
+
+  /// Seeded random builds reach combinations nobody scripted. play() fails on any wave that never ends,
+  /// which is how slows, healing and stacked pushback were once found to hold a road forever.
+  struct Seeded: RandomNumberGenerator {
+    var state: UInt64
+    mutating func next() -> UInt64 {
+      state &+= 0x9E37_79B9_7F4A_7C15
+      var z = state
+      z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+      z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+      return z ^ (z >> 31)
+    }
+  }
+  static func wildcards() {
+    var rng = Seeded(state: 7)
+    let builds = (0..<60).map { n in
+      let deck = Array(Tower.allCases.shuffled(using: &rng).prefix(Int.random(in: 2...4, using: &rng)))
+      return Style(name: "Random \(n) \(deck)", deck: deck, plan: deck.map { ($0, Int.random(in: 0...1, using: &rng)) },
+        hero: Hero.allCases.randomElement(using: &rng))
+    }
+    let done = parallel([6, 8].flatMap { id in builds.map { (id, $0) } }) { play($0, $1) }
+    let (early, late) = (done.prefix(60).filter(\.won).count, done.suffix(60).filter(\.won).count)
+    print("\nRandom builds, fresh: road 6 won by \(early) of 60, road 8 by \(late) of 60")
+    check(early > late && late >= 12, "Random builds: the last road should be harder, not closed")
   }
 
   /// The Thorn, Ballista and Belfry unlock on roads 3 to 5. Each should lead a winning mixed build
@@ -214,7 +240,7 @@ import Foundation
     for (n, id) in ids.enumerated() {
       var row = String(id).padding(toLength: 9, withPad: " ", startingAt: 0)
       var routes = 0
-      for (k, style) in styles.enumerated() {
+      for k in styles.indices {
         let r = done[n * styles.count + k]
         if r.won {
           routes += 1

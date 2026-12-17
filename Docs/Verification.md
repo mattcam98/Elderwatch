@@ -16,6 +16,12 @@ Verified here:
 - A second independent audit of the whole change set found one crash and fixed it: a vigil save made before this pass and restored early in a ram wave held a longer queue than the new lineup, which gave a negative lane. Spawning now clamps the index, and Rules reproduces the case and failed before the fix. Also fixed: wolves from a ram broken at the gate no longer appear past it, the training yard no longer records sightings or pays renown for them, a delve's mid-boss is named correctly in the diagnosis, the Mage's pushback spares heavy foes, and three upgrade texts now mention rams. The parallel sweep was confirmed free of shared mutable state.
 - Known and accepted: a save from before this pass, restored during its old final boss wave, finishes that boss and then continues to the new, longer road.
 
+Second pass, same day:
+
+- 1,920 battles with random builds exposed waves that never ended. After the pushback fix the same battles all ended. Recruits reproduces the case and fails with the old rule, and Balance now plays 120 random battles on every run.
+- Every app and UI test source parses with the Swift compiler. `Game.swift` (without its `@main` scene) and `Soundscape.swift` type-check in debug and release form against stand-ins for Apple's frameworks, so mistakes in real API signatures could still slip through. `Field.swift`, `WatchView.swift`, `Panels.swift` and the UI tests were only parsed.
+- The model of the Thornvale UI test still wins wave 8 with 4 hearts after wave 7 changed.
+
 Needs a Mac, simulator or iPhone:
 
 - Building Game/ and UITests/. They were reviewed but not compiled.

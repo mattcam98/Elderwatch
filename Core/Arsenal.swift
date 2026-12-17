@@ -59,7 +59,7 @@ enum Tower: String, Codable, CaseIterable {
         [
           Upgrade(name: "Twin String", perk: "Fires at a second target.", cost: 60),
           Upgrade(name: "Quickdraw", perk: "35% less time between shots.", cost: 100),
-          Upgrade(name: "Arrowstorm", perk: "Every 7s, rain arrows on a group for 45 each.", cost: 220),
+          Upgrade(name: "Arrowstorm", perk: "Every 7s, rain arrows on a group for 60 each.", cost: 220),
         ],
       ]
     case .kiln:
@@ -93,10 +93,10 @@ enum Tower: String, Codable, CaseIterable {
         [
           Upgrade(name: "Forked", perk: "Lightning hits up to 2 more foes.", cost: 60),
           Upgrade(name: "Arc", perk: "Jumps up to 220 beyond the last target.", cost: 110),
-          Upgrade(name: "Thunderhead", perk: "Every 3rd bolt stuns and hits twice as hard.", cost: 230),
+          Upgrade(name: "Thunderhead", perk: "Every 3rd bolt stuns and hits three times as hard.", cost: 230),
         ],
         [
-          Upgrade(name: "Overcharge", perk: "+60% damage.", cost: 65),
+          Upgrade(name: "Overcharge", perk: "+50% damage.", cost: 65),
           Upgrade(name: "Static", perk: "Targets take 15% more damage for 3s.", cost: 100),
           Upgrade(name: "Stormcaller", perk: "Towers within 220 fire 20% faster.", cost: 220),
         ],
@@ -111,15 +111,15 @@ enum Tower: String, Codable, CaseIterable {
         [
           Upgrade(name: "Inspire", perk: "Towers within 200 fire 15% faster.", cost: 60),
           Upgrade(name: "Revelation", perk: "Within 200, towers spot Shades and gain 10% range.", cost: 90),
-          Upgrade(name: "Tithe", perk: "+30 gold between waves. +1 per nearby kill.", cost: 180),
+          Upgrade(name: "Tithe", perk: "+45 gold between waves. +1 per nearby kill.", cost: 180),
         ],
       ]
     case .thorn:
       return [
         [
-          Upgrade(name: "Virulence", perk: "Blight stacks up to 5 times.", cost: 50),
-          Upgrade(name: "Rot", perk: "Blighted foes take 15% more damage.", cost: 100),
-          Upgrade(name: "Withering", perk: "Blighted foes burst on death and blight foes nearby.", cost: 210),
+          Upgrade(name: "Virulence", perk: "Hits add 2 blight, up to 5.", cost: 50),
+          Upgrade(name: "Rot", perk: "Blighted foes take 30% more damage.", cost: 100),
+          Upgrade(name: "Withering", perk: "Blighted foes burst on death and fully blight foes nearby.", cost: 210),
         ],
         [
           Upgrade(name: "Snaring Vines", perk: "Hits slow foes by 25% for 1.5s.", cost: 45),

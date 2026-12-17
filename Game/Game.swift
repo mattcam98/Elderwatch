@@ -340,8 +340,8 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
     refresh()
   }
   func choose(_ t: Tower) {
-    guard run.profile.has(t) else {
-      tell("Clear \(t == .storm ? "Thornvale" : "Cinder Abbey") to unlock \(t.name)")
+    if let road = t.unlock.map({ Mission(id: $0) }), !run.profile.has(t) {
+      tell("Clear \(road.place) • \(road.name) to unlock \(t.name)")
       return
     }
     selected = nil
@@ -477,7 +477,7 @@ extension Game {
     for event in events {
       // Heavy arrivals and broken shells get their own sounds, so they stand out in a crowd.
       // The first sighting already announces itself, so the rumble starts from the second.
-      if case .arrival(.ram) = event, run.profile.book.seen.contains("foe.ram") { feedback("rumble", haptic: true) }
+      if case .arrival(.ram) = event, run.battle.mission.sandbox || run.profile.book.seen.contains("foe.ram") { feedback("rumble", haptic: true) }
       if case .crack = event { feedback("crack", haptic: true) }
       if case .arrival(let kind) = event, !run.battle.mission.sandbox, run.profile.discover("foe." + kind.rawValue) {
         announce("New foe • " + kind.hint, for: 3.5)

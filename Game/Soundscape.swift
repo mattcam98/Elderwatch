@@ -52,7 +52,7 @@ actor Soundscape {
       let token = duck
       Task {
         try? await Task.sleep(for: .seconds(1.4))
-        await self.restore(token)
+        self.restore(token)
       }
     }
   }
