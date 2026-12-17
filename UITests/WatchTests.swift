@@ -105,8 +105,23 @@ final class WatchTests: XCTestCase {
       place(app, spot.0, spot.1)
       if i % 2 == 1 { buttons["Start wave " + String(i / 2 + 1)].tap() }
     }
+    // Waves 5–8: one Marksman rank on every archer between waves. Hawkeye spots the Shades.
+    for wave in 5...8 {
+      let start = buttons["Start wave \(wave)"]
+      XCTAssertTrue(start.waitForExistence(timeout: 120))
+      for i in spots.indices {
+        buttons["tower-\(i)"].tap()
+        let path = buttons["path-0"]
+        if path.waitForExistence(timeout: 2) {
+          path.tap()
+          path.tap()
+        }
+        buttons["Close tower"].tap()
+      }
+      start.tap()
+    }
     let win = app.staticTexts["Road secured"]
-    XCTAssertTrue(win.waitForExistence(timeout: 120))
+    XCTAssertTrue(win.waitForExistence(timeout: 180))
     let image = XCTAttachment(screenshot: app.screenshot())
     image.name = "Victory"
     image.lifetime = .keepAlways
@@ -155,7 +170,7 @@ final class WatchTests: XCTestCase {
     app.launch()
     let buttons = app.buttons
     XCTAssertTrue(app.staticTexts["Ashen Reliquary"].waitForExistence(timeout: 10))
-    XCTAssertTrue(app.staticTexts["WAVE  1 / 7"].exists)
+    XCTAssertTrue(app.staticTexts["WAVE  1 / 12"].exists)
     buttons["archer"].tap()
     place(app, 100, 700)
     XCTAssertTrue(buttons["tower-0"].waitForExistence(timeout: 4))
@@ -221,7 +236,7 @@ final class WatchTests: XCTestCase {
 
     app.launchArguments = ["-veteran"]
     app.launch()
-    let heroic = app.staticTexts["HEROIC  •  1 / 4"]
+    let heroic = app.staticTexts["HEROIC  •  1 / 8"]
     XCTAssertTrue(heroic.waitForExistence(timeout: 10))
     app.buttons["Pause and settings"].tap()
     app.buttons["Restart this road"].tap()

@@ -71,7 +71,7 @@ enum Tower: String, Codable, CaseIterable {
         ],
         [
           Upgrade(name: "Heavy Shot", perk: "+60% damage to golems and bosses.", cost: 60),
-          Upgrade(name: "Concussion", perk: "Stuns for 0.5s. Bosses resist.", cost: 110),
+          Upgrade(name: "Concussion", perk: "Stuns for 0.35s. Bosses and rams resist.", cost: 110),
           Upgrade(name: "Meteor", perk: "Every 10s, hit the strongest foe for 320.", cost: 240),
         ],
       ]
@@ -96,7 +96,7 @@ enum Tower: String, Codable, CaseIterable {
           Upgrade(name: "Thunderhead", perk: "Every 3rd bolt stuns and hits twice as hard.", cost: 230),
         ],
         [
-          Upgrade(name: "Overcharge", perk: "+40% damage.", cost: 65),
+          Upgrade(name: "Overcharge", perk: "+60% damage.", cost: 65),
           Upgrade(name: "Static", perk: "Targets take 15% more damage for 3s.", cost: 100),
           Upgrade(name: "Stormcaller", perk: "Towers within 220 fire 20% faster.", cost: 220),
         ],
@@ -131,7 +131,7 @@ enum Tower: String, Codable, CaseIterable {
       return [
         [
           Upgrade(name: "Iron Heads", perk: "+14 damage.", cost: 60),
-          Upgrade(name: "Skewer", perk: "Pins the first foe hit for 0.8s. Bosses resist.", cost: 110),
+          Upgrade(name: "Skewer", perk: "Pins the first foe hit for 0.8s. Bosses and rams resist.", cost: 110),
           Upgrade(name: "Lance", perk: "Every 4th bolt deals triple damage and knocks foes back.", cost: 240),
         ],
         [
@@ -150,7 +150,7 @@ enum Tower: String, Codable, CaseIterable {
         [
           Upgrade(name: "Heavy Clapper", perk: "+6 damage. Knocks foes 60% farther.", cost: 50),
           Upgrade(name: "Dirge", perk: "Tolled foes are 25% slower for 2s.", cost: 100),
-          Upgrade(name: "Requiem", perk: "Every 3rd toll stuns for 1s. Bosses resist.", cost: 210),
+          Upgrade(name: "Requiem", perk: "Every 3rd toll stuns for 1s. Bosses and rams resist.", cost: 210),
         ],
       ]
     }

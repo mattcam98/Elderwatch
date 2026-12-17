@@ -30,6 +30,8 @@
 		2D3911713A98544DBF8969B2 /* mark-coin.png in Resources */ = {isa = PBXBuildFile; fileRef = 897EE59F50805B8962D4724C /* mark-coin.png */; };
 		2FA79D6225D5B1D78CD491C0 /* ranks-belfry.png in Resources */ = {isa = PBXBuildFile; fileRef = B517CE983E14F4BA9A123804 /* ranks-belfry.png */; };
 		37B0B644E492CC5CA064681D /* wolf.png in Resources */ = {isa = PBXBuildFile; fileRef = 1C76074B939F421E029FA516 /* wolf.png */; };
+		91652947DD1DF69FFBE2141E /* ram-cracked.png in Resources */ = {isa = PBXBuildFile; fileRef = D6F17337D9F7E87E7E75D520 /* ram-cracked.png */; };
+		40201C21380C793FDF01502F /* ram.png in Resources */ = {isa = PBXBuildFile; fileRef = C4A3F70DD576501C975896EA /* ram.png */; };
 		3946D2072DCB7E13F53A9766 /* mark-heart.png in Resources */ = {isa = PBXBuildFile; fileRef = DF3B7309CC34E9E28A398228 /* mark-heart.png */; };
 		3C36AEC5B42953F098D5C8FF /* ranks-archer.png in Resources */ = {isa = PBXBuildFile; fileRef = D6A1BEE34BFA4CBAAB85BD56 /* ranks-archer.png */; };
 		3CC25FC92F3987D5E9D44812 /* DamageNumbers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 563F27BA88E26255848BBEB6 /* DamageNumbers.swift */; };
@@ -161,6 +163,8 @@
 		16050CA5157682958B8C73BB /* mark-relic-censer.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "mark-relic-censer.png"; sourceTree = "<group>"; };
 		1A4F0A828EE7BE6D4D17F5D3 /* horn.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = horn.wav; sourceTree = "<group>"; };
 		1C76074B939F421E029FA516 /* wolf.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = wolf.png; sourceTree = "<group>"; };
+		D6F17337D9F7E87E7E75D520 /* ram-cracked.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = ram-cracked.png; sourceTree = "<group>"; };
+		C4A3F70DD576501C975896EA /* ram.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = ram.png; sourceTree = "<group>"; };
 		22E458E2E9A826B254DBA969 /* Arsenal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Arsenal.swift; sourceTree = "<group>"; };
 		2556B133332A34937A8D3FBE /* mark-rune-crown.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "mark-rune-crown.png"; sourceTree = "<group>"; };
 		27142B03991C2C92924210B9 /* mark-relic-compass.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "mark-relic-compass.png"; sourceTree = "<group>"; };
@@ -427,6 +431,8 @@
 				3E4F054B50E783B9FDE950EA /* sun.png */,
 				E893E6B5F15431F36435432B /* thorn.png */,
 				1C76074B939F421E029FA516 /* wolf.png */,
+				D6F17337D9F7E87E7E75D520 /* ram-cracked.png */,
+				C4A3F70DD576501C975896EA /* ram.png */,
 			);
 			path = Art;
 			sourceTree = "<group>";
@@ -665,6 +671,8 @@
 				A59A4E2F01E93B2093571214 /* sun.png in Resources */,
 				759E671FB739E782954C673D /* thorn.png in Resources */,
 				37B0B644E492CC5CA064681D /* wolf.png in Resources */,
+				91652947DD1DF69FFBE2141E /* ram-cracked.png in Resources */,
+				40201C21380C793FDF01502F /* ram.png in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

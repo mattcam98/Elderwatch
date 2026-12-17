@@ -258,7 +258,7 @@ struct Panels: View {
       case 2:
         GroupLabel(
           title: "Delves", value: "\(p.clears.filter { $0 >= 9 }.count) / 3",
-          note: "7 waves and 2 bosses. Clear a road’s Night watch to enter. Each delve holds two epic relics.")
+          note: "12 waves and 2 bosses. Clear a road’s Night watch to enter. Each delve holds two epic relics.")
         ForEach(9..<12, id: \.self) { road($0) }
       default: vigils
       }
@@ -904,15 +904,6 @@ struct Panels: View {
 
   // MARK: Report
 
-  private var lossTip: String {
-    if b.mission.isBoss(b.wave) { return "Save a skill for the boss. One breach takes the gate." }
-    if b.wave >= 5 && !b.forts.contains(where: { $0.kind == .sun || ($0.kind == .archer && $0.has(0, 2)) }) {
-      return "Dawn and Hawkeye Archers can spot Shades."
-    }
-    if b.wave >= 3 { return "Try Bodkin against golems. Its arrows pierce armour." }
-    return "Build near a crossing to cover both lanes."
-  }
-
   var report: some View {
     let won = b.phase == .won
     let next: Mission? = won && b.mission.id < 8 && !b.mission.hard && !b.mission.vigil ? Mission(id: b.mission.id + 1) : nil
@@ -931,7 +922,7 @@ struct Panels: View {
       } else {
         HStack(alignment: .top, spacing: 8) {
           Mark("crit", 16)
-          detail(lossTip)
+          detail(b.diagnosis)
         }
       }
       if let haul = game.run.haul {

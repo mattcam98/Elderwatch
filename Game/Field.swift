@@ -499,10 +499,10 @@ final class Field: SKScene {
   private func actor(_ u: Unit) -> Actor {
     let root = SKNode()
     let b = game?.run.battle
-    let lord = u.kind == .boss && b?.mission.delve == true && b?.wave == 7
+    let lord = u.kind == .boss && b?.mission.delve == true && b?.wave == b?.mission.waves
     let width: CGFloat =
       lord ? 190 : u.kind == .boss ? 150 : u.kind == .golem ? 96 : u.kind == .golemling ? 62
-      : u.kind == .warden ? 92 : 82
+      : u.kind == .warden ? 92 : u.kind == .ram ? 124 : 82
     let art: SKSpriteNode
     var shieldNode: SKNode?
     if u.kind == .wisp {
@@ -556,8 +556,9 @@ final class Field: SKScene {
       }
     }
     if game?.reducedMotion == false {
-      let period = u.kind == .wolf ? 0.11 : 0.21
-      let hop = SKAction.moveBy(x: 0, y: u.kind == .shade ? 13 : 6, duration: period)
+      // Wolves lope, Shades float, rams roll with only a slight jolt.
+      let period = u.kind == .wolf ? 0.11 : u.kind == .ram ? 0.32 : 0.21
+      let hop = SKAction.moveBy(x: 0, y: u.kind == .shade ? 13 : u.kind == .ram ? 2 : 6, duration: period)
       art.run(.repeatForever(.sequence([hop, hop.reversed()])))
     }
     root.addChild(art)
@@ -622,6 +623,12 @@ final class Field: SKScene {
       if let shield = actor.shield, u.shield <= 0, !shield.isHidden {
         shield.isHidden = true
         body.texture = emblem("guard")
+      }
+      // A Siege Ram cracks at half health, a warning that its wolves are about to spill out.
+      if u.kind == .ram, u.hp < u.maxHP / 2 {
+        let cracked = textures["ram-cracked"] ?? SKTexture(imageNamed: "ram-cracked.png")
+        textures["ram-cracked"] = cracked
+        if body.texture !== cracked { body.texture = cracked }
       }
       if let glint = actor.glint, glint.texture !== body.texture { glint.texture = body.texture }
       actor.life.xScale = max(0, u.hp / u.maxHP)
@@ -994,7 +1001,7 @@ final class Field: SKScene {
         // Telegraph the boss where it enters, with a horn and a warning pulse.
         let at = b.position(boss).sk
         flash(at, .fxBlood, 150, 0.8)
-        popup(b.mission.delve && b.wave == 7 ? "The delve lord wakes" : "Boss approaches", at, UIColor(red: 1, green: 0.45, blue: 0.4, alpha: 1))
+        popup(b.mission.delve && b.wave == b.mission.waves ? "The delve lord wakes" : "Boss approaches", at, UIColor(red: 1, green: 0.45, blue: 0.4, alpha: 1))
         game?.alarm()
       case .fall(let id, let p, let foe):
         fallen.insert(id)

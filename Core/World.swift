@@ -64,7 +64,8 @@ struct Mission: Codable, Equatable {
         "Famine • −1 gold per kill.", land.hazard,
       ][tier]
   }
-  var waves: Int { vigil ? Int.max : delve ? 7 : 4 + land.index + tier }
+  /// Long enough that a path finished mid-run still fights for half the road.
+  var waves: Int { vigil ? Int.max : delve ? 12 : 8 + land.index + tier * 2 }
   // Each delve's hazard carries part of its difficulty, so health is set per delve.
   var hpScale: Double {
     // Night watch carries its difficulty in haste, so its health matches the Pilgrimage.
@@ -75,23 +76,24 @@ struct Mission: Codable, Equatable {
       * (hard ? (land == .vault ? 1.08 : 1.2) : 1)
   }
   /// New foes arrive in campaign order: Wardens on the second road, Wisps on the third,
-  /// Menders from the second Night watch. Vigils and delves field all of them.
+  /// Rams and Menders from the Night watches. Vigils and delves field all of them.
   var stage: Int { vigil || delve || hard ? 9 : id }
   func isBoss(_ wave: Int) -> Bool {
-    vigil ? wave % 3 == 0 : wave == waves || (delve && wave == 4)
+    vigil ? wave % 3 == 0 : wave == waves || (delve && wave == 6)
   }
   /// Two packs per wave. Keep the endless road bounded even after hundreds of waves.
   func waveSize(_ wave: Int) -> Int {
-    min(vigil ? 24 : 32, 12 + min(wave, 10) * 4 + min(tier, 2))
+    min(vigil ? 24 : 32, 12 + min(wave, 10) * 4 + min(tier, 2)) - (formation(wave) == .carrier ? 6 : 0)
   }
   func totalArrivals(_ wave: Int) -> Int { waveSize(wave) + (isBoss(wave) ? 1 : 0) }
   func secondPack(_ wave: Int) -> Int { totalArrivals(wave) - waveSize(wave) / 2 }
 
   func spawnHealth(_ kind: Foe, wave: Int) -> Double {
-    // Let upgrades outpace the first two waves. Later waves pressure a wider defence.
-    let pressure = Double(max(0, wave - 2)) * (id == 0 ? 0.07 : 0.115)
+    // Income is roughly flat per wave while upgrades compound, so health grows with a gentle
+    // square term. The first road keeps a softer curve. Tuned with Tests/Balance.swift.
+    let w = Double(wave - 1)
     let density = hard ? 0.92 : delve ? 0.90 : 1
-    return kind.hp * density * hpScale * (1 + Double(wave - 1) * 0.10 + pressure)
+    return kind.hp * density * hpScale * (1 + w * 0.10 + w * w * (id == 0 ? 0.008 : 0.013))
   }
   // Shades arrive from the fifth wave, so the first road teaches armour before veils.
   private static let patterns: [[Foe]] = [
@@ -101,19 +103,66 @@ struct Mission: Codable, Equatable {
   func pattern(_ wave: Int) -> [Foe] {
     Self.patterns[vigil && wave > 5 ? (wave % 4) + 2 : min(wave - 1, Self.patterns.count - 1)]
   }
+  /// The question each wave asks. Wave 1–4 teach coverage, speed, splash and armour in turn.
+  private static let script: [Formation] = [
+    .file, .rush, .packs, .column, .veil, .packs, .sky, .column, .escort, .carrier, .rush, .veil,
+    .packs, .carrier, .sky, .escort,
+  ]
+  func formation(_ wave: Int) -> Formation {
+    if isBoss(wave) { return .boss }
+    let k = wave <= 4 ? wave - 1 : 4 + (wave - 5) % (Self.script.count - 4)
+    switch Self.script[max(0, k)] {
+    case .sky where stage < 2: return .packs
+    case .escort where stage < 4: return .column
+    case .carrier where stage < 3: return .rush
+    case let f: return f
+    }
+  }
   func lineup(_ wave: Int) -> [Foe] {
     let count = waveSize(wave)
-    let p = pattern(wave)
+    let shape = formation(wave)
+    let p: [Foe] =
+      switch shape {
+      case .rush: [.wolf, .wolf, .goblin]
+      case .packs: [.goblin, .goblin, .wolf, .goblin, .goblin, .goblin]
+      case .column: [.golem, .goblin, .goblin]
+      // The first road sends a few Shades among goblins: a warning a defence can survive.
+      case .veil: stage == 0 ? [.shade, .goblin, .goblin, .wolf, .goblin, .goblin, .wolf, .goblin] : [.shade, .wolf, .shade, .goblin]
+      case .escort: [.golem, .mender, .goblin, .goblin]
+      default: pattern(wave)
+      }
     var foes = (0..<count).map { p[$0 % p.count] }
     let warden = stage >= 1 && wave >= 2, wisp = stage >= 2 && wave >= 2, mender = stage >= 4 && wave >= 3
     let doubled = hard ? land : nil
-    for k in foes.indices {
-      if warden && (doubled == .vale ? k % 3 == 1 : k % 6 == 4) { foes[k] = .warden }
-      if wisp && (doubled == .vault ? k % 3 == 2 : k % 5 == 2) { foes[k] = .wisp }
-      if mender && (doubled == .abbey ? k % 4 == 3 : k % 8 == 6) { foes[k] = .mender }
+    // Packs stay plain so splash damage gets the crowd it was bought for.
+    if shape != .packs {
+      for k in foes.indices {
+        if warden && (doubled == .vale ? k % 3 == 1 : k % 6 == 4) { foes[k] = .warden }
+        if wisp && (doubled == .vault ? k % 3 == 2 : k % 5 == 2 || (shape == .sky && k % 3 == 0)) {
+          foes[k] = .wisp
+        }
+        if mender && (doubled == .abbey ? k % 4 == 3 : k % 8 == 6) { foes[k] = .mender }
+      }
+    }
+    if shape == .carrier {
+      // Rams lead the second pack, with a decoy file ahead of them.
+      let rams = wave >= 12 ? 2 : 1
+      for r in 0..<rams { foes[count / 2 + r * 3] = .ram }
     }
     if isBoss(wave) { foes.insert(.boss, at: count / 2) }
     return foes
+  }
+  /// Seconds after the k-th arrival of a wave before the next one. Spacing is the lesson:
+  /// tight packs reward splash and pierce, a steady file rewards coverage.
+  func gap(_ wave: Int, after k: Int) -> Double {
+    let file = max(0.7, 1.24 - Double(wave) * 0.05)
+    switch formation(wave) {
+    case .rush: return 0.55
+    case .packs: return k % 6 == 5 ? 2.6 : 0.16
+    case .column: return 1.25
+    case .escort: return k % 4 == 3 ? 1.9 : 0.4
+    default: return file
+    }
   }
   var ending: String {
     if delve {
@@ -131,14 +180,34 @@ struct Mission: Codable, Equatable {
   }
 }
 
+/// The intended problem of a wave, shown before it starts.
+enum Formation: Equatable {
+  case file, rush, packs, column, veil, sky, escort, carrier, boss
+  var hint: String {
+    switch self {
+    case .file: return "Single file • cover the road"
+    case .rush: return "Wolf rush • slow them early"
+    case .packs: return "Tight packs • blasts and bolts pay"
+    case .column: return "Armoured column • blast or pierce golems"
+    case .veil: return "Shades • bring Dawn or Hawkeye"
+    case .sky: return "Wisps overhead • Ember and Frost can’t reach"
+    case .escort: return "Menders in the column • strike them first"
+    case .carrier: return "Siege ram • break it early, then catch its wolves"
+    case .boss: return ""
+    }
+  }
+}
+
 enum Foe: String, Codable, CaseIterable {
   case goblin, wolf, golem, shade, boss, golemling, warden, wisp, mender
+  /// A carrier: a slow armoured shell that breaks into four wolves.
+  case ram
   var index: Int { Self.allCases.firstIndex(of: self)! }
-  var hp: Double { [45, 40, 121, 67, 627, 37, 77, 48, 73][index] }
+  var hp: Double { [45, 40, 121, 67, 627, 37, 77, 48, 73, 420][index] }
   /// Points per second. Lanes are shorter and split, so foes walk slower than on the old road.
-  var speed: Double { [77, 122, 54, 90, 47, 89, 60, 70, 66][index] }
+  var speed: Double { [77, 122, 54, 90, 47, 89, 60, 70, 66, 40][index] }
   var name: String {
-    ["Goblin", "Wolf", "Golem", "Shade", "Boss", "Golemling", "Warden", "Wisp", "Mender"][index]
+    ["Goblin", "Wolf", "Golem", "Shade", "Boss", "Golemling", "Warden", "Wisp", "Mender", "Siege Ram"][index]
   }
   var hint: String {
     [
@@ -148,9 +217,10 @@ enum Foe: String, Codable, CaseIterable {
       "Wardens • Storm breaks their shields",
       "Wisps • use Archer, Storm or Dawn",
       "Menders • heal allies nearby",
+      "Siege rams • crack them early, wolves spill out",
     ][index]
   }
-  var leak: Int { [1, 1, 2, 2, 12, 1, 2, 1, 1][index] }
+  var leak: Int { [1, 1, 2, 2, 12, 1, 2, 1, 1, 6][index] }
   var art: String {
     switch self {
     case .golemling: return "golem"
@@ -165,9 +235,11 @@ enum Foe: String, Codable, CaseIterable {
   var flies: Bool { self == .wisp }
   /// A Warden's shield, as a share of its health.
   var shield: Double { self == .warden ? 1.1 : 0 }
+  /// Bosses and rams shrug off stuns and pushback.
+  var heavy: Bool { self == .boss || self == .ram }
   /// Damage taken from arrows.
-  var armour: Double { [1, 1, 0.42, 1, 1, 0.7, 1, 1, 1][index] }
-  var bounty: Int { [3, 3, 3, 3, 3, 1, 4, 3, 4][index] }
+  var armour: Double { [1, 1, 0.42, 1, 1, 0.7, 1, 1, 1, 0.42][index] }
+  var bounty: Int { [3, 3, 3, 3, 3, 1, 4, 3, 4, 10][index] }
 }
 
 enum Hero: String, Codable, CaseIterable {
@@ -178,7 +250,7 @@ enum Hero: String, Codable, CaseIterable {
   var spell: String { ["Bellstrike", "Volley", "Stillwater"][index] }
   var effect: String {
     [
-      "Deal 30 to all foes and stun for 2s. Bosses resist stuns.",
+      "Deal 30 to all foes and stun for 2s. Bosses and rams resist stuns.",
       "Hit the first 4 foes for 100 each.",
       "Chill foes for 6s. Deal 90 to those already chilled.",
     ][index]

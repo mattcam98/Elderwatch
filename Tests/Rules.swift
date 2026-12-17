@@ -44,10 +44,16 @@ import Foundation
       _ = restored.battle.advance(starter)
     }
     precondition(restored.battle.lives == c.battle.lives && restored.battle.gold == c.battle.gold)
+    // A restored save replays identically: every timer, roll and position matches.
+    let exact = JSONEncoder()
+    exact.outputFormatting = .sortedKeys
+    let (left, right) = (try exact.encode(restored.battle), try exact.encode(c.battle))
+    precondition(left == right)
     precondition(c.battle.phase == .ready)
     c.profile.auto = true
     for _ in 0..<10000 { _ = c.battle.advance(c.profile) }
     precondition(c.battle.phase == .lost)
+    precondition(c.battle.breach != nil && c.battle.diagnosis.contains("gate"), c.battle.diagnosis)
     c.settle(roll: 0, chance: 99, pick: 0)
     precondition(c.profile.clears.isEmpty)
     c = Campaign()
@@ -116,8 +122,8 @@ import Foundation
     precondition(!c.profile.open(9))
     c.profile.clears.insert(3)
     c.depart(9)
-    precondition(c.battle.mission.delve && c.battle.mission.waves == 7)
-    precondition(c.battle.mission.lineup(4).contains(.boss) && !c.battle.mission.lineup(5).contains(.boss))
+    precondition(c.battle.mission.delve && c.battle.mission.waves == 12)
+    precondition(c.battle.mission.lineup(6).contains(.boss) && !c.battle.mission.lineup(7).contains(.boss))
     precondition(c.profile.slots == 1 && !c.profile.wears(.lantern))
     c.profile.equip(.lantern)
     precondition(c.profile.item == .compass)
@@ -269,8 +275,8 @@ import Foundation
     hero.profile.renown = 80
     hero.depart(0, heroic: true)
     precondition(hero.battle.mission.hard && hero.battle.mission.hpScale > Mission(id: 0).hpScale)
-    precondition(hero.battle.mission.lineup(3).filter { $0 == .warden }.count
-      > Mission(id: 0, vigil: true).lineup(3).filter { $0 == .warden }.count)
+    precondition(hero.battle.mission.lineup(4).filter { $0 == .warden }.count
+      > Mission(id: 0, vigil: true).lineup(4).filter { $0 == .warden }.count)
     hero.battle.phase = .won
     hero.settle(roll: 50, chance: 99, pick: 50)
     precondition(hero.profile.book.heroics == [0])
@@ -279,7 +285,21 @@ import Foundation
     precondition(!Mission(id: 0).lineup(4).contains(.warden))
     precondition(Mission(id: 1).lineup(2).contains(.warden) && !Mission(id: 1).lineup(5).contains(.wisp))
     precondition(Mission(id: 2).lineup(2).contains(.wisp) && !Mission(id: 3).lineup(5).contains(.mender))
-    precondition(Mission(id: 4).lineup(3).contains(.mender) && Mission(id: 9).lineup(3).contains(.mender))
+    precondition(Mission(id: 4).lineup(4).contains(.mender) && Mission(id: 9).lineup(4).contains(.mender))
+    // Rams join from the first Night watch. Tight packs stay plain for splash damage.
+    precondition((1...10).allSatisfy { !Mission(id: 2).lineup($0).contains(.ram) })
+    precondition(Mission(id: 4).lineup(10).filter { $0 == .ram }.count == 1)
+    precondition(Mission(id: 9).lineup(3).allSatisfy { [.goblin, .wolf].contains($0) })
+    // Every mission opens with the same four lessons and ends on its boss.
+    for id in 0..<12 {
+      let m = Mission(id: id)
+      precondition((1...4).map(m.formation) == [.file, .rush, .packs, .column])
+      precondition(m.formation(m.waves) == .boss && m.waves >= 8)
+      for wave in 1...m.waves {
+        precondition(m.lineup(wave).count == m.totalArrivals(wave))
+        precondition((0..<m.totalArrivals(wave)).allSatisfy { m.gap(wave, after: $0) > 0.1 })
+      }
+    }
 
     // Reactions and new foes, at point-blank range.
     func arena(
@@ -576,6 +596,20 @@ import Foundation
       Campaign.self, from: JSONSerialization.data(withJSONObject: json))
     precondition(migrated.version == 2 && migrated.profile.ore == 77)
     precondition(migrated.battle.mission.id == 4 && migrated.battle.forts.isEmpty && migrated.battle.gold == 140)
+    // A Siege Ram breaks into four wolves where it falls, and shrugs off stuns and pushback.
+    let (rammed, rammedFx) = arena(.kiln, [0, 2], kinds: [.ram], steps: 2) { $0.hp = 1 }
+    precondition(rammed.units.filter { $0.kind == .wolf }.count == 4 && !rammed.units.contains { $0.kind == .ram })
+    precondition(rammedFx.contains { if case .fall(_, _, .ram) = $0 { return true } else { return false } })
+    let (shell, _) = arena(.kiln, [0, 2], kinds: [.ram], steps: 2)
+    precondition(shell.units[0].kind == .ram && shell.units[0].stun == 0)
+    // Defeat reports name a hypothesis: an unseen Shade points at detection.
+    var veil = Battle()
+    veil.forts = [Fort(kind: .kiln, at: Point(0, 0))]
+    veil.phase = .fighting
+    veil.wave = 5
+    veil.units = [Unit(id: 1, kind: .shade, maxHP: 50, hp: 50, distance: veil.layout.paths[0].length)]
+    _ = veil.advance(Profile())
+    precondition(veil.breach?.unseen == true && veil.diagnosis.contains("Hawkeye"), veil.diagnosis)
     print("Levels, runes, reactions, new foes, heroics, placement, paths, combat, rewards, losses, idle cap and mid-wave restore passed")
   }
 }

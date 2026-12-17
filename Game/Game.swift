@@ -92,7 +92,7 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
         run.battle.start()
         for (kind, distance, lane) in [
           (Foe.warden, 320.0, 0), (.mender, 280, 1), (.wisp, 760, 0),
-          (.warden, 875, 0), (.mender, 650, 1), (.wisp, 1050, 1),
+          (.warden, 875, 0), (.mender, 650, 1), (.wisp, 1050, 1), (.ram, 470, 1),
         ] {
           run.battle.serial += 1
           run.battle.units.append(Unit(id: run.battle.serial, kind: kind, maxHP: 650, hp: 650,

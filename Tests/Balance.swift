@@ -4,6 +4,24 @@ import Foundation
 /// valid spot that covers the most lane (shared and crossing stretches count twice). Each build
 /// buys upgrades by its own priorities. Prints remaining gate health, or the wave lost.
 @main enum Balance {
+  typealias Result = (won: Bool, lives: Int, wave: Int)
+  /// SOFT=1 prints every table without stopping at the first failed target, for tuning.
+  static let soft = ProcessInfo.processInfo.environment["SOFT"] != nil
+  static func check(_ ok: Bool, _ message: @autoclosure () -> String) {
+    if soft { if !ok { print("FAIL", message()) } } else { precondition(ok, message()) }
+  }
+  /// Runs independent scripted battles on every core. Each battle is a pure value.
+  static func parallel(_ jobs: [(Int, Style)], _ run: (Int, Style) -> Result) -> [Result] {
+    var out = [Result](repeating: (false, 0, 0), count: jobs.count)
+    let lock = NSLock()
+    DispatchQueue.concurrentPerform(iterations: jobs.count) { n in
+      let r = run(jobs[n].0, jobs[n].1)
+      lock.lock()
+      out[n] = r
+      lock.unlock()
+    }
+    return out
+  }
   struct Style {
     let name: String
     let deck: [Tower]
@@ -121,9 +139,10 @@ import Foundation
     if only.isEmpty {
       let firelight = Style(name: "Firelight", deck: [.kiln, .sun, .kiln, .storm],
         plan: [(.kiln, 0), (.sun, 1), (.storm, 1)], hero: .knight)
-      let wins = (0..<12).filter { play($0, firelight, geared: true).won }
+      let fire = parallel((0..<12).map { ($0, firelight) }) { play($0, $1, geared: true) }
+      let wins = (0..<12).filter { fire[$0].won }
       print("Firelight (geared Ember with Dawn and Storm) wins", wins)
-      precondition(wins.count >= 6, "Ember-led mixed build lost its campaign role")
+      check(wins.count >= 6, "Ember-led mixed build lost its campaign role")
       newcomers()
     }
   }
@@ -147,6 +166,11 @@ import Foundation
       print("mission".padding(toLength: 9, withPad: " ", startingAt: 0)
         + recruits.map { $0.name.padding(toLength: 12, withPad: " ", startingAt: 0) }.joined())
       var wins = [Int](repeating: 0, count: recruits.count)
+      let jobs = (4..<12).flatMap { id in recruits.map { (id, $0) } }
+      let done = parallel(jobs) { id, style in
+        guard let road = style.deck.compactMap(\.unlock).max(), id > road else { return (false, -1, 0) }
+        return play(id, style, geared: geared)
+      }
       for id in 4..<12 {
         var row = String(id).padding(toLength: 9, withPad: " ", startingAt: 0)
         for (k, style) in recruits.enumerated() {
@@ -155,7 +179,7 @@ import Foundation
             row += "–".padding(toLength: 12, withPad: " ", startingAt: 0)
             continue
           }
-          let r = play(id, style, geared: geared)
+          let r = done[(id - 4) * recruits.count + k]
           if r.won { wins[k] += 1 }
           row += (r.won ? "♥\(r.lives)" : "✗w\(r.wave)").padding(toLength: 12, withPad: " ", startingAt: 0)
         }
@@ -165,19 +189,19 @@ import Foundation
       let won = Dictionary(uniqueKeysWithValues: zip(recruits.map(\.name), wins))
       // Each newcomer leads a mixed build that wins most of the roads it can reach.
       for name in ["Thornwood", "Rampart", "Carillon"] {
-        precondition(won[name]! >= (geared ? 5 : 3), "\(name) lost its campaign role (\(title))")
+        check(won[name]! >= (geared ? 5 : 3), "\(name) lost its campaign role (\(title))")
       }
       // Alone, none is stronger than the generalist Archer. The Belfry supports and never wins alone.
       for name in ["Thorns", "Ballistae"] {
-        precondition(won[name]! <= (geared ? 6 : 3), "\(name) alone is too strong (\(title))")
+        check(won[name]! <= (geared ? 6 : 3), "\(name) alone is too strong (\(title))")
       }
-      precondition(won["Bells"]! == 0, "Belfries alone can win (\(title))")
+      check(won["Bells"]! == 0, "Belfries alone can win (\(title))")
     }
   }
 
   static func table(
     _ title: String, _ only: [Int], minimum: Int, missions: Range<Int> = 0..<12,
-    _ run: (Int, Style) -> (won: Bool, lives: Int, wave: Int)
+    _ run: (Int, Style) -> Result
   ) {
     print("\n" + title)
     print("mission".padding(toLength: 9, withPad: " ", startingAt: 0)
@@ -185,11 +209,13 @@ import Foundation
     var wins = [Int](repeating: 0, count: styles.count)
     var flawless = [Int](repeating: 0, count: styles.count)
     var thin = [Int]()
-    for id in missions where only.isEmpty || only.contains(id) {
+    let ids = missions.filter { only.isEmpty || only.contains($0) }
+    let done = parallel(ids.flatMap { id in styles.map { (id, $0) } }, run)
+    for (n, id) in ids.enumerated() {
       var row = String(id).padding(toLength: 9, withPad: " ", startingAt: 0)
       var routes = 0
       for (k, style) in styles.enumerated() {
-        let r = run(id, style)
+        let r = done[n * styles.count + k]
         if r.won {
           routes += 1
           wins[k] += 1
@@ -202,11 +228,13 @@ import Foundation
     }
     print("wins     " + wins.map { String($0).padding(toLength: 12, withPad: " ", startingAt: 0) }.joined())
     print("flawless " + flawless.map { String($0).padding(toLength: 12, withPad: " ", startingAt: 0) }.joined())
-    precondition(thin.isEmpty, "\(title): missions \(thin) have fewer than \(minimum) winning builds")
+    check(thin.isEmpty, "\(title): missions \(thin) have fewer than \(minimum) winning builds")
     if title == "Geared" && only.isEmpty, let archer = styles.firstIndex(where: { $0.name == "Archers" }) {
-      precondition((6..<missions.count).contains(wins[archer]), "Check geared Archer viability or dominance")
+      check((6..<missions.count).contains(wins[archer]), "Check geared Archer viability or dominance")
     }
+    // No single build should win every fresh mission: each needs a counter somewhere.
+    if title == "Fresh" && only.isEmpty { check(!wins.contains(missions.count), "Fresh: one build wins every mission") }
     // No build should win everything with gate health to spare.
-    precondition(!flawless.contains(missions.count), "\(title): one build is flawless everywhere")
+    check(!flawless.contains(missions.count), "\(title): one build is flawless everywhere")
   }
 }
