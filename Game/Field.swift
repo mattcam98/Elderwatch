@@ -82,7 +82,8 @@ final class Field: SKScene {
 
   static let board = CGSize(width: Layout.width, height: Layout.height)
   /// The board keeps its proportions on every iPhone. The scene grows to the view's aspect and
-  /// a camera centres the board; the land painting carries on past its sides to fill the extra width.
+  /// a camera centres the board; up to a tenth of extra width the board stretches, past that the
+  /// land painting carries on past its sides.
   private let eye = SKCameraNode()
 
   override init() {
@@ -94,14 +95,24 @@ final class Field: SKScene {
     camera = eye
   }
 
+  /// How far the board may widen so its hedges and fences meet the sides of the screen.
+  static let stretch: CGFloat = 1.1
+
+  /// The scene size for a view of this width-to-height ratio; WatchView maps touches with it too.
+  /// A view up to a tenth wider than the board stretches the board to fill it exactly. A wider one
+  /// stretches it by that tenth and shows the painting past each side, which reaches a fifth of the
+  /// board (Tools/Blender/lands/land.py BLEED). Past that, or on a view taller than the board, which
+  /// no iPhone has, the scene stretches.
+  static func scene(aspect: CGFloat) -> CGSize {
+    let board = Layout.width / Layout.height
+    let ratio = min(board * 1.4, max(board, aspect / stretch))
+    return CGSize(width: (Layout.height * ratio).rounded(), height: Layout.height)
+  }
+
   /// Sizes the scene to the view's width-to-height ratio. Returns true when it changed.
   @discardableResult func fit(aspect: CGFloat) -> Bool {
     guard aspect.isFinite, aspect > 0 else { return false }
-    let board = Layout.width / Layout.height
-    // The painting reaches a fifth of the board past each side (Tools/Blender/lands/land.py BLEED).
-    // Past that, or on a view taller than the board, which no iPhone has, the scene stretches.
-    let ratio = min(board * 1.4, max(board, aspect))
-    let target = CGSize(width: (Layout.height * ratio).rounded(), height: Layout.height)
+    let target = Self.scene(aspect: aspect)
     guard abs(target.width - size.width) > 0.5 || abs(target.height - size.height) > 0.5 else { return false }
     size = target
     if game != nil { loadMap() }

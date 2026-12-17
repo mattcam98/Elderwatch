@@ -231,14 +231,10 @@ struct WatchView: View {
 
   var field: some View {
     GeometryReader { area in
-      // One scale for both axes; the board is centred and any spare edge shows mirrored land.
+      // The same scene size Field uses: the board fills the view, widened by at most a tenth,
+      // and is centred with the land painting showing past its sides on wider views.
       let aspect = area.size.width / max(1, area.size.height)
-      let board = Layout.width / Layout.height
-      let ratio = min(board * 1.4, max(board / 1.4, aspect))
-      let wide = ratio >= board
-      let scene = wide
-        ? CGSize(width: Layout.height * ratio, height: Layout.height)
-        : CGSize(width: Layout.width, height: Layout.width / ratio)
+      let scene = Field.scene(aspect: aspect)
       let sx = area.size.width / scene.width
       let sy = area.size.height / scene.height
       let ox = (scene.width - Layout.width) / 2, oy = (scene.height - Layout.height) / 2

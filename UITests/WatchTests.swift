@@ -6,12 +6,12 @@ final class WatchTests: XCTestCase {
   func place(_ app: XCUIApplication, _ x: Double, _ y: Double) {
     let field = app.descendants(matching: .any).matching(identifier: "field").firstMatch
     XCTAssertTrue(field.waitForExistence(timeout: 4))
-    // The board keeps its 3:4 proportions and is centred; mirrored land fills any spare edge
-    // (WatchView.field). Map the point the same way.
+    // The board widens by up to a tenth to fill the view and is centred, with land past its
+    // sides on wider views (Field.scene). Map the point the same way.
     let frame = field.frame
     let board = 1086.0 / 1448.0
-    let ratio = min(board * 1.4, max(board / 1.4, frame.width / frame.height))
-    let scene = ratio >= board ? CGSize(width: 1448 * ratio, height: 1448) : CGSize(width: 1086, height: 1086 / ratio)
+    let ratio = min(board * 1.4, max(board, frame.width / frame.height / 1.1))
+    let scene = CGSize(width: (1448 * ratio).rounded(), height: 1448)
     let ox = (scene.width - 1086) / 2, oy = (scene.height - 1448) / 2
     let at = CGVector(dx: (x + ox) * frame.width / scene.width, dy: (y + oy) * frame.height / scene.height)
     field.coordinate(withNormalizedOffset: .zero).withOffset(at).tap()
