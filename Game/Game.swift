@@ -56,7 +56,18 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
       b.betweenPacks ? Int(ceil(b.spawnIn)) : -1, Int(ceil(b.rest)), income ?? -1,
       b.units.first.map { $0.kind.index } ?? -1, b.pending.first.map { $0.index } ?? -1,
       selected.flatMap { b.forts.indices.contains($0) && b.forts[$0].deadshotReady ? 1 : 0 } ?? -1,
-    ]
+    ] + glory
+  }
+  /// The Bellsong, chain, Eclipse and the boss bar.
+  private var glory: [Int] {
+    let b = run.battle
+    var key: [Int] = [Int(b.bellsong), b.chain, Int(ceil(b.eclipse ?? 0))]
+    if let boss = b.units.first(where: { $0.kind == .boss }) {
+      let health: Int = Int(boss.hp / boss.maxHP * 100)
+      let stagger: Int = Int(boss.stagger / 5)
+      key += [health, stagger, boss.reeling > 0 ? 1 : 0, boss.wrath, Int(boss.shield)]
+    }
+    return key
   }
   fileprivate let audio = Soundscape()
   private var notice: Task<Void, Never>?
@@ -138,6 +149,12 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
         // A boss arrives shortly after, to review its telegraph and the hit stop when it falls.
         run.battle.pending.insert(.boss, at: 0)
         run.battle.spawnIn = 1.5
+        // A full Bellsong to call Ascension, and a Legend and an Elite to review their stars.
+        run.battle.song = Battle.songMax
+        if run.battle.forts.count >= 2 {
+          run.battle.forts[0].slain = 150
+          run.battle.forts[1].slain = 60
+        }
       }
       if ProcessInfo.processInfo.arguments.contains("-haul") {
         // A disposable save that has just won Thornvale's Night watch for the first time.
@@ -562,6 +579,23 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
     feedback("glass_001", haptic: true)
     changed()
   }
+  /// Spends a full Bellsong on Ascension: the Great Bell falls and the Eclipse begins.
+  func ascend() {
+    guard run.battle.phase == .fighting else { return }
+    guard run.battle.songReady else {
+      tell("The Bellsong fills with kills, crits, reactions and chains")
+      feedback("error_002")
+      return
+    }
+    let effects = run.battle.ascend(run.profile)
+    guard !effects.isEmpty else { return }
+    field.effects(effects)
+    discover(effects)
+    field.sync()
+    feedback("legendary")
+    buzz { thud.impactOccurred(intensity: 1) }
+    changed()
+  }
   func showIncome(_ amount: Int) {
     paid = amount
     paidUntil = ticks + Int(3 / Battle.step)
@@ -647,6 +681,27 @@ extension Game {
       // The first sighting already announces itself, so the rumble starts from the second.
       if case .arrival(.ram) = event, run.battle.mission.sandbox || run.profile.book.seen.contains("foe.ram") { feedback("rumble", haptic: true) }
       if case .crack = event { feedback("crack", haptic: true) }
+      switch event {
+      case .streak(let count, _):
+        feedback(count >= 50 ? "legendary" : count >= 25 ? "epic" : "rare")
+      case .promote(_, let stars):
+        feedback(stars == 3 ? "legendary" : "levelup", haptic: true)
+      case .wrath:
+        alarm()
+        feedback("rumble")
+      case .stagger:
+        feedback("slam", haptic: true)
+      case .songFull:
+        feedback("epic", haptic: true)
+        announce("The Bellsong is full • tap the bell to Ascend", for: 3)
+      case .lastStand:
+        alarm()
+        feedback("legendary", haptic: true)
+        announce("Last Stand • the bells answer. Ascend!", for: 3.5)
+      case .finale:
+        feedback("slam")
+      default: break
+      }
       if case .arrival(let kind) = event, !run.battle.mission.sandbox, run.profile.discover("foe." + kind.rawValue) {
         announce("New foe • " + kind.hint, for: 3.5)
         if kind != .boss { feedback("rare") }

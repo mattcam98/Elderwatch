@@ -82,6 +82,10 @@ final class Field: SKScene {
   let numbers = DamageNumbers()
   private var previousDistances = [Int: Double]()
   static let towerWidth: CGFloat = 116
+  /// The Eclipse: a violet dusk over the land and a slow golden corona while Ascension burns.
+  private let veil = SKSpriteNode(color: UIColor(red: 0.09, green: 0.03, blue: 0.16, alpha: 1), size: .zero)
+  private let corona = SKSpriteNode()
+  private var veiled = false
 
   static let board = CGSize(width: Layout.width, height: Layout.height)
   /// The board keeps its proportions on every iPhone. The scene grows to the view's aspect and
@@ -194,6 +198,21 @@ final class Field: SKScene {
     }
     focus.zPosition = 2
     addChild(focus)
+    veil.removeAllActions()
+    veil.size = CGSize(width: size.width + 8, height: size.height + 8)
+    veil.position = CGPoint(x: Layout.width / 2, y: Layout.height / 2)
+    veil.zPosition = -8
+    veil.alpha = 0
+    addChild(veil)
+    corona.removeAllActions()
+    corona.texture = glow("ring", .fxSun)
+    corona.size = CGSize(width: 1500, height: 1500)
+    corona.position = veil.position
+    corona.blendMode = .add
+    corona.zPosition = -7
+    corona.alpha = 0
+    addChild(corona)
+    veiled = false
     if !game.reducedMotion {
       let mote = b.mission.land == .vault ? UIColor.fxFrost : b.mission.land == .abbey ? .fxEmber : .fxSun
       for _ in 0..<14 {
@@ -499,6 +518,25 @@ final class Field: SKScene {
         x += 16
       }
     }
+    // Veteran stars float over the crown. A Legend stands in a ring of gold that breathes.
+    if f.stars > 0 {
+      let stars = SKSpriteNode(texture: banner(String(repeating: "★", count: f.stars), f.stars == 3 ? .fxSun : UIColor(red: 0.95, green: 0.85, blue: 0.6, alpha: 1)))
+      stars.setScale(f.stars == 3 ? 0.9 : 0.75)
+      stars.position = CGPoint(x: 0, y: 182)
+      stars.zPosition = 0.3
+      base.addChild(stars)
+    }
+    if f.stars == 3 {
+      let halo = SKSpriteNode(texture: glow("ring", .fxSun))
+      halo.size = CGSize(width: 150, height: 66)
+      halo.alpha = 0.7
+      halo.zPosition = -0.15
+      halo.blendMode = .add
+      base.addChild(halo)
+      if game?.reducedMotion == false {
+        halo.run(.repeatForever(.sequence([.scale(to: 1.12, duration: 0.9), .scale(to: 0.95, duration: 0.9)])))
+      }
+    }
     return base
   }
 
@@ -506,7 +544,7 @@ final class Field: SKScene {
     guard let game else { return }
     let b = game.run.battle
     focus.removeAllChildren()
-    let keys = b.forts.map { "\($0.kind.rawValue)\($0.ranks)\($0.at.x),\($0.at.y)" }
+    let keys = b.forts.map { "\($0.kind.rawValue)\($0.ranks)\($0.at.x),\($0.at.y)★\($0.stars)" }
     if towers.map(\.name) != keys.map(Optional.some) {
       let previous = towers
       towers = b.forts.indices.map { index in
@@ -815,6 +853,14 @@ final class Field: SKScene {
         let status = u.stun > 0 || u.burn > 0 || u.shock > 0 || u.chill > 0 || u.sear > 0 || u.blight > 0
           || u.snare > 0
         body.colorBlendFactor = status ? 0.45 : boss ? 0.46 : 0
+        // A broken boss flashes white-gold; a raging one burns red.
+        if u.kind == .boss && u.reeling > 0 {
+          body.color = .white
+          body.colorBlendFactor = 0.35 + 0.25 * CGFloat(sin(gait * 18) * 0.5 + 0.5)
+        } else if u.kind == .boss && u.surge > 0 {
+          body.color = .fxBlood
+          body.colorBlendFactor = 0.6
+        }
       }
       var changed = false
       let tier = u.chill > 0 && u.kind != .wisp ? min(3, max(1, u.frostRank ?? 0)) : 0
@@ -858,6 +904,7 @@ final class Field: SKScene {
       }
     }
     fallen.removeAll(keepingCapacity: true)
+    if b.ascendant != veiled { eclipse(b.ascendant) }
     numbers.flush(tick: game?.ticks ?? 0, alive: liveIDs, still: reduced)
     // Burning ground, blizzards and static fields.
     while hazardNodes.count < b.hazards.count {
@@ -1246,7 +1293,120 @@ final class Field: SKScene {
       case .breach(let p): flash(p.sk, .fxBlood, 110)
       case .cast:
         for n in actors.values { flash(n.root.position, .fxFrost, 70) }
+      case .streak(let count, let at):
+        let colour: UIColor = count >= 100 ? .fxBlood : count >= 50 ? .fxEmber : .fxSun
+        popup("\(Carnage.name(count)) ×\(count)", CGPoint(x: Layout.width / 2, y: at.sk.y), colour)
+        flash(at.sk, colour, count >= 50 ? 160 : 110, 0.5, texture: "rune")
+        if count >= 50 { shake(delay: 0) }
+      case .promote(let index, let stars):
+        drawForts()
+        guard let b = game?.run.battle, b.forts.indices.contains(index) else { continue }
+        let f = b.forts[index], p = f.at.sk
+        let colour: UIColor = stars == 3 ? .fxSun : UIColor(red: 0.95, green: 0.85, blue: 0.6, alpha: 1)
+        popup("\(f.kind.name) • \(f.title) " + String(repeating: "★", count: stars), p, colour)
+        flash(p, colour, stars == 3 ? 150 : 100, 0.6, texture: "rune")
+        embers(CGPoint(x: p.x, y: p.y + 120), colour, count: 4 + stars * 3, spread: 90, texture: "shard")
+        if stars == 3 { flash(p, .white, 90, 0.3) }
+      case .wrath(let at, let phase):
+        let p = at.sk
+        let b = game?.run.battle
+        let name = b.map { $0.wave == $0.mission.waves ? $0.mission.lord : $0.mission.land.boss } ?? "The boss"
+        popup(phase == 1 ? "\(name) rages!" : "\(name) is desperate!", p, UIColor(red: 1, green: 0.4, blue: 0.35, alpha: 1))
+        flash(p, .fxBlood, 220, 0.7)
+        flash(p, .fxEmber, 140, 0.5, texture: "rune", delay: 0.1)
+        embers(p, .fxBlood, count: 12, spread: 170, texture: "shard")
+        shake(delay: 0)
+        shake(delay: 0.18)
+      case .stagger(let at):
+        var p = at.sk
+        p.y += 60
+        popup("Broken!", p, .white)
+        flash(p, .white, 150, 0.4)
+        flash(p, .fxSun, 110, 0.5, texture: "rune", delay: 0.05)
+        embers(p, .white, count: 12, spread: 140, texture: "shard")
+        if !lite { hitstop = max(hitstop, 0.1) }
+        shake(delay: 0)
+      case .songFull:
+        guard let b = game?.run.battle else { continue }
+        for f in b.forts { flash(f.at.sk, .fxSun, 70, 0.6, texture: "rune") }
+      case .ascend(let at, let radius):
+        greatBell(at.sk, radius)
+      case .finale:
+        closingPeal()
+      case .lastStand:
+        guard let b = game?.run.battle else { continue }
+        for road in b.layout.paths {
+          let gate = road.at(road.length).sk
+          flash(gate, .fxSun, 260, 0.9, texture: "rune")
+          flash(gate, .fxBronze, 180, 0.7, delay: 0.15)
+        }
+        popup("Last Stand", CGPoint(x: Layout.width / 2, y: Layout.height * 0.55), .fxSun)
+        shake(delay: 0)
       }
+    }
+  }
+
+  /// Ascension: the Great Bell drops out of the sky onto the thickest pack and the land darkens.
+  private func greatBell(_ p: CGPoint, _ radius: Double) {
+    popup("Ascension", CGPoint(x: Layout.width / 2, y: Layout.height * 0.62), .fxSun)
+    eclipse(true)
+    guard game?.reducedMotion == false else {
+      flash(p, .fxSun, radius * 1.4, 0.6)
+      return
+    }
+    let bell = sprite("gear-bell", width: 230)
+    bell.position = CGPoint(x: p.x, y: p.y + 900)
+    bell.zPosition = 13
+    let shadow = SKSpriteNode(texture: glow("shadow", UIColor(fx: 0.04, 0.04, 0.07)))
+    shadow.size = CGSize(width: radius * 1.6, height: radius * 0.6)
+    shadow.position = p
+    shadow.zPosition = 3
+    shadow.alpha = 0
+    shadow.setScale(0.3)
+    addChild(shadow)
+    shadow.run(.sequence([.group([.fadeAlpha(to: 0.6, duration: 0.3), .scale(to: 1, duration: 0.3)]), .fadeOut(withDuration: 0.4), .removeFromParent()]))
+    addChild(bell)
+    let fall = SKAction.move(to: CGPoint(x: p.x, y: p.y + 40), duration: 0.3)
+    fall.timingMode = .easeIn
+    bell.run(.sequence([
+      fall,
+      .scaleX(to: 1.25, y: 0.8, duration: 0.06),
+      .group([.scale(to: 1.4, duration: 0.5), .fadeOut(withDuration: 0.5)]),
+      .removeFromParent(),
+    ]))
+    let impact = SKAction.run { [weak self] in
+      guard let self else { return }
+      for k in 0..<4 {
+        self.flash(p, k % 2 == 0 ? .fxSun : .fxBronze, radius * (0.6 + Double(k) * 0.35), 0.6, delay: Double(k) * 0.08)
+      }
+      self.flash(p, .white, radius * 0.7, 0.25)
+      self.embers(p, .fxSun, count: 18, spread: CGFloat(radius) * 1.3, texture: "shard")
+      self.smoke(p, UIColor(fx: 0.3, 0.26, 0.24), CGFloat(radius) * 1.1)
+      self.shake(delay: 0)
+      self.shake(delay: 0.12)
+      self.hitstop = max(self.hitstop, 0.16)
+      self.game?.impact()
+    }
+    run(.sequence([.wait(forDuration: 0.3), impact]))
+  }
+
+  /// The Eclipse ends: rings of bronze roll out from the middle of the board.
+  private func closingPeal() {
+    let mid = CGPoint(x: Layout.width / 2, y: Layout.height / 2)
+    for k in 0..<4 { flash(mid, .fxBronze, 300 + Double(k) * 220, 0.8, delay: Double(k) * 0.1) }
+    eclipse(false)
+    shake(delay: 0)
+  }
+
+  private func eclipse(_ on: Bool) {
+    guard on != veiled else { return }
+    veiled = on
+    veil.removeAllActions()
+    corona.removeAllActions()
+    veil.run(.fadeAlpha(to: on ? 0.42 : 0, duration: on ? 0.35 : 0.8))
+    corona.run(.fadeAlpha(to: on ? 0.22 : 0, duration: on ? 0.5 : 0.8))
+    if on && game?.reducedMotion == false {
+      corona.run(.repeatForever(.sequence([.scale(to: 1.06, duration: 0.7), .scale(to: 0.96, duration: 0.7)])), withKey: "breathe")
     }
   }
 

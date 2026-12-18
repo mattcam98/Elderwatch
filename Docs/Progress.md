@@ -83,3 +83,23 @@ Toolchain: Xcode 27.3 (27C47), iOS 27.0 Simulator, iPhone 16 Pro (iOS 27.3) pair
 - Screenshots on an iPhone SE, mini and Pro Max (Simulator access to those devices was not granted during this pass). Check the header on SE with long titles ("The Deep Choir" already truncates at 7-digit gold in the training yard).
 - An A12–A13 device for frame rate, and an hour-long session for battery.
 - VoiceOver order on device, human playtests, published privacy and support URLs, and App Store screenshots and metadata.
+
+## Glory pass (18 December 2026)
+
+Bigger moments on top of the existing systems: a player-called ultimate, kill chains, tower veterancy, boss phases and a comeback. Rules are in [Tests/Glory.swift](../Tests/Glory.swift); every new field is optional, so older saves decode.
+
+### Decisions
+
+- **Ascension is the power spike, and it is the player's.** The Bellsong fills from kills (bosses 18, rams 6), crits, reactions and chain milestones, and does not fill during the Eclipse. Ascension drops the Great Bell (45% of health to foes near it, 25% to rams, 8% to bosses, plus 60) and stuns everything but rams and bosses, then gives 8 s of double fire rate, double skill recharge and certain crits. The closing peal deals 12% (bosses 4%) and pushes foes back. The scripted builds in Tests/Balance.swift never ascend, so the balance tables measure the game without it.
+- **Kill chains**: a kill within 1.6 s of the last continues the chain. Milestones at 10, 25, 50, 100 and 200 add 4 to 20 Bellsong.
+- **Veterancy is crit only.** Stars at 20, 60 and 150 kills add 2, 4 and 6% crit, and a Legend's kills sing double. A damage bonus (up to +20%, then +12%, then +7%) made geared Archers win all 12 roads and Heroic Beacon flawless on all nine, so it was removed. Kills credit the tower whose blow landed last, including shots still in the air when they land.
+- **Boss wrath and stagger move together.** Wrath alone (bulwark, surge, escorts) closed roads 7 and 8 to all but one fresh build; stagger alone made bosses easy. Final: a 5% bulwark at each threshold, a 2.5 s surge at 1.5× speed, and two then three escorts at 80% of wave health. Heroic bosses call three then four at full wave health.
+- **The guard marches behind its boss.** Escort wolves used to outrun the boss and became every First-aimed tower's target, screening the boss: the Night watch Ballista rush in Tests/RunPacing.swift lost its last boss at 18% health. Escorts now walk at the boss's pace and stay at least 18 behind it until it falls. Heroic guards still charge ahead. Thornvale's Pilgrimage, the teaching road, calls no guard: with one, the eight-Archer campaign in UITests lost its last wave to the leaking guard.
+- **Stagger** comes from damage (35 per full health), crits (+2), deadshots (+14), stuns on bosses (3 + 5 per second of stun), pushback on bosses (2 + a tenth of the push) and reactions (+10). It decays 1 per second and breaks at 100 for 3 s at +50% damage. Deadshot stagger decided two scripted runs: at 20, geared Archers won the Deep Choir's Hollow oath (they shouldn't win all 12 roads); at 6, the geared Archer, Belfry and Storm build lost the Ashen Reliquary's mid-boss.
+- Tuning these took a dozen full sweeps. Single-road probes (`Balance 8`, a copy of RunPacing that plays one rush) found which piece decided each flipped run.
+- **Last Stand** fills the Bellsong once per watch at four hearts or fewer. It changes nothing for a build that never ascends.
+- **Presentation**: a boss bar with wrath marks, bulwark and stagger; a chain counter; the Bellsong bell with a pulse when ready and a violet countdown during the Eclipse; a violet veil and golden corona over the land; the Great Bell drop with shockwaves and a hit stop; callouts for chains, promotions, wrath, Broken and the Last Stand; stars and a Legend halo on towers; feats on the report; three new field guide topics.
+
+### Balance after the pass
+
+All targets in Tests/Balance.swift and Tests/RunPacing.swift hold. Fresh wins by build: Archers 9, Embers 1, Frost+Storm 4, Marksmen 9, Siege 9, Beacon 10, Tempest 8 (before: 9, 1, 0, 9, 8, 10, 3). Geared: 11, 1, 7, 12, 10, 11, 12 (before: 11, 1, 3, 11, 10, 11, 7). Heroic: 4, 0, 6, 4, 6, 9, 9 (before: 4, 0, 6, 4, 8, 9, 6). Newcomers geared: Thornwood 5, Rampart 7, Carillon 5. Random builds win road 6 39 times in 60 and road 8 13 times (before: 40 and 13). Bench: 0.099 ms mean step. Scripted builds never ascend, so none of this counts Ascension.

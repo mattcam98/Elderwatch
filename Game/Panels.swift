@@ -1293,6 +1293,17 @@ struct Panels: View {
 
   // MARK: Report
 
+  /// The watch's feats: its longest chain, its Ascensions and its finest tower.
+  private var glory: String? {
+    var feats = [String]()
+    if let chain = b.bestChain, chain >= 10 { feats.append("Best chain ×\(chain)") }
+    if let n = b.ascensions, n > 0 { feats.append(n == 1 ? "Ascended once" : "Ascended \(n)×") }
+    if let best = b.forts.max(by: { $0.kills < $1.kills }), best.stars > 0 {
+      feats.append("\(best.kind.name) \(best.title) " + String(repeating: "★", count: best.stars))
+    }
+    return feats.isEmpty ? nil : feats.joined(separator: "  •  ")
+  }
+
   var report: some View {
     let won = b.phase == .won
     let next: Mission? = won && b.mission.id < 8 && !b.mission.hard && !b.mission.vigil ? Mission(id: b.mission.id + 1) : nil
@@ -1304,6 +1315,9 @@ struct Panels: View {
           Text(b.mission.place + (b.mission.hard ? " • Heroic" : "") + (won && b.lives == 12 ? " • Flawless" : ""))
             .font(.rowTitle).foregroundStyle(Color.gold)
           Text("\(b.kills) defeated  •  \(b.lives) hearts left").font(.detail).foregroundStyle(Color.mist)
+          if let glory = glory {
+            Text(glory).font(.detail).foregroundStyle(Color.legend)
+          }
         }
       }
       if won {
@@ -1425,6 +1439,23 @@ struct Panels: View {
           detail("The first 2 waves pay 40 gold at halfway and 75 before the next wave. Later waves pay 25 and 55. Kills earn extra gold.")
           detail("Auto starts the next wave after 7s. You still build and cast. Menus pause the battle.")
           detail("Sell for full price before wave 1 or 75% later. Each road starts with fresh gold.")
+        }
+        Rule()
+        guide("Bellsong and Ascension") {
+          detail("Kills, critical hits, reactions and kill chains fill the Bellsong, the bell at the bottom right of the field. When it is full, tap it to Ascend.")
+          detail("Ascension drops the Great Bell on the thickest pack and stuns the field. For 8s every tower fires twice as fast, skills recharge twice as fast and every hit is critical. A closing peal strikes every foe when it ends.")
+          detail("Kills in quick succession build a chain. Rampage at 10, Massacre at 25, Annihilation at 50: each milestone feeds the Bellsong.")
+          detail("The first time the gate falls to 4 hearts, the bells answer: the Bellsong fills at once.")
+        }
+        Rule()
+        guide("Veterans") {
+          detail("Towers earn stars from their own kills: Veteran at \(Fort.promotions[0]), Elite at \(Fort.promotions[1]) and Legend at \(Fort.promotions[2]). Each star adds 2% critical chance. A Legend's kills fill the Bellsong twice as fast.")
+          detail("Tap a tower to see its kills and the next star. Selling a tower loses its stars.")
+        }
+        Rule()
+        guide("Boss wrath") {
+          detail("At two thirds and one third of its health a boss rages: it raises a bulwark, surges forward and calls an honour guard that marches behind it, from the second road on. Heroic bosses call a larger guard and send it charging ahead.")
+          detail("Blows, critical hits, stuns, pushback and reactions fill the white stagger bar under its health. When it fills, the boss is Broken: it stands still for 3s and takes 50% more damage.")
         }
         Rule()
         guide("Towers and upgrades") {

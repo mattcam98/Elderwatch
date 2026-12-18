@@ -26,6 +26,29 @@ struct Unit: Codable {
   var heldAt: Double?
   /// The highest Frost rank behind the current chill, so the field can show heavier ice. Optional so older battles decode.
   var frostRank: Int?
+  /// The tag of the last tower to strike, so its kill counts towards that tower's promotion.
+  var slayer: Int?
+  /// The boss this escort guards. It marches in step behind its boss until the boss falls.
+  var guarding: Int?
+  /// Boss wrath phases spent, stagger built towards a break, time left broken and time left surging.
+  var wrathSpent: Int?, staggerBuilt: Double?, brokenTime: Double?, surgeTime: Double?
+  var wrath: Int {
+    get { wrathSpent ?? 0 }
+    set { wrathSpent = newValue }
+  }
+  var stagger: Double {
+    get { staggerBuilt ?? 0 }
+    set { staggerBuilt = newValue }
+  }
+  /// A broken boss stands reeling and takes half again as much damage.
+  var reeling: Double {
+    get { brokenTime ?? 0 }
+    set { brokenTime = newValue }
+  }
+  var surge: Double {
+    get { surgeTime ?? 0 }
+    set { surgeTime = newValue }
+  }
   /// Time before this foe can be knocked back again.
   var steady: Double {
     get { steadyTime ?? 0 }
@@ -119,6 +142,35 @@ enum Effect {
   case fall(Int, Point, Foe)  // unit, where, kind
   case breach(Point)
   case cast
+  /// A kill chain reached a milestone: its count and where the last foe fell.
+  case streak(Int, Point)
+  /// A tower earned a star: its index and new star count.
+  case promote(Int, Int)
+  /// A boss crossed a wrath threshold: where, and which phase (1 or 2).
+  case wrath(Point, Int)
+  /// A boss's stagger broke: it reels and takes extra damage.
+  case stagger(Point)
+  /// The Bellsong is full and Ascension is ready.
+  case songFull
+  /// Ascension begins with the Great Bell falling here; the closing peal ends it.
+  case ascend(Point, Double)
+  case finale
+  /// The gate fell low for the first time this watch: the bells answer.
+  case lastStand
+}
+
+/// A named kill chain milestone.
+enum Carnage {
+  static let marks = [10, 25, 50, 100, 200]
+  static func name(_ count: Int) -> String {
+    switch count {
+    case ..<25: return "Rampage"
+    case ..<50: return "Massacre"
+    case ..<100: return "Annihilation"
+    case ..<200: return "Bell of Doom"
+    default: return "Godlike"
+    }
+  }
 }
 
 enum Phase: Codable { case ready, fighting, won, lost }
@@ -162,12 +214,43 @@ struct Battle: Codable {
   var lootSeed: UInt64?
   var flights: Flights?
 
+  // MARK: Glory: the Bellsong, kill chains, Ascension, veterancy and the Last Stand.
+  // All optional so older battles decode.
+
+  /// The Bellsong meter, 0 to 100. Kills, crits, reactions and chains fill it.
+  var song: Double?
+  var bellsong: Double { song ?? 0 }
+  static let songMax = 100.0
+  var songReady: Bool { bellsong >= Self.songMax }
+  /// Kills in the running chain, the time before it lapses and the longest chain this watch.
+  var chainCount: Int?, chainClock: Double?, bestChain: Int?
+  var chain: Int { (chainClock ?? 0) > 0 ? chainCount ?? 0 : 0 }
+  /// Time left in the Eclipse that Ascension brings.
+  var eclipse: Double?
+  var ascendant: Bool { (eclipse ?? 0) > 0 }
+  static let eclipseTime = 8.0
+  /// Ascensions called this watch.
+  var ascensions: Int?
+  /// The Last Stand answers once per watch.
+  var stood: Bool?
+  /// The next tower tag.
+  var forged: Int?
+  /// The tower whose attack is resolving, so its kills count towards its stars. Always nil between steps.
+  var hand: Int?
+
   /// Holds a blow until its shot arrives.
   private mutating func fly(
     _ time: Double, foe: Int? = nil, blow: Double = 0, _ land: @escaping (inout Battle, Profile, inout [Effect]) -> Void
   ) {
     if flights == nil { flights = Flights() }
-    flights?.list.append(.init(time: time, foe: foe, blow: blow, land: land))
+    // The blow still belongs to the tower that loosed it when it lands.
+    let who = hand
+    flights?.list.append(.init(time: time, foe: foe, blow: blow) { b, p, events in
+      let prior = b.hand
+      b.hand = who
+      land(&b, p, &events)
+      b.hand = prior
+    })
   }
   /// Holds a blow for one foe. It lands only if that foe still stands when the shot arrives.
   private mutating func fly(
@@ -288,7 +371,10 @@ struct Battle: Codable {
     guard !finished, gold >= kind.cost, profile.has(kind), canPlace(kind, at: p) else {
       return false
     }
-    forts.append(Fort(kind: kind, at: p))
+    var fort = Fort(kind: kind, at: p)
+    forged = (forged ?? 0) + 1
+    fort.tag = forged
+    forts.append(fort)
     gold -= kind.cost
     return true
   }
@@ -336,8 +422,17 @@ struct Battle: Codable {
     units[i].chill = max(units[i].chill, time * (p.pieces(.rimeward) >= 2 ? 1.3 : 1))
   }
   private mutating func stun(_ i: Int, _ time: Double) {
-    guard !units[i].kind.heavy else { return }
+    guard !units[i].kind.heavy else {
+      // Bosses shrug off stuns, but each one rattles them towards a break.
+      if units[i].kind == .boss { units[i].stagger += 3 + time * 5 }
+      return
+    }
     units[i].stun = max(units[i].stun, time)
+  }
+  /// Fills the Bellsong. It does not fill while the Eclipse it brings is still burning.
+  private mutating func sing(_ amount: Double) {
+    guard !ascendant else { return }
+    song = min(Self.songMax, bellsong + amount)
   }
   /// Ashfall foes can't burn. Fire meeting chill or shock reacts instead of burning.
   private mutating func ignite(
@@ -377,6 +472,8 @@ struct Battle: Codable {
   /// before it can be knocked again, and a push undoes at most 60% of the ground gained since the
   /// last one, so stacked bells and slows can delay a foe but never hold it forever.
   private mutating func knock(_ i: Int, _ amount: Double, force: Bool = false) {
+    // A boss holds its ground, but every blow meant to move it rattles it towards a break.
+    if units[i].kind == .boss && amount > 0 { units[i].stagger += 2 + amount / 10 }
     guard !units[i].kind.heavy, amount > 0, force || units[i].steady <= 0 else { return }
     let gained = units[i].heldAt.map { max(0, units[i].distance - $0) * 0.6 } ?? amount
     units[i].distance = max(0, units[i].distance - min(amount, gained))
@@ -392,6 +489,8 @@ struct Battle: Codable {
     units[i].react = 0.5
     let at = position(units[i])
     events.append(.reaction(r, at))
+    sing(r == .pinpoint ? 0.6 : 2.5)
+    if units[i].kind == .boss { units[i].stagger += 10 }
     if r == .pinpoint { return }
     let near = units.indices.filter { units[$0].hp > 0 && position(units[$0]).distance(at) <= 110 }
     switch r {
@@ -481,7 +580,17 @@ struct Battle: Codable {
     if units[i].shock > 0 { d *= 1.15 }
     if units[i].ring > 0 { d *= 1.15 }
     if units[i].blight > 0 && forts.contains(where: { $0.kind == .thorn && $0.has(0, 2) }) { d *= 1.3 }
-    if source != nil { units[i].last = source }
+    // A broken boss reels and takes half again as much.
+    if units[i].reeling > 0 { d *= 1.5 }
+    if source != nil {
+      units[i].last = source
+      // The kill, if this blow is the last, counts towards this tower's next star.
+      if let hand { units[i].slayer = hand }
+      if result.critical { sing(result == .deadshot ? 1.5 : 0.25) }
+    }
+    if foe == .boss {
+      units[i].stagger += d / units[i].maxHP * 35 + (result == .deadshot ? 14 : result.critical ? 2 : 0)
+    }
     var absorbed = 0.0
     if units[i].shield > 0 {
       // Bodkin pierces armour. Only Pinpoint gets full arrow damage against bronze.
@@ -543,6 +652,47 @@ struct Battle: Codable {
     return events
   }
 
+  // MARK: Ascension
+
+  /// Spends a full Bellsong. The Great Bell falls on the thickest pack, silencing the field,
+  /// then for eight seconds every tower fires twice as fast and every hit is critical.
+  /// A closing peal tolls every foe when the Eclipse ends.
+  mutating func ascend(_ p: Profile) -> [Effect] {
+    guard phase == .fighting, songReady, !ascendant, !units.isEmpty else { return [] }
+    var events = [Effect]()
+    song = 0
+    eclipse = Self.eclipseTime
+    ascensions = (ascensions ?? 0) + 1
+    let positions = units.map(position)
+    let pool = units.indices.filter { units[$0].hp > 0 }
+    let centre = densest(pool, positions, 170).map { positions[$0] } ?? positions[0]
+    events.append(.ascend(centre, 190))
+    for i in pool {
+      let near = positions[i].distance(centre) <= 190
+      let boss = units[i].kind == .boss
+      if near {
+        // A share of health, so the bell matters on the hundredth wave as on the first.
+        applyDamage(i, units[i].maxHP * (boss ? 0.08 : units[i].kind.heavy ? 0.25 : 0.45) + 60, &events,
+          result: .critical, delivery: .meteor)
+        if boss { units[i].stagger += 35 }
+      }
+      // The toll silences the field: foes reel, the nearest longest.
+      if !units[i].kind.heavy { units[i].stun = max(units[i].stun, near ? 2 : 1) }
+    }
+    reap(&events, p)
+    return events
+  }
+
+  /// The Eclipse ends with a peal across the whole field.
+  private mutating func finale(_ p: Profile, _ events: inout [Effect]) {
+    events.append(.finale)
+    for i in units.indices where units[i].hp > 0 {
+      let boss = units[i].kind == .boss
+      applyDamage(i, units[i].maxHP * (boss ? 0.04 : 0.12) + 25, &events, delivery: .meteor)
+      knock(i, 50, force: true)
+    }
+  }
+
   /// A falling foe may drop gear. Drops draw from the watch's own seed and the foe's serial,
   /// so they never disturb combat rolls. Bosses past the Pilgrimages drop set armour.
   private mutating func drop(_ u: Unit, _ at: Point, _ p: Profile, _ events: inout [Effect]) {
@@ -570,6 +720,24 @@ struct Battle: Codable {
       let at = position(u)
       events.append(.fall(u.id, at, u.kind))
       kills += 1
+      // The tower that struck last earns the kill and, in time, its stars.
+      var legend = false
+      if let tag = u.slayer, let k = forts.firstIndex(where: { $0.tag == tag }) {
+        let before = forts[k].stars
+        legend = before == 3
+        forts[k].slain = forts[k].kills + 1
+        if forts[k].stars > before { events.append(.promote(k, forts[k].stars)) }
+      }
+      // Kills close together build a chain. Each milestone rings out and feeds the Bellsong.
+      let count = (chainClock ?? 0) > 0 ? (chainCount ?? 0) + 1 : 1
+      chainCount = count
+      chainClock = 1.6
+      bestChain = max(bestChain ?? 0, count)
+      if Carnage.marks.contains(count) {
+        events.append(.streak(count, at))
+        sing(Double(Carnage.marks.firstIndex(of: count)! + 1) * 4)
+      }
+      sing((u.kind == .boss ? 18 : u.kind == .ram ? 6 : u.kind == .golem || u.kind == .warden ? 1.6 : 1) * (legend ? 2 : 1))
       gold += mission.tier == 2 ? max(1, u.kind.bounty - 1) : u.kind.bounty
       if tithes.contains(where: { forts[$0].at.distance(at) <= reach($0, p) }) { gold += 1 }
       if phoenix && u.burn > 0 { flames.append(at) }
@@ -662,7 +830,13 @@ struct Battle: Codable {
     }
     guard phase == .fighting else { return [] }
     var events = [Effect]()
+    let fullBefore = songReady
     cooldown = max(0, cooldown - dt)
+    if let clock = chainClock { chainClock = clock > dt ? clock - dt : nil }
+    if let left = eclipse {
+      eclipse = left > dt ? left - dt : nil
+      if eclipse == nil { finale(profile, &events) }
+    }
     if let galeCooldown { self.galeCooldown = galeCooldown > dt ? galeCooldown - dt : nil }
     spawnIn -= dt
     if spawnIn <= 0, !pending.isEmpty {
@@ -716,7 +890,18 @@ struct Battle: Codable {
       }
       let inspired =
         heraldAt.map { position(units[i]).distance($0) < 360 && units[i].kind != .boss } ?? false
-      if units[i].stun <= 0 { units[i].distance += dt * pace(units[i]) * (inspired ? 1.24 : 1) }
+      // A broken boss reels in place. A wrathful one surges forward. Its guard keeps behind it.
+      let lead = units[i].guarding.flatMap { id in units.first { $0.id == id && $0.hp > 0 } }?.distance
+      if units[i].stun <= 0 && units[i].reeling <= 0 {
+        let step = lead == nil ? 1 : Foe.boss.speed / units[i].kind.speed
+        units[i].distance += dt * pace(units[i]) * (inspired ? 1.24 : 1) * (units[i].surge > 0 ? 1.5 : 1) * step
+      }
+      if let lead { units[i].distance = min(units[i].distance, max(0, lead - 18)) }
+      if units[i].kind == .boss {
+        if units[i].reeling > 0 { units[i].reeling = max(0, units[i].reeling - dt) }
+        if units[i].surge > 0 { units[i].surge = max(0, units[i].surge - dt) }
+        if units[i].stagger > 0 { units[i].stagger = max(0, units[i].stagger - dt) }
+      }
       units[i].chill = max(0, units[i].chill - dt)
       units[i].stun = max(0, units[i].stun - dt)
       units[i].shock = max(0, units[i].shock - dt)
@@ -754,6 +939,12 @@ struct Battle: Codable {
       phase = .lost
       return events
     }
+    // The first time the gate falls low, the bells answer: the Bellsong fills at once.
+    if lives <= 4 && stood != true && !mission.sandbox {
+      stood = true
+      song = Self.songMax
+      events.append(.lastStand)
+    }
     let positions = units.map(position)
     for h in hazards.indices {
       hazards[h].time -= dt
@@ -782,11 +973,14 @@ struct Battle: Codable {
     let haste = 1 + Double(profile.stat(.haste)) / 100
     let precision = profile.stat(.precision)
     let hunt = profile.pieces(.huntsman) >= 3
+    // Under the Eclipse, every clock runs twice as fast and every hit is critical.
+    let surge = ascendant ? 2.0 : 1
     for f in forts.indices {
       forts[f].timer -= dt
-      forts[f].ability -= dt
-      forts[f].charge -= dt
+      forts[f].ability -= dt * surge
+      forts[f].charge -= dt * surge
       let fort = forts[f]
+      hand = fort.tag
       // Skip terrain, aura and targeting work while all three attacks are cooling down.
       let abilityReady = fort.ability <= 0 && (fort.has(0, 3) || fort.has(1, 3))
       let rune = profile.rune(fort.kind)
@@ -795,7 +989,8 @@ struct Battle: Codable {
       guard !units.isEmpty, fort.timer <= 0 || abilityReady || charged else { continue }
       let s = aura(f)
       let marks = hunt && (fort.kind == .archer || fort.kind == .ballista) ? 5 : 0
-      let support = (haste: s.haste * haste, sight: s.sight, crit: s.crit + precision + marks)
+      let support = (haste: s.haste * haste * surge, sight: s.sight,
+        crit: s.crit + precision + marks + fort.veteranCrit + (ascendant ? 100 : 0))
       // The Elder Bell answers foes at the gate, wherever the Belfry stands.
       if charged && rune == .elderbell { legendary(.elderbell, f, [], [], positions, profile, &events) }
       let radius = reach(fort.kind, at: fort.at, ranks: fort.ranks, profile) * (support.sight ? 1.1 : 1)
@@ -1045,6 +1240,8 @@ struct Battle: Codable {
         }
       }
     }
+    hand = nil
+    wrath(profile, &events)
     for i in units.indices where units[i].shield <= 0 && units[i].kind.shield > 0 && !units[i].broke {
       units[i].broke = true
       events.append(.shieldBreak(position(units[i])))
@@ -1062,8 +1259,61 @@ struct Battle: Codable {
       flights = nil
       if phase == .ready { gold += clearGold(profile) }
       cooldown = max(0, cooldown - 6)
+      // The Eclipse ends with the wave; the chain lapses between waves.
+      if ascendant {
+        eclipse = nil
+        events.append(.finale)
+      }
+      chainClock = nil
     }
+    if !fullBefore && songReady { events.append(.songFull) }
     return events
+  }
+
+  /// How long a broken boss reels.
+  static let broken = 3.0
+  /// Bosses rage as they fall: at two thirds and one third of their health each roars, raises a
+  /// bulwark, surges forward and calls an honour guard that marches in step behind it until it falls.
+  /// A Heroic boss calls a larger guard and sends it charging ahead.
+  /// Stagger built by blows, stuns and reactions breaks a boss for three seconds, in which it stands reeling and takes half again as much damage.
+  private mutating func wrath(_ p: Profile, _ events: inout [Effect]) {
+    let bosses = units.indices.filter { units[$0].kind == .boss && units[$0].hp > 0 }
+    guard !bosses.isEmpty else { return }
+    var born = [Unit]()
+    for i in bosses {
+      let share = units[i].hp / units[i].maxHP
+      let phase = share < 1.0 / 3 ? 2 : share < 2.0 / 3 ? 1 : 0
+      if phase > units[i].wrath {
+        units[i].wrath = phase
+        units[i].shield += units[i].maxHP * 0.05
+        units[i].surge = 2.5
+        let at = position(units[i])
+        events.append(.wrath(at, phase))
+        // Heroic bosses call a larger guard. On the first road, the teaching road, no guard comes.
+        let guardian: Foe = mission.stage >= 1 ? .warden : .golem
+        let escorts: [Foe] = mission.stage == 0 ? [] : phase == 1
+          ? (mission.hard ? [.wolf, .goblin, .wolf] : [.wolf, .wolf])
+          : (mission.hard ? [guardian, .wolf, .wolf, .goblin] : [guardian, .wolf, .wolf])
+        for (n, kind) in escorts.enumerated() {
+          serial += 1
+          let hp = mission.spawnHealth(kind, wave: wave) * (mission.hard ? 1 : 0.8)
+          var u = Unit(id: serial, kind: kind, maxHP: hp, hp: hp, lane: units[i].lane,
+            distance: max(0, units[i].distance - 26 - Double(n) * 24), stun: 0.6)
+          u.shield = hp * kind.shield
+          u.tick = 1.5
+          // A Heroic boss sends its guard charging ahead; elsewhere the guard keeps step behind it.
+          if !mission.hard { u.guarding = units[i].id }
+          born.append(u)
+        }
+      }
+      if units[i].stagger >= 100 && units[i].reeling <= 0 {
+        units[i].stagger = 0
+        units[i].reeling = Self.broken
+        units[i].surge = 0
+        events.append(.stagger(position(units[i])))
+      }
+    }
+    units += born
   }
 
   /// A Ballista bolt flies the full reach of the tower and strikes every foe on its line.

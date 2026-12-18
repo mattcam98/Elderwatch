@@ -76,6 +76,18 @@ struct Art: View {
   var body: some View { Self.image(name).resizable().scaledToFit().accessibilityHidden(true) }
 }
 
+/// A slow breathing scale while a control waits to be pressed.
+private struct Pulse: ViewModifier {
+  let on: Bool
+  func body(content: Content) -> some View {
+    if on {
+      content.phaseAnimator([1.0, 1.08]) { view, scale in view.scaleEffect(scale) } animation: { _ in .easeInOut(duration: 0.6) }
+    } else {
+      content
+    }
+  }
+}
+
 struct WatchView: View {
   @ObservedObject var game: Game
   private var b: Battle { game.run.battle }
@@ -272,10 +284,116 @@ struct WatchView: View {
         .allowsHitTesting(game.pick == nil)
       }
     }
+    .overlay(alignment: .top) { bossBar.allowsHitTesting(false) }
+    .overlay(alignment: .topTrailing) { chainCounter.allowsHitTesting(false) }
+    .overlay(alignment: .bottomTrailing) { bellsong }
     .clipped()
     .overlay(alignment: .top) { Rule() }
     .overlay(alignment: .bottom) { Rule() }
     .layoutPriority(-1)
+  }
+
+  /// The boss on the field: health, its bulwark, wrath and the stagger that breaks it.
+  @ViewBuilder var bossBar: some View {
+    if let boss = b.units.first(where: { $0.kind == .boss }) {
+      let name = b.wave == b.mission.waves ? b.mission.lord : b.mission.land.boss
+      let health = max(0, boss.hp / boss.maxHP)
+      VStack(spacing: 3) {
+        HStack(spacing: 6) {
+          Text(name).font(.watchHeading).foregroundStyle(Color.paper)
+          if boss.reeling > 0 {
+            Text("BROKEN").font(.tag).tracking(1.2).foregroundStyle(Color.ink)
+              .padding(.horizontal, 5).padding(.vertical, 1).background(Color.gold, in: Capsule())
+          } else if boss.surge > 0 || boss.wrath > 0 {
+            Text(boss.wrath >= 2 ? "DESPERATE" : "ENRAGED").font(.tag).tracking(1.2)
+              .foregroundStyle(Color.emberRed)
+          }
+        }
+        ZStack(alignment: .leading) {
+          Capsule().fill(Color.ink.opacity(0.85))
+          GeometryReader { g in
+            Capsule().fill(LinearGradient(colors: [Color.emberRed, Color(red: 0.62, green: 0.16, blue: 0.14)],
+              startPoint: .top, endPoint: .bottom))
+              .frame(width: g.size.width * health)
+            // Wrath thresholds at two thirds and one third.
+            ForEach([1.0 / 3, 2.0 / 3], id: \.self) { mark in
+              Rectangle().fill(Color.ink).frame(width: 2).offset(x: g.size.width * mark - 1)
+            }
+            if boss.shield > 0 {
+              Capsule().fill(Color.gold.opacity(0.55))
+                .frame(width: min(g.size.width, g.size.width * boss.shield / boss.maxHP), height: 4)
+                .offset(y: -1)
+            }
+          }.padding(2)
+        }
+        .frame(height: 14)
+        .overlay(Capsule().stroke(Color.brass, lineWidth: 1))
+        // Stagger fills towards a break.
+        GeometryReader { g in
+          ZStack(alignment: .leading) {
+            Capsule().fill(Color.ink.opacity(0.7))
+            Capsule().fill(boss.reeling > 0 ? Color.gold : Color.paper.opacity(0.85))
+              .frame(width: g.size.width * (boss.reeling > 0 ? 1 : min(1, boss.stagger / 100)))
+          }
+        }.frame(height: 4).padding(.horizontal, 30)
+      }
+      .padding(.horizontal, 40).padding(.top, 8)
+      .shadow(color: .black.opacity(0.6), radius: 3)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel("\(name), \(Int(health * 100))% health\(boss.reeling > 0 ? ", broken" : "")")
+      .transition(.opacity)
+    }
+  }
+
+  /// The running kill chain, from five kills.
+  @ViewBuilder var chainCounter: some View {
+    let chain = b.chain
+    if chain >= 5 {
+      VStack(alignment: .trailing, spacing: -2) {
+        Text("×\(chain)").font(.custom("CinzelRoman-Bold", size: chain >= 50 ? 34 : chain >= 25 ? 30 : 26))
+          .foregroundStyle(chain >= 100 ? Color.emberRed : chain >= 25 ? Color.legend : Color.gold)
+        Text(chain >= 10 ? Carnage.name(chain).uppercased() : "CHAIN").font(.tag).tracking(1.4)
+          .foregroundStyle(Color.paper)
+      }
+      .shadow(color: .black.opacity(0.8), radius: 3)
+      .padding(.trailing, 12).padding(.top, b.units.contains { $0.kind == .boss } ? 62 : 10)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel("Kill chain \(chain)")
+    }
+  }
+
+  /// The Bellsong gauge. Full, it calls Ascension; burning, it counts down the Eclipse.
+  @ViewBuilder var bellsong: some View {
+    if b.wave > 0 || b.phase == .fighting {
+      let ready = b.songReady && b.phase == .fighting && !b.ascendant
+      let fill = b.ascendant ? (b.eclipse ?? 0) / Battle.eclipseTime : b.bellsong / Battle.songMax
+      Button {
+        game.ascend()
+      } label: {
+        ZStack {
+          Circle().fill(Color.ink.opacity(0.88))
+          Circle().stroke(Color.line, lineWidth: 4)
+          Circle().trim(from: 0, to: fill)
+            .stroke(b.ascendant ? Color.epic : Color.gold, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+            .rotationEffect(.degrees(-90))
+          Art("gear-bell").frame(width: 34, height: 34)
+            .saturation(b.songReady || b.ascendant ? 1 : 0.3)
+          Text("ASCEND").font(.tag).tracking(1).foregroundStyle(Color.ink)
+            .padding(.horizontal, 4).background(Color.gold, in: Capsule())
+            .offset(y: 26)
+            .opacity(ready ? 1 : 0)
+        }
+        .frame(width: 58, height: 58)
+        .shadow(color: ready ? Color.gold.opacity(0.9) : .clear, radius: ready ? 10 : 0)
+        .modifier(Pulse(on: ready && !game.reducedMotion))
+        .padding(10)
+        .contentShape(Circle())
+      }
+      .accessibilityIdentifier("ascend")
+      .accessibilityLabel(b.ascendant ? "Eclipse, \(Int(ceil(b.eclipse ?? 0))) seconds" : ready ? "Ascend" : "Bellsong \(Int(b.bellsong)) percent")
+      .allowsHitTesting(game.pick == nil)
+      .opacity(game.pick == nil ? 1 : 0.4)
+    }
   }
 
   /// The roster, then the next towers still locked, so the shop always shows five.
@@ -316,10 +434,16 @@ struct WatchView: View {
     let hit = guaranteed ? 100 : fort.kind.hitChance
     // Gear Precision and the full Huntsman set add to every attack, as in Battle.advance.
     let hunt = p.pieces(.huntsman) >= 3 && (fort.kind == .archer || fort.kind == .ballista) ? 5 : 0
-    let crit = guaranteed ? 100 : fort.critChance + p.stat(.precision) + hunt
+    let crit = guaranteed ? 100 : min(100, fort.critChance + p.stat(.precision) + hunt + fort.veteranCrit)
     let power = guaranteed ? Int(AttackResult.deadshot.multiplier * 100) : AttackResult.criticalPercent
     return HStack(spacing: 10) {
-      Text(fort.kind.name).font(.towerName).foregroundStyle(Color.paper)
+      Text(fort.kind.name + (fort.stars > 0 ? " " + String(repeating: "★", count: fort.stars) : ""))
+        .font(.towerName).foregroundStyle(fort.stars == 3 ? Color.legend : Color.paper)
+      if fort.kills > 0 {
+        // Kills towards the next star, or the Legend's tally.
+        Text(fort.stars == 3 ? "\(fort.kills) kills" : "\(fort.kills)/\(Fort.promotions[fort.stars]) kills")
+          .foregroundStyle(fort.stars == 3 ? Color.legend : Color.mist)
+      }
       HStack(spacing: 3) { Mark("target", 14); Text("\(hit)% hit") }.foregroundStyle(Color.mist)
       HStack(spacing: 3) { Mark("crit", 15); Text("\(crit)% crit") }.foregroundStyle(Color.gold)
       Text("\(power)% dmg").foregroundStyle(Color.gold)

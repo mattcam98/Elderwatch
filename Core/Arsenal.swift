@@ -200,6 +200,21 @@ struct Fort: Codable {
   /// Cooldown for a socketed rune's ability.
   var charge = 5.0
   var spent: Int
+  /// A tower's own number in this watch, so kills credit the right tower. Optional so older saves decode.
+  var tag: Int?
+  /// Foes this tower has felled. Kills promote it. Optional so older saves decode.
+  var slain: Int?
+  var kills: Int { slain ?? 0 }
+  /// Kills for Veteran, Elite and Legend.
+  static let promotions = [20, 60, 150]
+  static let titles = ["Recruit", "Veteran", "Elite", "Legend"]
+  /// Stars earned by kills, 0 to 3.
+  var stars: Int { Self.promotions.filter { kills >= $0 }.count }
+  var title: String { Self.titles[stars] }
+  /// Veterans aim truer: each star adds crit chance. A Legend's kills sing the Bellsong twice over.
+  var veteranCrit: Int { [0, 2, 4, 6][stars] }
+  /// Kills still needed for the next star, if any.
+  var nextPromotion: Int? { stars < 3 ? Self.promotions[stars] - kills : nil }
   init(kind: Tower, at: Point) {
     self.kind = kind
     self.at = at
