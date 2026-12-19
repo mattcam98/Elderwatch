@@ -52,36 +52,39 @@ struct Tuning: Codable {
     var waveBase = 12, wavePer = 4, waveGrowth = 10, waveCap = 32, vigilCap = 24
   }
   /// The Long Watch: forty waves on one land, a boss every tenth, new foes each ten waves.
-  /// The numbers below were searched with Tools/tune.py against the lab's Long Watch score and
-  /// confirmed over four seeds a bot on every land. See Docs/Balance.md.
+  /// The numbers below were searched with Tools/tune.py against the lab's Long Watch score on one
+  /// set of seeds, chosen on a second and reported on a third. See Docs/Balance.md.
   struct March: Codable {
     var waves = 40
     var bossEvery = 10
     var scale = 0.83
     /// Health and wave size by land. The Abbey's two gates and the Deep Choir's long lanes are
     /// harder to cover, so their foes are lighter and the Choir's waves smaller.
-    var lands = [1.0, 0.72, 0.7]
-    var crowd = [1.0, 1.0, 0.75]
+    var lands = [1.0, 0.69, 0.7]
+    var crowd = [1.0, 1.0, 0.87]
     /// How briskly foes walk on each land. The Deep Choir's lanes are long enough that a watch at
     /// the roads' pace would not fit one sitting.
     var stride = [1.0, 1.0, 1.3]
     /// Health grows by 1 + linear·w + square·w² + cube·w³: gentle early, steep once Elders stand.
     var linear = 0.28, square = 0.0025, cube = 0.0008
     /// Each boss is this much tougher than the wave curve alone, first to last.
-    var boss = [1.0, 1.8, 2.6, 3.7]
+    var boss = [1.0, 1.8, 2.6, 3.5]
     /// Hearts a boss takes at the gate, first to last. Only the last ends the watch outright, so a
     /// watch can be won bloodied instead of only flawlessly.
     var breach = [4, 5, 6, 12]
     /// Hearts a siege ram takes at the gate. Two march together, so the roads' six apiece would end a watch.
     var siege = 4
+    /// Hearts the plain bell mends, once a wave. On a road it mends two with every cast, which
+    /// over forty waves would win the watch on its own.
+    var mend = 1
     var waveBase = 10, wavePer = 2, waveCap = 22
     /// Foes quicken with every wave, so late waves press the gate instead of only lasting longer.
-    var haste = 0.025
+    var haste = 0.027
     /// From the first boss on, foes harden against slows, stuns and pushback by this much a wave, up to a cap.
     var grit = 0.006, gritCap = 0.25
     /// The Bellsong fills more slowly as the watch goes on: by 1 / (1 + fade·wave). Without it the
     /// growing waves would call Ascension more than once a wave.
-    var songFade = 0.14
+    var songFade = 0.11
     /// The wave from which a rank 3 tower may take the Elder rite.
     var elderWave = 15
     /// An Elder's damage, reach and clock, as multipliers.
@@ -216,6 +219,7 @@ struct Tuning: Codable {
     need(march.plate >= 0 && march.thaw >= 0 && march.regrowth >= 0 && march.eliteBounty >= 0, "march.plate, thaw, regrowth and eliteBounty can't be negative")
     need(!march.breach.isEmpty && march.breach.allSatisfy { $0 >= 0 }, "march.breach needs at least one toll, none negative")
     need(march.siege >= 0, "march.siege can't be negative")
+    need(march.mend >= 0, "march.mend can't be negative")
     need((0..<1).contains(march.gritCap) && march.grit >= 0 && march.haste >= 0 && march.songFade >= 0, "march.gritCap is below 1; grit, haste and songFade can't be negative")
     need(march.linear >= 0 && march.square >= 0 && march.cube >= 0, "march health can't fall as waves pass")
     return out

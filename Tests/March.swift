@@ -86,6 +86,7 @@ import Foundation
       (#"{"roads":{"waveCap":6}}"#, "siege wave"), (#"{"roads":{"wavePer":-3}}"#, "roads waves"),
       (#"{"roads":{"haste":0}}"#, "haste must be positive"), (#"{"march":{"elderHaste":0}}"#, "Elder and elite multipliers"),
       (#"{"march":{"eliteHealth":0}}"#, "Elder and elite multipliers"), (#"{"march":{"plate":-1}}"#, "march.plate"),
+      (#"{"march":{"mend":-1}}"#, "march.mend"),
       // Numbers large enough to overflow a battle's sums, or the validator's own.
       (#"{"march":{"bossEvery":4611686018427387904}}"#, "march.bossEvery is beyond a million"),
       (#"{"economy":{"tithe":9223372036854775807}}"#, "economy.tithe is beyond a million"),
@@ -298,12 +299,65 @@ import Foundation
       let plain = harm(kind, ranks: ranks, to: nil, foe: .golem, p), elder = harm(kind, ranks: ranks, to: nil, foe: .golem, elder: true, p)
       precondition(elder > plain * 1.6, "An Elder \(kind) \(ranks) deals \(elder / plain) times the harm")
     }
+    // An Elder's fire and rot last as long as its own blow would have burned or rotted. Neither
+    // is left behind on the foe, and a plain tower that refreshes them does not inherit them.
+    for kind in [Tower.kiln, .thorn] {
+      var b = fight(wave: 12)
+      precondition(b.build(kind, at: spot(b, near: 400, kind), profile: p))
+      b.forts[0].ranks = [3, 0]
+      b.forts[0].elder = true
+      let i = Self.foe(&b, .golem, at: 400, hp: 1e9)
+      func hold(_ b: inout Battle, _ seconds: Double) {
+        for _ in 0..<Int(seconds / Battle.step) {
+          b.units[i].distance = 400
+          _ = b.advance(p)
+        }
+      }
+      hold(&b, 3)
+      let share = kind == .kiln ? b.units[i].kindle : b.units[i].venom
+      precondition(share == t.elderMight, "An Elder \(kind) marks its fire or rot: \(String(describing: share))")
+      b.forts[0].elder = false
+      if kind == .kiln {
+        // The Elder gone, the burn runs out and takes the mark with it.
+        b.forts.removeAll()
+        hold(&b, 12)
+        precondition(b.units[i].burn <= 0 && b.units[i].kindle == nil, "The Elder's fire outlived its burn")
+      } else {
+        // The Thorn, plain again, keeps the blight alive. The Elder's rot runs out all the same.
+        hold(&b, 1)
+        precondition(b.units[i].venom == t.elderMight, "The Elder's rot ended early")
+        hold(&b, 5)
+        precondition(b.units[i].blight > 0 && b.units[i].venom == nil, "A plain Thorn kept the Elder's rot")
+      }
+    }
     // The training yard opens the rite at once.
     var yard = Battle(mission: Mission(id: 0, vigil: true, trial: true))
     yard.gold = 50_000
     precondition(yard.build(.archer, at: spot(yard, near: 300), profile: p))
     yard.forts[0].ranks = [3, 0]
     precondition(yard.ordain(0))
+
+    // The plain bell mends one heart, once a wave, on a Long Watch. A road keeps two a cast.
+    var ringer = Profile()
+    var kit = Gear.starter
+    kit.worn[0].arm = .bell
+    ringer.gear = kit
+    func ring(long: Bool) -> [Int] {
+      var b = fight(long: long)
+      _ = foe(&b, .golem, at: 200, hp: 1e9)
+      b.lives = 5
+      var seen = [Int]()
+      for _ in 0..<2 {
+        b.cooldown = 0
+        precondition(!b.cast(ringer).isEmpty)
+        seen.append(b.lives)
+      }
+      b.wave += 1
+      b.cooldown = 0
+      _ = b.cast(ringer)
+      return seen + [b.lives]
+    }
+    precondition(ring(long: true) == [5 + t.mend, 5 + t.mend, 5 + 2 * t.mend] && ring(long: false) == [7, 9, 11], "Bell mends \(ring(long: true)) \(ring(long: false))")
 
     // MARK: Haste, grit and the Bellsong
 

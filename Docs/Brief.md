@@ -38,13 +38,13 @@ The pacing table in the brief describes a different shape of game from the nine 
 | Metric | Target | Measured by | Result |
 |---|---|---|---|
 | Waves | 40, a boss on 10, 20, 30 and 40 | `Tests/March.swift` | Met |
-| Length at 1× | 15–25 minutes of combat | Lab pacing table | 18.8–25.7 |
+| Length at 1× | 15–25 minutes of combat | Lab pacing table | 16.7–22.9 from the end of the campaign. A just-opened Deep Choir win runs 23.8–26.4 |
 | First upgrade | Wave 1–3 | Lab pacing table | Wave 1 |
-| First Elder | Wave 18–25 | Lab pacing table | Wave 20–25 |
-| Play with a finished tower | At least 30% of combat | Lab pacing table | 55–81% |
-| A Warden who has just opened it | Wins about 3 in 10 with a rounded defence | Lab, fresh kit | 3 in 10, mostly behind the bell |
-| A Warden from the end of the campaign | Wins about 7 in 10, with hearts lost | Lab, geared kit | 7 in 10; the Abbey is hardest |
-| No wall | No wave takes over 30% of all hearts lost | Lab spikes | Met |
+| First Elder | Wave 18–25 | Lab pacing table | Wave 22–24 |
+| Play with a finished tower | At least 30% of combat | Lab pacing table | 43–52%, not counting Dawn's Tithe |
+| A Warden who has just opened it | Wins about 3 in 10 with a rounded defence | Lab, fresh kit, unseen seeds | Missed: 16 of 96, none on Thornvale, most with the bell |
+| A Warden from the end of the campaign | Wins about 7 in 10, with hearts lost | Lab, geared kit, unseen seeds | Met: 67 of 96, losing 4 to 8 hearts |
+| No wall | No wave before the last takes over 30% of the hearts lost on any land | Lab spikes | Met just opened (12–28%). Missed from the end of the campaign: waves 38 and 39 take 57–68% between them |
 | Speeds | 1×, 2×, 3× | UI test | Met |
 | Cost of a step | Within the existing bench | `Tests/Bench.swift` | 0.101 ms mean, as before |
 | Existing roads | Every table in `Tools/check.sh` unchanged | `Tools/check.sh`, `Tools/same.sh` | Unchanged to the bit |

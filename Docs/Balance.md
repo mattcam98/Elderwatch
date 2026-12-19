@@ -2,20 +2,22 @@
 
 ## The Long Watch • 19 December 2026
 
-The nine roads, three delves, Heroic roads and vigils did not move in this pass: every line `Tools/check.sh` printed before the change is printed again after it (fresh wins by build still 9, 1, 4, 9, 9, 10, 8), and `Tools/same.sh` finds 108 scripted battles ending in the same state to the bit on the last commit's rules and on these.
+The nine roads, three delves, Heroic roads and vigils did not move in this pass: every line `Tools/check.sh` printed before the change is printed again after it (fresh wins by build still 9, 1, 4, 9, 9, 10, 8), and `Tools/same.sh 5fecfb6` finds 108 scripted battles ending in the same state to the bit on the rules before this pass and on these.
 
-The Long Watch was tuned with the lab (`Tools/lab.sh --long`), which plays bots rather than fixed scripts. A bot places by lane coverage with seeded jitter, buys between waves and during them, casts, ascends and takes the Elder rite. Six stand for ways of playing a long game; Spam and Beginner mark the floor.
+The Long Watch was tuned with the lab (`Tools/lab.sh --long`), which plays bots rather than fixed scripts. A bot places by lane coverage with seeded jitter, buys between waves and during them, casts, ascends and takes the Elder rite. Every result below is a scripted outcome, not a human win rate.
 
 | Bot | Plays |
 |---|---|
-| Bell, Bow, Staff | A rounded defence led by each of the Warden's three weapons |
-| Economy | Tithes first, then a rounded defence |
-| Rush | One tower to a finished path and the rite as fast as gold allows |
-| Splash | Ember and Belfry only |
-| Spam | Cheap towers, no upgrades |
-| Beginner | Random towers, random upgrades, no casting discipline |
+| Bell, Bow, Staff | One rounded defence (Archer, Ember, Frost, Storm, Dawn) with the same plan and the same dice. Only the Warden's weapon differs |
+| Economy | Dawn's Tithe first, then a rounded defence, with the bell. A Warden who has only cleared Thornvale's Pilgrimage has no Dawn yet, so there it is a three-tower defence |
+| Rush | Two towers, then one path at a time to rank 3, with the bow |
+| Splash | Ember, Storm, Ballista and Frost, with the staff |
+| Spam | Archers only, up to sixteen, and no upgrade until all sixteen stand. It falls before then |
+| Beginner | Any tower in the shop wherever it reaches road, random upgrades, sometimes sitting on gold. It casts and ascends like the rest and carries the bell |
 
-Two kits: fresh is a Warden on the day the watch opens on that land, geared is the end of the campaign with runes and a full set.
+Bell, Bow, Staff and Economy are the rounded bots the win targets are set for. Rush and Splash mark a narrow defence, Spam and Beginner the floor.
+
+Two kits. **Just opened** (`fresh`) is a Warden on the day that land's watch opens: the roads up to its Pilgrimage cleared, the gear the next road expects (uncommon on Thornvale and the Abbey, rare on the Deep Choir) and one rare rune for each road cleared, as far as her sockets go: none on Thornvale, one on the other two. **End of campaign** (`geared`) has all nine roads cleared, an epic kit with a three-piece set and a weapon effect, and legendary runes.
 
 ### Score
 
@@ -25,64 +27,82 @@ Two kits: fresh is a Warden on the day the watch opens on that land, geared is t
 |---|---|
 | fresh | Rounded bots win 3 watches in 10 the day it opens |
 | geared | Rounded bots win 7 in 10 from the end of the campaign |
-| lands | The three lands' geared win rates stay close |
-| hearts | A winning watch loses four hearts or more along the way |
+| lands | The three lands' end-of-campaign win rates stay close |
+| hearts | A winning watch loses four hearts or more along the way, counted before any are mended |
 | narrow | Rush and Splash get past the second boss and rarely win |
-| novice | Beginner reaches between wave 16 and wave 30 |
-| minutes | A winning watch takes 15 to 24 minutes of combat at 1× on every land |
-| wall | No single wave takes more than 30% of all hearts lost |
+| novice | A just-opened Beginner falls between wave 16 and wave 30 on every land |
+| minutes | A winning watch takes 15 to 25 minutes of combat at 1×, on every land and for both kits |
+| wall | On each land and for each kit, no wave before the last takes more than 30% of the hearts lost, among the watches that reached it |
 | rite | The first Elder of a winning watch stands between wave 18 and wave 25 |
 
 ### Search
 
-The first-guess numbers scored 1.73: every rounded bot won every watch without losing a heart. Three things had to change in the rules before any set of numbers could score well, and each was found by reading the lab's output, not by the search:
+The first-guess numbers scored 1.73: every rounded bot won every watch without losing a heart. Four things had to change in the rules before any set of numbers could score well. Each was found by reading the lab's output or by a review, not by the search:
 
 - **Health alone only made waves longer.** A probe counted 54 Ascensions in 40 waves. Late haste, Resolve and the Bellsong fade were added so late waves press the gate.
 - **Outcomes were all or nothing.** Every boss took all twelve hearts, as on the roads, and two Siege Rams at six apiece did the same, so a watch was either flawless or over. Bosses before the last now take 4, 5 and 6, and a ram takes 4.
 - **Siege waves always met Veiled champions**, because formations repeat every twelve waves and four champions took turns every four. The order now slips a place every fourth wave.
+- **The bell's heal won watches on its own.** Bellstrike restores 2 hearts a cast. A review found the Bell bot casting about 70 times a watch and winning after losing 21 to 27 hearts, where the same defence with a bow or staff fell. On a Long Watch it now restores 1 heart, once a wave.
 
-`Tools/tune.py long` then searched seventeen numbers with its built-in seeded search (Optuna was not installed): 60 trials at two seeds, 40 more from the best after the toll change, then hand trials on the Abbey and the Deep Choir at four seeds once an independent review had changed how Elders and Resolve work. Watches are chaotic at this sample size (the same bot can go from two wins in three to none when a land's health drops 8%), so the last step was rounding to plain numbers and confirming, not chasing the third decimal.
+`Tools/tune.py long` searched seventeen numbers with its built-in seeded search (Optuna was not installed). The early searches ran about 130 trials at up to three seeds while the score and the rules were still changing, followed by hand trials on the Abbey and the Deep Choir. Those picked numbers on the same four seeds they were then reported on, and a review showed the reported rates did not hold on other seeds. The last step was redone to keep the three jobs apart:
+
+| Seeds | Used for |
+|---|---|
+| 0 to 3 | The search: 41 trials from the earlier numbers, six bots, 144 watches a trial. Best score 0.22 against 0.49 for the earlier numbers |
+| 100 to 107 | Choosing: the search's best, rounded to plain numbers, against the earlier numbers. 384 watches each |
+| 200 to 207 | Reporting: the tables below. Nothing was chosen on these |
+
+On the choosing seeds the new numbers held end-of-campaign wins level across the lands (24, 23 and 25 of 32, against 24, 17 and 23) and left just-opened wins where they were within noise (15 of 96 against 19). Five numbers moved, all slightly: the last boss ×3.7 to ×3.5, the Abbey's health 72% to 69%, the Deep Choir's wave size 75% to 87%, haste 2.5% to 2.7% a wave and the Bellsong fade 0.14 to 0.11.
 
 ### Result
 
-`Tools/lab.sh --long --runs 4`, 192 watches, score 0.29.
+`Tools/lab.sh --long --runs 8 --seed-base 200`: 384 watches, no stalled wave, score 0.31 (fresh 0.13, lands 0.11, wall 0.06, the rest under 0.01). Wins are out of 8 watches a cell.
 
-| | Thornvale | Cinder Abbey | Deep Choir |
-|---|---:|---:|---:|
-| Fresh wins: Bell, Bow, Staff, Economy | 75%, 0%, 0%, 0% | 50%, 0%, 0%, 50% | 75%, 25%, 50%, 0% |
-| Geared wins: Bell, Bow, Staff, Economy | 100%, 100%, 100%, 100% | 50%, 25%, 100%, 0% | 100%, 50%, 100%, 25% |
-| Rush, Splash, Spam, Beginner wins | 0% | 0% | 0% |
-| Median wave reached, fresh: Rush, Splash, Beginner | 28, 19, 12 | 29, 23, 28 | 26, 20, 26 |
-| Minutes of combat at 1×, fresh and geared wins | 23.8, 21.1 | 18.8, 20.1 | 25.7, 24.0 |
-| First finished path, wave | 19 | 12 to 19 | 21 to 22 |
-| First Elder, wave | 22 to 23 | 20 to 22 | 24 to 25 |
-| Share of combat with a finished tower | 61 to 62% | 66 to 81% | 55% |
+| | Thornvale | Cinder Abbey | Deep Choir | All |
+|---|---:|---:|---:|---:|
+| Just opened: Bell, Bow, Staff, Economy | 0, 0, 0, 0 | 3, 0, 3, 1 | 6, 0, 3, 0 | 16 of 96 |
+| End of campaign: Bell, Bow, Staff, Economy | 8, 6, 8, 5 | 6, 6, 8, 2 | 8, 4, 6, 0 | 67 of 96 |
+| Rush, Splash, Spam, Beginner, either kit | 0 | 0 | 0 | 0 of 192 |
+| Median wave reached, just opened: Bell, Bow, Staff, Economy | 28, 26, 27, 22 | 33, 30, 36, 37 | 40, 38, 38, 40 | |
+| Median wave reached, just opened: Rush, Splash, Beginner, Spam | 27, 20, 16, 12 | 28, 24, 22, 12 | 27, 23, 22, 8 | |
+| Minutes of combat at 1× in wins, just opened | no wins | 19.4 | 25.5 | |
+| Minutes of combat at 1× in wins, end of campaign | 21.3 | 16.7 | 22.9 | |
+| The same with the 7 s rests | 25.9 | 24.0, 21.2 | 30.1, 27.4 | |
+| First finished fighting path in wins, wave | 24 | 25, 24 | 26, 25 | |
+| First Elder in wins, wave | 22 | 23, 22 | 24, 23 | |
+| Share of combat with a finished fighting path | 48% | 52%, 51% | 43%, 46% | |
+| Hearts lost and mended in wins, just opened | no wins | 10, 4 | 15, 6 | |
+| Hearts lost and mended in wins, end of campaign | 8, 0 | 4, 0 | 7, 0 | |
+
+Where two figures share a cell they are just opened, then end of campaign. A finished fighting path leaves out Dawn's Tithe, which Economy buys by wave 3. The first Elder can come before it because the Dawn that holds Tithe may take the rite.
 
 Against the brief's table:
 
 | Target | Result |
 |---|---|
 | 40 to 50 waves, a boss on 10 and every 10 | 40 waves, bosses on 10, 20, 30, 40 |
-| 15 to 25 minutes | 18.8 to 25.7 minutes of combat at 1×, less at 2× and 3× |
+| 15 to 25 minutes | Met from the end of the campaign: 16.7 to 22.9 minutes of combat at 1×. A just-opened Deep Choir win runs 23.8 to 26.4. Less at 2× and 3× |
 | First upgrade on wave 2 to 3 | Wave 1: the bots buy a first rank as soon as the opening gold allows. Not changed, since the opening is shared with the roads |
 | First specialisation on wave 6 to 10 | Wave 2 to 3 for these bots, which build tall. The path commit is cheap by design on the roads; the Long Watch did not move it |
-| First maximum rank on wave 20 to 25 | Wave 19 to 22 for a first finished path, 20 to 25 for a first Elder |
-| At least 30% of play at maximum rank | 55 to 81% of combat with a finished path |
+| First maximum rank on wave 20 to 25 | Wave 24 to 26 for a first finished fighting path, 22 to 24 for a first Elder |
+| At least 30% of play at maximum rank | 43 to 52% of combat with a finished fighting path |
 | Speeds 1×, 2×, 3× | Added |
 | Endless after victory | The endless vigil already exists and is unchanged |
 
-What the table does not show:
+What the tables do not show, and where the targets are missed:
 
-- **Cinder Abbey is the hardest watch.** Geared Economy never held it and Bow held it once in four. Its foes already carry 72% of Thornvale's health. Lowering it further made fresh results swing between bots without a clear gain, so it stays, and it is the first thing to recheck with human play.
-- **Fresh wins come mostly from the bell.** On the day it opens, the Bell bot holds most watches and the others few. Its skill restores hearts and stuns, which a long game rewards. That is one bot's habits as much as the weapon, and it is not a measured human win rate.
-- **A finished path arrives early on the Abbey** (wave 12 in fresh wins) because the one fresh bot that wins there is Economy, which saves.
+- **A just-opened watch is held 1 time in 6, not 3 in 10, and never on Thornvale.** Thornvale's watch opens after one road, with four towers and no rune socket yet. The rounded bots reach wave 26 to 28 there and fall, 19 of 32 on the siege wave 26 or the wave after. The same numbers give an end-of-campaign Warden 27 of 32. One health curve can't serve both, so Thornvale's watch is a goal to come back to. `march.lands[0]` is the number to lower if human play says a first attempt should be winnable.
+- **Early wins still lean on the bell.** Just opened, Bell held 9 of 24, Staff 6, Economy 1 and Bow none; on the choosing seeds 9, 4, 0 and 2. From the end of the campaign the weapons are close (22, 22 and 16 of 24) and winners mend nothing. The bell's one heart a wave matters to a defence that is leaking; the bow's and staff's skills deal fixed damage that the late waves outgrow.
+- **For an end-of-campaign Warden the watch is decided in waves 38 and 39.** Those two take 59%, 68% and 57% of the hearts a rounded defence loses on the three lands, so the no-wall target is missed there. Just opened, losses are spread: the worst wave takes 12 to 28%.
+- **Land differences this size come and go between seed sets.** End-of-campaign wins by land were 24, 23, 25 of 32 on one unseen set and 27, 22, 18 on the next. With 32 watches a cell, one cell's rate is good to about ±15 points.
+- **Economy trails.** It held 7 of 24 from the end of the campaign and none on the Deep Choir, against 16 to 22 for the three weapon bots.
 - These are bots. They do not reposition, sell or adapt to the champion a preview names.
 
 ### What the lab says about the roads
 
 `Tools/lab.sh --runs 3 --kits fresh,geared` plays the same bots on the nine roads and three delves, and `--paths` audits upgrade paths. Both are reports, not gates; the gates for the roads remain the tables below. Nothing on the roads was changed in response, because every change there has to go back through those tables.
 
-- **Roads are generous to a bot that ascends.** Over 288 watches a kit, every rounded bot won every road fresh and geared, Rush 94 and 97%, Beginner 75 and 86%, Spam 8%. The scripted builds below never ascend, which is why their tables are tighter. Spam falls on wave 5, to the first Shades.
+- **Roads are generous to these bots.** Over 288 watches a kit, every rounded bot won every road fresh and geared, Rush 94 and 97%, Beginner 75 and 86%, Spam 8%. Ascension carries the narrow and the random bot, not the rounded ones: with `--no-ascend` the rounded bots still win every fresh road, while Rush falls to 36% and Beginner to 42%. The scripted builds below are tighter because they are fixed build orders, not because they never ascend. Spam falls on wave 5, to the first Shades.
 - **Four paths trail.** Each path led a mixed defence and was rushed to rank 3 over 936 watches:
 
 | Tower | Path | Wins | Hearts left | Kills per 100 gold |

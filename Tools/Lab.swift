@@ -7,6 +7,7 @@ import Foundation
 ///
 ///   Tools/lab.sh                       every bot on every road, fresh and geared, 3 seeds each
 ///   Tools/lab.sh --runs 20             20 seeds each
+///   Tools/lab.sh --seed-base 100       seeds 100 and up: watches no tuning has seen
 ///   Tools/lab.sh --missions 0,3,6      some roads only
 ///   Tools/lab.sh --bots Rush,Beginner  some bots only
 ///   Tools/lab.sh --kits fresh,heroic   fresh, geared, heroic
@@ -79,10 +80,15 @@ import Foundation
     /// Combat seconds at 1×, in total and by wave.
     var seconds = 0.0
     var waveSeconds = [Double]()
-    /// Gate health lost by wave, and gold earned by wave (bounties, supplies and the clear).
+    /// Gate health lost by wave, before anything mends it, and gold earned by wave (bounties,
+    /// supplies and the clear).
     var leaks = [Int]()
     var income = [Int]()
-    /// The wave of the first upgrade, the first rank 2 (which commits the tower to a path) and the first rank 3.
+    /// Hearts the Warden mended over the whole watch.
+    var mended = 0
+    /// The wave of the first upgrade, the first rank 2 (which commits the tower to a path) and the
+    /// first rank 3 on a path that fights. Dawn's Tithe is an early purchase that pays gold, not a
+    /// finished defence, so it doesn't count.
     var firstUpgrade: Int?, firstCommit: Int?, firstMax: Int?
     /// Combat seconds when the first rank 3 arrived.
     var firstMaxAt: Double?
@@ -178,7 +184,19 @@ import Foundation
     // Warden. A geared one is played from the end of the campaign.
     let endgame = job.vigil > 0 || (job.long && job.kit != .fresh)
     var p = profile(bot, job.long && !endgame ? job.mission + 1 : job.mission, job.kit, endgame: endgame)
-    if job.long && !endgame { p.clears = Set(0...job.mission) }
+    if job.long && !endgame {
+      p.clears = Set(0...job.mission)
+      // Every first clear finds a rune, so the Warden who opens a watch has one for each road
+      // behind her, as far as her sockets go. Rare ones: the common find.
+      var towers = [Tower]()
+      for t in (bot.deck.isEmpty ? mixed : bot.deck) where !towers.contains(t) && p.has(t) { towers.append(t) }
+      for t in towers.prefix(min(p.sockets, p.clears.count)) {
+        if let rune = Rune.allCases.first(where: { $0.tower == t && $0.rarity == .rare }) {
+          p.book.runes.insert(rune)
+          p.socket(rune)
+        }
+      }
+    }
     var mission = Mission(id: job.mission)
     if job.kit == .heroic { mission.heroic = true }
     if job.vigil > 0 { mission.vigil = true }
@@ -212,7 +230,7 @@ import Foundation
       run.upgrades["\(f.kind.rawValue).\(path).\(f.ranks[path])", default: 0] += 1
       if run.firstUpgrade == nil { run.firstUpgrade = now() }
       if f.ranks[path] == 2 && run.firstCommit == nil { run.firstCommit = now() }
-      if f.ranks[path] == 3 && run.firstMax == nil {
+      if f.ranks[path] == 3 && run.firstMax == nil && !(f.kind == .sun && path == 1) {
         run.firstMax = now()
         run.firstMaxAt = run.seconds
       }
@@ -323,6 +341,7 @@ import Foundation
       b.start()
       guard b.phase == .fighting else { break }
       var ticks = 0
+      var lost = 0
       while b.phase == .fighting {
         ticks += 1
         if ticks >= 18_000 {
@@ -330,7 +349,9 @@ import Foundation
           break
         }
         if ticks % 30 == 0 { spend() }
+        let gate = b.lives
         _ = b.advance(p)
+        lost += max(0, gate - b.lives)
         if bot.arm != nil && b.cooldown <= 0 && (b.units.count >= 6 || b.units.contains { $0.kind == .boss }) {
           if !b.cast(p).isEmpty { run.casts += 1 }
         }
@@ -340,7 +361,8 @@ import Foundation
         run.seconds += Battle.step
       }
       run.waveSeconds.append(((run.seconds - began) * 10).rounded() / 10)
-      run.leaks.append(hearts - b.lives)
+      run.leaks.append(lost)
+      run.mended += lost - (hearts - b.lives)
       run.income.append(b.gold + b.forts.map(\.spent).reduce(0, +) - purse)
       if run.stalled { break }
     }
@@ -382,7 +404,7 @@ import Foundation
   static func show(_ v: Double?, _ digits: Int = 1) -> String { v.map { String(format: "%.\(digits)f", $0) } ?? "–" }
   static func percent(_ part: Int, _ whole: Int) -> String { whole == 0 ? "–" : "\(Int((Double(part) / Double(whole) * 100).rounded()))%" }
 
-  static func winTable(_ runs: [Run], _ names: [String], title: String) {
+  static func winTable(_ runs: [Run], _ names: [String], title: String, counts: Bool = false) {
     print("\n" + title)
     print(pad("road", 7) + names.map { pad($0, 10) }.joined() + "routes")
     let ids = Set(runs.map(\.mission)).sorted()
@@ -396,18 +418,22 @@ import Foundation
         totals[name] = ((totals[name]?.0 ?? 0) + wins, (totals[name]?.1 ?? 0) + mine.count)
         // A route is a way of playing that wins more often than not.
         if wins * 2 > mine.count { routes += 1 }
-        row += pad(percent(wins, mine.count), 10)
+        row += pad(counts ? "\(wins)/\(mine.count)" : percent(wins, mine.count), 10)
       }
       print(row + String(routes))
     }
-    print(pad("all", 7) + names.map { pad(percent(totals[$0]?.0 ?? 0, totals[$0]?.1 ?? 0), 10) }.joined())
+    print(pad("all", 7) + names.map { name in
+      let (wins, played) = totals[name] ?? (0, 0)
+      return pad(counts ? "\(wins)/\(played)" : percent(wins, played), 10)
+    }.joined())
   }
 
   /// The pacing of a watch, from the runs that won it.
   static func pacing(_ runs: [Run], title: String) {
     print("\n" + title)
     print(pad("road", 7) + pad("waves", 7) + pad("minutes", 9) + pad("+rests", 8) + pad("upgrade", 9) + pad("commit", 8)
-      + pad("rank 3", 8) + pad("at rank 3", 11) + pad("maxed", 7) + pad("unspent", 9) + pad("elder", 7) + "elders")
+      + pad("rank 3", 8) + pad("at rank 3", 11) + pad("maxed", 7) + pad("unspent", 9) + pad("elder", 7) + pad("elders", 8)
+      + pad("lost", 6) + "mended")
     for id in Set(runs.map(\.mission)).sorted() {
       let won = runs.filter { $0.mission == id && $0.won && $0.bot != "Beginner" }
       guard let waves = won.first?.waves else {
@@ -424,8 +450,27 @@ import Foundation
         + pad(show(median(won.map { Double($0.maxed) }), 0), 7)
         + pad(show(median(won.map { Double($0.unspent) }), 0), 9)
         + pad(show(median(won.compactMap { $0.firstElder.map(Double.init) }), 0), 7)
-        + show(median(won.map { Double($0.elders) }), 0))
+        + pad(show(median(won.map { Double($0.elders) }), 0), 8)
+        + pad(show(median(won.map { Double($0.leaks.reduce(0, +)) }), 0), 6)
+        + show(median(won.map { Double($0.mended) }), 0))
     }
+  }
+
+  /// Mean hearts lost on each wave, among the watches that reached it. A watch that has already
+  /// fallen says nothing about the waves after.
+  static func toll(_ runs: [Run]) -> [Double] {
+    let waves = runs.map(\.leaks.count).max() ?? 0
+    return (0..<waves).map { w in
+      let there = runs.filter { $0.leaks.count > w }
+      return Double(there.map { $0.leaks[w] }.reduce(0, +)) / Double(there.count)
+    }
+  }
+  /// The wave that takes the largest share of the hearts a watch loses, and that share.
+  static func wall(_ runs: [Run]) -> (wave: Int, share: Double)? {
+    let mean = toll(runs)
+    let all = mean.reduce(0, +)
+    guard all > 0, let most = mean.indices.max(by: { mean[$0] < mean[$1] }) else { return nil }
+    return (most + 1, mean[most] / all)
   }
 
   /// Waves that take far more gate health than the rest of their road.
@@ -434,19 +479,19 @@ import Foundation
     var any = false
     for id in Set(runs.map(\.mission)).sorted() {
       let mine = runs.filter { $0.mission == id && $0.bot != "Beginner" }
-      guard let waves = mine.map(\.leaks.count).max(), waves > 0 else { continue }
-      let mean = (0..<waves).map { w in
-        Double(mine.map { $0.leaks.count > w ? $0.leaks[w] : 0 }.reduce(0, +)) / Double(mine.count)
-      }
-      let road = mean.reduce(0, +) / Double(waves)
+      let mean = toll(mine)
+      guard !mean.isEmpty else { continue }
+      let road = mean.reduce(0, +) / Double(mean.count)
       let sharp = mean.enumerated().filter { $0.element >= 1 && $0.element > road * 2.5 }
       let ends = Dictionary(grouping: mine.filter { !$0.won }, by: \.wave).mapValues(\.count)
-        .sorted { $0.value > $1.value }.prefix(2).map { "w\($0.key)×\($0.value)" }
+        .sorted { ($0.value, -$0.key) > ($1.value, -$1.key) }.prefix(2).map { "w\($0.key)×\($0.value)" }
       if !sharp.isEmpty || !ends.isEmpty {
         any = true
+        let worst = wall(mine)
         print(pad(String(id), 7) + "hearts lost per wave "
           + mean.map { String(format: "%.1f", $0) }.joined(separator: " ")
           + (sharp.isEmpty ? "" : "  spike " + sharp.map { "w\($0.offset + 1)" }.joined(separator: ","))
+          + (worst.map { "  worst w\($0.wave) with \(Int(($0.share * 100).rounded()))% of the hearts" } ?? "")
           + (ends.isEmpty ? "" : "  lost at " + ends.joined(separator: " ")))
       }
     }
@@ -455,7 +500,7 @@ import Foundation
 
   /// Plays each tower's two paths against each other in the same mixed defence, on every road
   /// the tower can join. A path that wins far less than its sibling is not earning its gold.
-  static func paths(_ ids: [Int], _ kits: [Kit], seeds: Int) -> [Run] {
+  static func paths(_ ids: [Int], _ kits: [Kit], seeds: Range<Int>) -> [Run] {
     var jobs = [Job]()
     for t in Tower.allCases {
       for path in 0...1 {
@@ -465,7 +510,7 @@ import Foundation
           plan: [(t, path), (rest[0], rest[0] == .archer ? 0 : 1), (rest[1], 1)], arm: .bell, play: .rush)
         for id in ids where id > (t.unlock ?? -1) {
           for kit in kits where kit != .heroic || id < 9 {
-            for seed in 0..<seeds { jobs.append(Job(mission: id, kit: kit, bot: bot, seed: seed)) }
+            for seed in seeds { jobs.append(Job(mission: id, kit: kit, bot: bot, seed: seed)) }
           }
         }
       }
@@ -508,6 +553,22 @@ import Foundation
       args.removeSubrange(k...k + 1)
       return v
     }
+    // A misspelt option must never look like a result: a lab that ran nothing scores a perfect zero.
+    func refuse(_ why: String) -> Never {
+      print(why)
+      exit(2)
+    }
+    func number(_ name: String) -> Int? {
+      guard let text = value(name) else { return nil }
+      guard let n = Int(text), n >= 0 else { refuse("\(name) wants a whole number, not \(text)") }
+      return n
+    }
+    func list<T>(_ name: String, _ known: (String) -> T?) -> [T]? {
+      value(name)?.split(separator: ",").map { word in
+        guard let found = known(String(word)) else { refuse("\(name) doesn't know \(word)") }
+        return found
+      }
+    }
     if let file = value("--tuning") {
       do {
         try Tuning.load(URL(fileURLWithPath: file))
@@ -522,24 +583,32 @@ import Foundation
       print(String(decoding: try! encoder.encode(Tuning()), as: UTF8.self))
       return
     }
-    let seeds = value("--runs").flatMap { Int($0) } ?? 3
+    let count = number("--runs") ?? 3
+    let base = number("--seed-base") ?? 0
+    let seeds = base..<base + count
     let long = flag("--long")
-    let ids = value("--missions")?.split(separator: ",").compactMap { Int($0) } ?? Array(long ? 0..<3 : 0..<12)
-    let kits = value("--kits")?.split(separator: ",").compactMap { Kit(rawValue: String($0)) } ?? [.fresh, .geared]
-    let names = value("--bots")?.split(separator: ",").map(String.init)
-    let chosen = bots.filter { names?.contains($0.name) ?? true }
+    let ids = list("--missions") { Int($0).flatMap { (0..<12).contains($0) ? $0 : nil } } ?? Array(long ? 0..<3 : 0..<12)
+    let kits = list("--kits") { Kit(rawValue: $0) } ?? [.fresh, .geared]
+    let chosen = list("--bots") { name in bots.first { $0.name == name } } ?? bots
     let json = value("--json")
-    let vigil = value("--vigil").flatMap { Int($0) } ?? 0
+    let vigil = number("--vigil") ?? 0
     let ascend = !flag("--no-ascend")
     let score = flag("--score")
+    let byPath = flag("--paths")
+    if !args.isEmpty { refuse("Unknown or unfinished option: " + args.joined(separator: " ")) }
+    // The game only starts a Long Watch on a land's Pilgrimage, and never a Heroic one.
+    if long && (kits.contains(.heroic) || ids.contains { $0 > 2 }) {
+      refuse("A Long Watch is played on missions 0 to 2 with the fresh or geared kit")
+    }
+    if count == 0 || ids.isEmpty || kits.isEmpty || chosen.isEmpty { refuse("Nothing to play") }
     let started = Date()
     var all = [Run]()
 
-    if flag("--paths") {
+    if byPath {
       all = paths(ids, kits.filter { $0 != .heroic }, seeds: seeds)
     } else if vigil > 0 {
       let jobs = ids.filter { $0 < 3 }.flatMap { id in
-        chosen.flatMap { bot in (0..<seeds).map { Job(mission: id, kit: .geared, bot: bot, seed: $0, vigil: vigil, ascend: ascend) } }
+        chosen.flatMap { bot in seeds.map { Job(mission: id, kit: .geared, bot: bot, seed: $0, vigil: vigil, ascend: ascend) } }
       }
       all = parallel(jobs)
       print("\nEndless vigil, geared, to wave \(vigil): median wave reached (\(all.count) watches)")
@@ -554,7 +623,7 @@ import Foundation
       for kit in kits {
         for id in ids where kit != .heroic || id < 9 {
           for bot in chosen {
-            for seed in 0..<seeds { jobs.append(Job(mission: id, kit: kit, bot: bot, seed: seed, long: long, ascend: ascend)) }
+            for seed in seeds { jobs.append(Job(mission: id, kit: kit, bot: bot, seed: seed, long: long, ascend: ascend)) }
           }
         }
       }
@@ -565,7 +634,7 @@ import Foundation
         for kit in kits {
           let mine = all.filter { $0.kit == kit }
           let label = (long ? "Long Watch, " : "") + kit.rawValue
-          winTable(mine, chosen.map(\.name), title: "Wins, \(label) (\(mine.count) watches, \(seeds) seeds each)")
+          winTable(mine, chosen.map(\.name), title: "Wins, \(label) (\(mine.count) watches, seeds \(seeds.lowerBound) to \(seeds.upperBound - 1))", counts: long)
           if long {
             print("\nMedian wave reached, \(label)")
             for id in Set(mine.map(\.mission)).sorted() {
@@ -619,24 +688,29 @@ import Foundation
         lands = ((each.max() ?? 0) - (each.min() ?? 0)) * 0.4
         let won = old.filter(\.won)
         // A win should cost hearts along the way, won back or not: four or more in the middle watch.
-        if !won.isEmpty { hearts = max(0, 4 - (median(won.map { Double($0.leaks.filter { $0 > 0 }.reduce(0, +)) }) ?? 0)) / 12 * 0.5 }
-        // One sitting on every land.
-        for id in ids {
-          if let m = median(won.filter { $0.mission == id }.map { $0.seconds / 60 }) {
-            minutes += (max(0, m - 24) / 24 + max(0, 15 - m) / 15) / Double(ids.count)
-          }
-        }
+        if !won.isEmpty { hearts = max(0, 4 - (median(won.map { Double($0.leaks.reduce(0, +)) }) ?? 0)) / 12 * 0.5 }
         if let first = median(won.compactMap { $0.firstElder.map(Double.init) }) {
           rite = (max(0, 18 - first) + max(0, first - 25)) / waves
         } else {
           rite = 0.25
         }
-        // No single wave should take most of the hearts.
-        let count = old.map(\.leaks.count).max() ?? 0
-        if count > 0 {
-          let lost = (0..<count).map { w in Double(old.map { $0.leaks.count > w ? max(0, $0.leaks[w]) : 0 }.reduce(0, +)) }
-          let all = lost.reduce(0, +)
-          if all > 0 { wall = max(0, (lost.max() ?? 0) / all - 0.3) }
+      }
+      for mine in [new, old] where !mine.isEmpty {
+        let cells = Double(ids.count * ([new, old].filter { !$0.isEmpty }.count))
+        for id in ids {
+          let here = mine.filter { $0.mission == id }
+          // One sitting on every land, whoever wins it.
+          if let m = median(here.filter(\.won).map { $0.seconds / 60 }) {
+            minutes += (max(0, m - 25) / 25 + max(0, 15 - m) / 15) / cells
+          }
+          // No single wave should take most of the hearts, on any land, for either Warden. The last
+          // wave is left out: its boss ends the watch at the gate by design.
+          let short = here.map { r -> Run in
+            var r = r
+            if r.leaks.count == r.waves { r.leaks.removeLast() }
+            return r
+          }
+          if let worst = Lab.wall(short) { wall += max(0, worst.share - 0.3) / cells }
         }
       }
       // A narrow defence, all height or all splash, should get past the second boss and rarely win.
@@ -644,11 +718,14 @@ import Foundation
       if !thin.isEmpty {
         narrow = max(0, rate(thin) - 0.3) + max(0, 0.5 - (median(thin.map { Double($0.wave) }) ?? 0) / waves)
       }
-      // A newcomer should see the Elder rite open before falling.
-      let novices = runs.filter { $0.bot == "Beginner" }
-      if !novices.isEmpty {
-        let reached = (median(novices.map { Double($0.wave) }) ?? 0) / waves
-        novice = (max(0, 0.4 - reached) + max(0, reached - 0.75)) * 0.5
+      // A newcomer should see the Elder rite open before falling, on the first watch they can
+      // play as much as on the last.
+      for id in ids {
+        let novices = runs.filter { $0.bot == "Beginner" && $0.kit == .fresh && $0.mission == id }
+        if !novices.isEmpty {
+          let reached = (median(novices.map { Double($0.wave) }) ?? 0) / waves
+          novice += (max(0, 0.4 - reached) + max(0, reached - 0.75)) * 0.5 / Double(ids.count)
+        }
       }
     }
   }
@@ -684,14 +761,10 @@ import Foundation
           pace += max(0, first / Double(waves) - 0.6) / Double(ids.count)
           pace += max(0, 0.5 - (median(wins.map(\.maxShare)) ?? 0)) / Double(ids.count)
         }
-        let mine = runs.filter { $0.mission == id && $0.bot != "Beginner" }
-        let waves = mine.map(\.leaks.count).max() ?? 0
-        if waves > 0 {
-          let mean = (0..<waves).map { w in
-            Double(mine.map { $0.leaks.count > w ? $0.leaks[w] : 0 }.reduce(0, +)) / Double(mine.count)
-          }
-          let road = mean.reduce(0, +) / Double(waves)
-          spikes += Double(mean.filter { $0 >= 1 && $0 > road * 2.5 }.count) / Double(waves) / Double(ids.count)
+        let mean = toll(runs.filter { $0.mission == id && $0.bot != "Beginner" })
+        if !mean.isEmpty {
+          let road = mean.reduce(0, +) / Double(mean.count)
+          spikes += Double(mean.filter { $0 >= 1 && $0 > road * 2.5 }.count) / Double(mean.count) / Double(ids.count)
         }
       }
       // No way of playing should win everything, and none should win nothing.

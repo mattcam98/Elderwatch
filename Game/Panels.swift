@@ -1595,6 +1595,7 @@ struct Panels: View {
           detail("Clear a land’s Pilgrimage to open its Long Watch in the Atlas: \(march.waves) waves on one road, a boss every \(march.bossEvery) waves and new foes every ten.")
           detail("On a Long Watch \(breach). A Siege Ram takes \(watch.toll(.ram, wave: watch.waves)).")
           detail("Foes march a little faster each wave. After the first boss they also harden: Resolve is the share of every slow, stun and push they shrug off, up to \(Int((march.gritCap * 100).rounded()))%. The foot of the field shows both. The Bellsong fills more slowly as the watch goes on.")
+          detail("Bellstrike restores \(march.mend) \(march.mend == 1 ? "heart" : "hearts") on a Long Watch, and only with its first cast of each wave. On a road it restores 2 with every cast.")
           detail("A watch that ends at the gate, held or fallen, pays for every wave held, and the Atlas keeps your best for each land. Leave or restart one and the waves held so far don’t count. Holding all \(march.waves) for the first time finds an epic rune or better.")
         }
         Rule()

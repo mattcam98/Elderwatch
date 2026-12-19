@@ -24,9 +24,12 @@ struct Unit: Codable {
   var steadyTime: Double?
   /// Where the last push left this foe. The next one can't undo all the ground gained since.
   var heldAt: Double?
-  /// How much harder an Elder's blight rots and an Elder's fire burns. Optional so older battles decode.
+  /// How much harder an Elder's blight rots and an Elder's fire burns, and the seconds each has
+  /// left. Optional so older battles decode.
   var venom: Double?
   var kindle: Double?
+  var venomFor: Double?
+  var kindleFor: Double?
   /// The highest Frost rank behind the current chill, so the field can show heavier ice. Optional so older battles decode.
   var frostRank: Int?
   /// The tag of the last tower to strike, so its kill counts towards that tower's promotion.
@@ -508,8 +511,13 @@ struct Battle: Codable {
       if units[i].chill > 0 { return react(.thermal, i, p, &events) }
       if units[i].shock > 0 { return react(.overload, i, p, &events) }
     }
-    // An Elder's fire burns hotter for as long as this burn is kept alight, and no longer.
-    units[i].kindle = units[i].burn > 0 ? edge.map { max(units[i].kindle ?? 1, $0) } ?? units[i].kindle : edge
+    // An Elder's fire burns hotter for as long as its own blow would have burned. A plain tower
+    // that keeps the fire alight after that keeps a plain fire.
+    if units[i].burn <= 0 { (units[i].kindle, units[i].kindleFor) = (nil, nil) }
+    if let edge {
+      units[i].kindle = max(units[i].kindle ?? 1, edge)
+      units[i].kindleFor = max(units[i].kindleFor ?? 0, time)
+    }
     units[i].burn = max(units[i].burn, time)
     units[i].burnDPS = max(units[i].burnDPS, dps * (p.pieces(.pyre) >= 2 ? 1.25 : 1))
   }
@@ -529,9 +537,14 @@ struct Battle: Codable {
   private mutating func blight(_ i: Int, _ add: Int, cap: Int, _ p: Profile, by share: Double? = nil) {
     guard units[i].hp > 0 else { return }
     units[i].stacks = max(units[i].stacks, min(cap, units[i].stacks + add))
-    units[i].blight = max(units[i].blight, p.rune(.thorn) == .nettle ? 6 : 4)
-    // The rot runs at the strength of whoever blighted last: an Elder's, a thorn patch's Elder, or plain.
-    units[i].venom = share ?? edge
+    let time: Double = p.rune(.thorn) == .nettle ? 6 : 4
+    units[i].blight = max(units[i].blight, time)
+    // An Elder's rot, or that of a thorn patch an Elder laid, lasts as long as its own blight
+    // would have. Plain Thorns that refresh the blight after that leave a plain rot.
+    if let share = share ?? edge {
+      units[i].venom = max(units[i].venom ?? 1, share)
+      units[i].venomFor = max(units[i].venomFor ?? 0, time)
+    }
   }
   /// The Elder's share of the blow being resolved, for fire, rot and burning ground it leaves behind.
   private var might: Double { edge ?? 1 }
@@ -701,10 +714,10 @@ struct Battle: Codable {
     cooldown = wait
     let power = (1 + focus / 100) * (vestments >= 3 ? 1.3 : 1)
     let first = !p.wears(arm.form)
-    // The plain bell mends the gate. Over forty waves that would be seventy casts, so on a Long
-    // Watch it mends once a wave.
+    // The plain bell mends the gate: two hearts a cast on a road. Over forty waves that is seventy
+    // casts, so on a Long Watch it mends less, and once a wave.
     if arm == .bell && first && !(mission.long && mended == wave) {
-      lives = min(12, lives + 2)
+      lives = min(12, lives + (mission.long ? Tuning.live.march.mend : 2))
       if mission.long { mended = wave }
     }
     if p.wears(.shard) { gold += 15 }
@@ -973,16 +986,20 @@ struct Battle: Codable {
       if units[i].burn > 0 {
         applyDamage(i, units[i].burnDPS * (units[i].kindle ?? 1) * dt, &events, delivery: .ongoing)
         units[i].burn -= dt
-        if units[i].burn <= 0 { units[i].kindle = nil }
+        if let left = units[i].kindleFor {
+          units[i].kindleFor = left - dt
+          if left <= dt || units[i].burn <= 0 { (units[i].kindle, units[i].kindleFor) = (nil, nil) }
+        }
         if units[i].hp <= 0 { continue }
       }
       if units[i].blight > 0 {
         applyDamage(i, Double(units[i].stacks) * rot * (units[i].venom ?? 1) * dt, &events, delivery: .ongoing)
         units[i].blight -= dt
-        if units[i].blight <= 0 {
-          units[i].stacks = 0
-          units[i].venom = nil
+        if let left = units[i].venomFor {
+          units[i].venomFor = left - dt
+          if left <= dt || units[i].blight <= 0 { (units[i].venom, units[i].venomFor) = (nil, nil) }
         }
+        if units[i].blight <= 0 { units[i].stacks = 0 }
         if units[i].hp <= 0 { continue }
       }
       if units[i].kind == .mender {

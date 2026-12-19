@@ -59,11 +59,12 @@ The roads are short lessons. The Long Watch is the long game they lead to: forty
 | 21–30 | Menders and Siege Rams join | Elders of other tower types |
 | 31–40 | Everything, with two kinds of champion a wave | The last boss |
 
-- **Bosses** march on waves 10, 20, 30 and 40, each tougher than the wave curve alone (×1, ×1.8, ×2.6, ×3.7). Only the last ends the watch at the gate. The first three take 4, 5 and 6 hearts, and a Siege Ram takes 4 instead of the roads' 6, so a watch can be won bloodied.
-- **Health** grows by 28% a wave, plus 0.25% times the square and 0.08% times the cube of the wave index, on a base of 0.83 of the first road's. The Abbey's foes carry 72% of that and the Deep Choir's 70%, because two gates and long lanes are harder to cover. The Deep Choir's waves are three quarters the size and its foes walk 30% faster, so its watch fits the same sitting.
-- **Haste and Resolve.** Foes walk 2.5% faster each wave, so the last wave moves at nearly twice the first. After the first boss they also harden: Resolve is the share of every slow, stun and push they shrug off, 0.6% more each wave. The field shows both. The silence of Ascension is not reduced.
-- **The Bellsong** fills more slowly as the watch goes on, by 1 / (1 + 0.14 × wave). Without the fade the growing waves called Ascension more than once a wave.
-- **Loot** rises with the watch: each ten waves raise the band by one, and bosses from wave 30 drop epic or better.
+- **Bosses** march on waves 10, 20, 30 and 40, each tougher than the wave curve alone (×1, ×1.8, ×2.6, ×3.5). Only the last ends the watch at the gate. The first three take 4, 5 and 6 hearts, and a Siege Ram takes 4 instead of the roads' 6, so a watch can be won bloodied.
+- **Health** grows by 28% a wave, plus 0.25% times the square and 0.08% times the cube of the wave index, on a base of 0.83 of the first road's. The Abbey's foes carry 69% of that and the Deep Choir's 70%, because two gates and long lanes are harder to cover. The Deep Choir's waves are 87% of the size and its foes walk 30% faster, so its watch fits the same sitting.
+- **Haste and Resolve.** Foes walk 2.7% faster each wave, so the last wave moves at twice the pace of the first. After the first boss they also harden: Resolve is the share of every slow, stun and push they shrug off, 0.6% more each wave. The field shows both. The silence of Ascension is not reduced.
+- **The bell mends less.** On a road Bellstrike restores 2 hearts with every cast. Over forty waves that is about seventy casts, enough to win a watch on healing alone, so on a Long Watch it restores 1 heart and only with the first cast of each wave.
+- **The Bellsong** fills more slowly as the watch goes on, by 1 / (1 + 0.11 × wave). Without the fade the growing waves called Ascension more than once a wave.
+- **Loot** rises with the watch. Thornvale's first ten waves drop what its Pilgrimage does; each later land starts one band richer, each ten waves raise the band by one, and bosses from wave 30 drop epic or better. Set armour starts with the second band, so a Warden with one road cleared does not find it on wave 10.
 
 ### Champions
 
@@ -100,13 +101,13 @@ A fifth aim, Weak, picks the foe with the least health and shield left in reach.
 |---|---:|---:|---|
 | First watch held on a land | 45 | 24 | Epic or better |
 | Held again | 18 | 12 | Rare or better |
-| Fallen | Half the waves held, up to 15 | A quarter, up to 8 | Rare or better from 20 waves |
+| Fallen | Half the waves held, up to 15 | A quarter, up to 8 | From 20 waves, one watch in two finds a rare or better |
 
 The Atlas keeps the best on each land. A watch that is left or restarted before it ends pays nothing and sets no record, and the app says so before leaving.
 
 ### How it was tuned
 
-Every number above is a default in [Core/Tuning.swift](../Core/Tuning.swift). They were searched with `Tools/tune.py` against the lab's Long Watch score and confirmed over four seeds a bot on every land. [The Long Watch sweep](Balance.md#the-long-watch--19-december-2026) has the tables.
+Every number above is a default in [Core/Tuning.swift](../Core/Tuning.swift). They were searched with `Tools/tune.py` against the lab's Long Watch score on one set of seeds, chosen on a second and reported on a third. In the lab a Warden from the end of the campaign holds a watch about 7 times in 10 with a rounded defence, and one who has only just opened it about 1 time in 6, never on Thornvale: the first watch is a goal to come back to. [The Long Watch sweep](Balance.md#the-long-watch--19-december-2026) has the tables and what they miss.
 
 ## Towers and the roster
 
