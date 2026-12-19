@@ -103,6 +103,16 @@ struct WatchView: View {
     if let t = game.pick { return t.hint + " Tap to build." }
     if let (i, path) = game.armed, b.forts.indices.contains(i) {
       let f = b.forts[i]
+      if path == Game.rite {
+        let boons = Tuning.live.march.elderBoons
+        switch b.rite(i) {
+        case .needsPath: return "Elder rite • finish a path first"
+        case .early(let wave): return "Elder rite • opens at wave \(wave)"
+        case .rival: return "Another \(f.kind.name) is your Elder • one per tower type"
+        case .taken: return "Elder • " + boons
+        default: return boons + " • one Elder per tower type"
+        }
+      }
       if let next = f.next(path) {
         return f.locks(path) ? next.perk + " Caps \(f.kind.pathNames[1 - path]) at rank 1." : next.perk
       }
@@ -117,7 +127,13 @@ struct WatchView: View {
     if b.phase == .ready && b.wave == 0 && b.gold >= 45 {
       return "Tap a tower to upgrade it"
     }
-    return b.preview
+    // A Long Watch names its elite on a second line, which has its own row below.
+    return b.preview.components(separatedBy: "\n")[0]
+  }
+  /// What the foes of the wave at hand have gained: the one being fought, or the next between waves.
+  private var pressure: (haste: Int, grit: Int) {
+    guard b.mission.long else { return (0, 0) }
+    return (Int(((b.mission.haste(at: b.next) - 1) * 100).rounded()), Int((b.mission.grit(at: b.next) * 100).rounded()))
   }
 
   var body: some View {
@@ -127,7 +143,7 @@ struct WatchView: View {
       let tabPage = game.page.map(\.isTab) ?? false
       VStack(spacing: 0) {
         ZStack {
-          battle(compact, deck: deck)
+          battle(compact, deck: deck, narrow: geo.size.width < 420)
           // Tab pages cover the battle and deck but leave the tab bar in place.
           // Only opening or closing the tab layer fades; tab to tab swaps at once, since a
           // crossfade between two opaque pages lets the battle show through at the midpoint.
@@ -159,28 +175,32 @@ struct WatchView: View {
     }
   }
 
-  func battle(_ compact: Bool, deck: CGFloat) -> some View {
+  func battle(_ compact: Bool, deck: CGFloat, narrow: Bool) -> some View {
       VStack(spacing: 0) {
         header(compact)
         field
         VStack(spacing: 6) {
-          HStack(spacing: 6) {
-            if b.phase == .ready && !b.forts.isEmpty && game.selected == nil && game.pick == nil && game.note.isEmpty {
-              Art(b.incoming.art).frame(width: 22, height: 20)
-            }
-            if let fort = selected, game.armed == nil, game.note.isEmpty || game.isAnnouncement {
-              attackStats(fort)
-            } else {
-              if showingDiscovery { Mark("level", 17) }
-              Text(info).lineLimit(1).minimumScaleFactor(0.72).font(.hud)
-                .foregroundStyle(showingDiscovery ? Color.gold : Color.paper)
-                .id(info)
-                .transition(game.reducedMotion ? .identity : .opacity)
-            }
-          }.frame(height: 20)
-          .animation(game.reducedMotion ? nil : .easeOut(duration: 0.16), value: showingDiscovery)
+          VStack(spacing: 1) {
+            HStack(spacing: 6) {
+              if b.phase == .ready && !b.forts.isEmpty && game.selected == nil && game.pick == nil && game.note.isEmpty {
+                Art(b.incoming.art).frame(width: 22, height: 20)
+              }
+              if let fort = selected, game.armed == nil, game.note.isEmpty || game.isAnnouncement {
+                attackStats(fort)
+              } else {
+                if showingDiscovery { Mark("level", 17) }
+                Text(info).lineLimit(1).minimumScaleFactor(0.72).font(.hud)
+                  .foregroundStyle(showingDiscovery ? Color.gold : Color.paper)
+                  .id(info)
+                  .transition(game.reducedMotion ? .identity : .opacity)
+              }
+            }.frame(height: 20)
+            .animation(game.reducedMotion ? nil : .easeOut(duration: 0.16), value: showingDiscovery)
+            // A Long Watch keeps a second row throughout, so the field never changes size mid-watch.
+            if b.mission.long { omen.frame(height: 17) }
+          }
           Group {
-            if let i = game.selected, let fort = selected { management(i, fort) } else { shop(compact) }
+            if let i = game.selected, let fort = selected { management(i, fort, narrow: narrow) } else { shop(compact) }
           }.frame(height: deck)
           actions
         }
@@ -193,6 +213,51 @@ struct WatchView: View {
       .dynamicTypeSize(...DynamicTypeSize.large)
   }
 
+  /// The mode and wave under the land's name, with the gold just paid or the gear found beside it:
+  /// in full, with only the figures, with the mode's name shortened too, or (`brief` nil) on its own.
+  func waveLine(brief: Bool?, short: Bool = false) -> some View {
+    let full = b.mission.hard ? "HEROIC  •  \(b.next) / \(b.mission.waves)" : b.mission.sandbox ? "TRAINING  •  \(b.next)" : b.mission.vigil ? "VIGIL  •  \(b.next)" : b.mission.long ? "LONG WATCH  •  \(b.next) / \(b.mission.waves)" : "WAVE  \(b.next) / \(b.mission.waves)"
+    return HStack(spacing: 6) {
+      // Shortened, it is still read out in full.
+      Text(short && b.mission.long ? String(full.dropFirst(5)) : full)
+        .tracking(1.4)
+        .accessibilityLabel(full)
+      if let brief {
+        if let gold = game.income {
+          Text(brief ? "+\(gold)" : "+\(gold) gold").foregroundStyle(Color.seaGlass)
+            .accessibilityLabel("+\(gold) gold")
+        } else if let found = b.found, let best = found.map(\.rarity).max() {
+          // Gear found this watch, in the colour of the best piece. It is kept even if the gate falls.
+          HStack(spacing: 2) {
+            if brief { Mark("forge", 12) }
+            Text(brief ? "\(found.count)" : "\(found.count) found").foregroundStyle(best.colour)
+          }
+          .accessibilityElement(children: .ignore)
+          .accessibilityLabel("\(found.count) gear found")
+        }
+      }
+    }
+    .lineLimit(1).fixedSize()
+  }
+
+  /// The second preview row of a Long Watch: the champion marching in the wave, marked with the colour
+  /// of its ring on the field, or what the watch still holds in store.
+  @ViewBuilder var omen: some View {
+    let m = Tuning.live.march
+    let ahead = (b.next < m.elderWave ? "Elder rite from wave \(m.elderWave)" : "Elder rite open")
+      + " • champions from wave \(m.eliteWave)"
+    HStack(spacing: 5) {
+      let elites = b.mission.elites(b.next)
+      ForEach(elites, id: \.self) { EliteRing(trait: $0, size: 11) }
+      // One elite has room for its hint. The last ten waves field two, named side by side.
+      Text(elites.isEmpty ? ahead : elites.count == 1 ? elites[0].hint : elites.map(\.name).joined(separator: " and "))
+    }
+    .font(.detail).foregroundStyle(Color.mist).lineLimit(1).minimumScaleFactor(0.7)
+    .accessibilityElement(children: .ignore)
+    .accessibilityIdentifier("omen")
+    .accessibilityLabel(b.preview.components(separatedBy: "\n").dropFirst().first ?? ahead)
+  }
+
   func header(_ compact: Bool) -> some View {
     HStack(spacing: 6) {
       Button {
@@ -203,16 +268,13 @@ struct WatchView: View {
             Text(b.mission.place).font(.watchTitle).tracking(0.4)
             Mark("down", 12)
           }
-          HStack(spacing: 6) {
-            Text(b.mission.hard ? "HEROIC  •  \(b.next) / \(b.mission.waves)" : b.mission.sandbox ? "TRAINING  •  \(b.next)" : b.mission.vigil ? "VIGIL  •  \(b.next)" : "WAVE  \(b.next) / \(b.mission.waves)")
-              .tracking(1.4)
-            if let gold = game.income {
-              Text("+\(gold) gold").foregroundStyle(Color.seaGlass)
-            } else if let found = b.found, let best = found.map(\.rarity).max() {
-              // Gear found this watch, in the colour of the best piece. It is kept even if the gate falls.
-              Text("\(found.count) found").foregroundStyle(best.colour)
-                .accessibilityLabel("\(found.count) gear found")
-            }
+          // The wave count never clips. Where income or finds would crowd it, they shrink to a bare
+          // figure, then the mode's name shortens, and at the last they give way.
+          ViewThatFits(in: .horizontal) {
+            waveLine(brief: false)
+            waveLine(brief: true)
+            waveLine(brief: true, short: true)
+            waveLine(brief: nil)
           }.font(.tag).foregroundStyle(Color.brass)
         }.frame(maxWidth: .infinity, alignment: .leading).frame(minHeight: 44)
       }
@@ -225,12 +287,12 @@ struct WatchView: View {
         .accessibilityElement(children: .ignore).accessibilityLabel(
           "\(b.lives) health, \(b.gold) gold")
       Button {
-        game.speed = game.speed == 1 ? 2 : 1
+        game.speed = game.speed % Game.topSpeed + 1
         game.feedback()
         game.refresh()
       } label: {
         Text("\(game.speed)×").font(.counter).frame(width: 44, height: 44).plaque(
-          game.speed == 2)
+          game.speed > 1)
       }.accessibilityLabel("Speed \(game.speed) times")
       Button {
         game.show(.options)
@@ -279,12 +341,13 @@ struct WatchView: View {
             .contentShape(Rectangle())
         }
         .accessibilityIdentifier("tower-\(i)")
-        .accessibilityLabel("\(f.kind.name), ranks \(f.ranks[0]) and \(f.ranks[1])")
+        .accessibilityLabel("\(f.kind.name), ranks \(f.ranks[0]) and \(f.ranks[1])" + (f.isElder ? ", Elder" : ""))
         .position(x: (f.at.x + ox) * sx, y: (f.at.y + oy - 30) * sy)
         .allowsHitTesting(game.pick == nil)
       }
     }
     .overlay(alignment: .top) { bossBar.allowsHitTesting(false) }
+    .overlay(alignment: .bottom) { hardening.allowsHitTesting(false) }
     .overlay(alignment: .topTrailing) { chainCounter.allowsHitTesting(false) }
     .overlay(alignment: .bottomTrailing) { bellsong }
     .clipped()
@@ -342,6 +405,32 @@ struct WatchView: View {
       .accessibilityElement(children: .ignore)
       .accessibilityLabel("\(name), \(Int(health * 100))% health\(boss.reeling > 0 ? ", broken" : "")")
       .transition(.opacity)
+    }
+  }
+
+  /// Late in a Long Watch foes march faster and shrug off part of every slow, stun and push.
+  /// One line says by how much, so weakening control has a visible cause.
+  @ViewBuilder var hardening: some View {
+    let (haste, grit) = pressure
+    if haste > 0 || grit > 0 {
+      // The chip stands at the foot of the field, clear of every portal, the boss plate, the chain
+      // count and the bell: in the left corner, or between the gates where a gate stands there.
+      let corner = b.mission.land.layout.gatehouses.allSatisfy { $0.x > Layout.width * 0.4 }
+      VStack(alignment: .leading, spacing: 0) {
+        if haste > 0 { Text("HASTE +\(haste)%") }
+        if grit > 0 { Text("RESOLVE \(grit)%") }
+      }
+      .font(.tag).tracking(1).foregroundStyle(Color.paper).fixedSize()
+      .padding(.horizontal, 8).padding(.vertical, 4)
+      .background(Color.ink.opacity(0.8), in: RoundedRectangle(cornerRadius: 8))
+      .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.line))
+      .padding(.horizontal, 10).padding(.bottom, 8)
+      .frame(maxWidth: .infinity, alignment: corner ? .leading : .center)
+      .accessibilityElement(children: .ignore)
+      .accessibilityIdentifier("pressure")
+      .accessibilityLabel(
+        (haste > 0 ? "Foes march \(haste)% faster. " : "")
+          + (grit > 0 ? "They resist \(grit)% of slows, stuns and pushback." : ""))
     }
   }
 
@@ -455,9 +544,16 @@ struct WatchView: View {
     .accessibilityLabel("\(fort.kind.name), \(hit)% hit chance, \(crit)% critical chance on hit, \(power)% critical damage")
   }
 
-  func management(_ i: Int, _ f: Fort) -> some View {
-    HStack(spacing: 6) {
+  func management(_ i: Int, _ f: Fort, narrow: Bool) -> some View {
+    let rite = b.rite(i)
+    // The rite stands beside Aim and Sell. On narrower phones the small buttons give up a little
+    // width, so the two paths stay readable.
+    let tight = rite != .closed && f.kind.aims && narrow
+    // Never under 44 points, the smallest comfortable target.
+    let side: CGFloat = tight ? 46 : 58
+    return HStack(spacing: 6) {
       ForEach(0..<2, id: \.self) { path in pathButton(i, f, path) }
+      if rite != .closed { riteButton(i, f, rite, width: side) }
       if f.kind.aims {
         Button {
           let next = (f.aim.rawValue + 1) % Aim.allCases.count
@@ -469,7 +565,7 @@ struct WatchView: View {
             Text("Aim")
             Text(f.aim.name).foregroundStyle(Color.gold)
           }
-          .frame(width: 58).frame(maxHeight: .infinity).plaque()
+          .frame(width: side).frame(maxHeight: .infinity).plaque()
         }.accessibilityLabel("Aim \(f.aim.name)")
       }
       Button {
@@ -479,7 +575,7 @@ struct WatchView: View {
           Text("Sell")
           Text("+\(b.refund(f, p))").foregroundStyle(Color.gold)
         }
-        .frame(width: 58).frame(maxHeight: .infinity).plaque()
+        .frame(width: side).frame(maxHeight: .infinity).plaque()
       }
       Button {
         game.select(nil)
@@ -487,6 +583,65 @@ struct WatchView: View {
         Mark("close").frame(width: 44).frame(maxHeight: .infinity).plaque()
       }.accessibilityLabel("Close tower")
     }.font(.hud).lineLimit(1).minimumScaleFactor(0.7)
+  }
+  /// The Elder rite, bought like an upgrade: one tap reads it, a second pays. Before it can be
+  /// bought it says what it waits for; once taken it shows what the Elder gained.
+  func riteButton(_ i: Int, _ f: Fort, _ rite: Battle.Rite, width: CGFloat) -> some View {
+    let armed = game.armed?.0 == i && game.armed?.1 == Game.rite
+    let boons = Tuning.live.march.elderBoons.replacingOccurrences(of: " • ", with: ", ")
+    var price: Int?
+    var label = "Elder rite", hint = "Explain the rite"
+    switch rite {
+    case .taken:
+      label = "Elder rite, taken. " + boons
+      hint = "Show what the Elder gained"
+    case .needsPath: label += ", needs a finished path"
+    case .early(let wave): label += ", opens at wave \(wave)"
+    case .rival: label += ", another \(f.kind.name) is already Elder"
+    case .poor(let cost):
+      price = cost
+      label += ", \(cost) gold, \(cost - b.gold) more needed. " + boons
+      hint = "Preview the rite"
+    case .ready(let cost):
+      price = cost
+      label += ", \(cost) gold. " + boons
+      hint = armed ? "Buy the rite" : "Preview the rite"
+    case .closed: break
+    }
+    let ready = price.map { b.gold >= $0 } ?? false
+    return Button {
+      game.ordain(i)
+    } label: {
+      VStack(spacing: 2) {
+        // Armed, the button reads as the purchase it will make; the line above it says what for.
+        Text(armed && ready ? "Buy" : "Elder")
+          .foregroundStyle(rite == .taken ? Color.gold : ready ? Color.paper : Color.mist)
+        Group {
+          if let price {
+            HStack(spacing: 2) {
+              Mark("coin", 13)
+              Text("\(price)")
+            }
+          } else if rite == .taken {
+            Mark("checked", 16)
+          } else if case .early(let wave) = rite {
+            Text("Wave \(wave)")
+          } else if rite == .needsPath {
+            Text("Rank 3")
+          } else {
+            Mark("lock", 15).opacity(0.7)
+          }
+        }
+        .foregroundStyle(price == nil ? Color.mist : ready ? Color.gold : .emberRed)
+        .frame(height: 18)
+      }
+      .lineLimit(1).minimumScaleFactor(0.8)
+      .frame(width: width).frame(maxHeight: .infinity).plaque(armed)
+    }
+    .accessibilityIdentifier("elder-rite")
+    .accessibilityLabel(label)
+    .accessibilityHint(hint)
+    .buttonStyle(PanelButton())
   }
   func pathButton(_ i: Int, _ f: Fort, _ path: Int) -> some View {
     let next = f.next(path)
@@ -630,5 +785,13 @@ struct WatchView: View {
       .contentShape(Rectangle())
     }
     .accessibilityAddTraits(on ? .isSelected : [])
+  }
+}
+
+extension Tuning.March {
+  /// What the Elder rite grants, read from the numbers in force.
+  var elderBoons: String {
+    func percent(_ factor: Double) -> Int { Int(((factor - 1) * 100).rounded()) }
+    return "+\(percent(elderMight))% damage • +\(percent(elderReach))% reach • \(percent(elderHaste))% faster"
   }
 }

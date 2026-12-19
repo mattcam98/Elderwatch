@@ -2,6 +2,36 @@
 
 Built with Xcode 27.2 on Apple silicon. The selected simulator was iPhone 17 with iOS 27.0. Verification used local debug and unsigned device builds. No Apple account, production signing key or external distribution was used.
 
+## The Long Watch, champions and the Elder rite • 19 December 2026
+
+What was run, on the Mac (M1 Pro, Swift 6.4) and the iPhone 17e simulator, and what it showed.
+
+| Check | Result |
+|---|---|
+| `Tools/check.sh` before any change | Exit 0. Kept as the baseline |
+| `Tools/check.sh` after the last change | Exit 0, 3 min 53 s. Every line the baseline printed is printed again unchanged; the only new lines are the March suite's. Bench 0.101 ms mean a step, as before |
+| `Tools/same.sh HEAD 40000` | 108 scripted battles (roads, delves, Heroic roads, vigils and training yards with four rune sets) end in the same state to the bit on the last commit's rules and the working copy |
+| [Tests/March.swift](../Tests/March.swift) | Passes in debug and optimised builds. A whole forty-wave watch played twice ends identically to the byte; 25 further debug runs of the suite passed |
+| `Tools/lab.sh --long --runs 4` | 192 watches, no stalled wave, score 0.29 against 1.73 for the first-guess numbers. [Tables](Balance.md#the-long-watch--19-december-2026) |
+| `Tools/lab.sh --runs 3 --kits fresh,geared` and `--paths` | 576 and 936 watches on the roads, no stalled wave. Reports only |
+| `xcodebuild ... build`, Debug, simulator | Succeeded, no warnings from the game's sources |
+| `xcodebuild test -only-testing:ElderwatchUITests/WatchTests` | 11 tests, 0 failures, 649 s, in one run after the last edit. Five are new: a Long Watch at wave 20 with the Elder rite read, bought and refused; the Atlas rows; champions at wave 35 and the codex; the Haste and Resolve chip on all three lands; a watch that survives termination and relaunch |
+
+Screens looked at, from the UI tests' attachments: the Atlas rows, the HUD at waves 20, 30 and 35 on each land, the two-champion preview row, each state of the rite button (too early, needs a path, ready, armed, too poor, taken, held by another), the leave sheet with its forfeit warning, the champions in the codex, the field guide's Long Watch topic and a restored watch after relaunch.
+
+Two independent reviews read the rules diff and the app diff without the author's notes, and a third read the fixes and the lab. Their findings and the fixes are listed in [Progress](Progress.md#what-the-reviews-found-and-what-changed).
+
+### Not verified
+
+- **A device.** Nothing in this pass ran on a phone. 3× speed, the champion rings and the Elder crown have not been profiled; `-stress` still measures 2× without them. The sprites are drawn from the existing pre-rendered textures, with no new shape or glow nodes.
+- **Human play.** The Long Watch numbers come from bots. No person has played forty waves of it.
+- **The held and fallen report screens** of a Long Watch, and the Held mark on an Atlas row, were read as code but not reached in a UI test: a full watch is 20 minutes of combat.
+- **Reduce Motion and battery saver** paths for the new visuals were read, not run.
+- **A phone narrower than 390 points.** None is installed. The tower row with the rite button is tight at 390.
+- **Optuna.** It is not installed here, so `Tools/tune.py` ran its built-in search throughout.
+- **One unexplained failure.** A single debug build of the March suite failed its replay check five times running; a rebuild from the same sources passed, as did 25 more runs. The check now names the first field that differs.
+- A momentary overlap that predates this pass shows in two screenshots: the red "Boss approaches" callout crosses the boss's name plate for a second as the boss enters.
+
 ## Frost ice on chilled foes • 17 December 2026
 
 Made on a Windows 11 PC with Swift 6.4 for Windows (Foundation only) and Blender 5.2. No Mac, simulator or device was available.

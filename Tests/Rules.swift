@@ -616,7 +616,7 @@ import Foundation
     let reset = try JSONDecoder().decode(Campaign.self, from: JSONSerialization.data(withJSONObject: invalid))
     precondition(reset.battle.mission.hard && reset.battle.forts.isEmpty && reset.profile.ore == hero.profile.ore)
     precondition(reset.haul == nil && reset.reward.isEmpty)
-    invalid["version"] = 4
+    invalid["version"] = Campaign.format + 1
     let future = try JSONSerialization.data(withJSONObject: invalid)
     precondition((try? JSONDecoder().decode(Campaign.self, from: future)) == nil)
     // Profiles written before the ledger existed still decode.
@@ -640,7 +640,7 @@ import Foundation
     json["version"] = 1
     let migrated = try JSONDecoder().decode(
       Campaign.self, from: JSONSerialization.data(withJSONObject: json))
-    precondition(migrated.version == 3 && migrated.profile.ore == 77)
+    precondition(migrated.version == Campaign.format && migrated.profile.ore == 77)
     precondition(migrated.battle.mission.id == 4 && migrated.battle.forts.isEmpty && migrated.battle.gold == 140)
     // A Siege Ram breaks into four wolves where it falls, and shrugs off stuns and pushback.
     let (rammed, rammedFx) = arena(.kiln, [0, 2], kinds: [.ram], steps: 2) { $0.hp = 1 }
@@ -884,7 +884,7 @@ import Foundation
     // Migration runs once: the next load keeps the gear as saved.
     let again = try JSONDecoder().decode(Campaign.self, from: JSONEncoder().encode(
       try JSONDecoder().decode(Campaign.self, from: JSONSerialization.data(withJSONObject: json))))
-    precondition(again.profile.armory.worn == g.worn && again.version == 3)
+    precondition(again.profile.armory.worn == g.worn && again.version == Campaign.format)
 
     // A version 3 save from before the single Warden stored a heritage. It loads, and the skill
     // still follows the equipped weapon, not the old heritage.

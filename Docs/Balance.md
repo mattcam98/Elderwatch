@@ -1,5 +1,103 @@
 # Balance sweep
 
+## The Long Watch • 19 December 2026
+
+The nine roads, three delves, Heroic roads and vigils did not move in this pass: every line `Tools/check.sh` printed before the change is printed again after it (fresh wins by build still 9, 1, 4, 9, 9, 10, 8), and `Tools/same.sh` finds 108 scripted battles ending in the same state to the bit on the last commit's rules and on these.
+
+The Long Watch was tuned with the lab (`Tools/lab.sh --long`), which plays bots rather than fixed scripts. A bot places by lane coverage with seeded jitter, buys between waves and during them, casts, ascends and takes the Elder rite. Six stand for ways of playing a long game; Spam and Beginner mark the floor.
+
+| Bot | Plays |
+|---|---|
+| Bell, Bow, Staff | A rounded defence led by each of the Warden's three weapons |
+| Economy | Tithes first, then a rounded defence |
+| Rush | One tower to a finished path and the rite as fast as gold allows |
+| Splash | Ember and Belfry only |
+| Spam | Cheap towers, no upgrades |
+| Beginner | Random towers, random upgrades, no casting discipline |
+
+Two kits: fresh is a Warden on the day the watch opens on that land, geared is the end of the campaign with runes and a full set.
+
+### Score
+
+`--score` reduces a run of watches to nine distances from target, summed. Lower is better.
+
+| Term | Target |
+|---|---|
+| fresh | Rounded bots win 3 watches in 10 the day it opens |
+| geared | Rounded bots win 7 in 10 from the end of the campaign |
+| lands | The three lands' geared win rates stay close |
+| hearts | A winning watch loses four hearts or more along the way |
+| narrow | Rush and Splash get past the second boss and rarely win |
+| novice | Beginner reaches between wave 16 and wave 30 |
+| minutes | A winning watch takes 15 to 24 minutes of combat at 1× on every land |
+| wall | No single wave takes more than 30% of all hearts lost |
+| rite | The first Elder of a winning watch stands between wave 18 and wave 25 |
+
+### Search
+
+The first-guess numbers scored 1.73: every rounded bot won every watch without losing a heart. Three things had to change in the rules before any set of numbers could score well, and each was found by reading the lab's output, not by the search:
+
+- **Health alone only made waves longer.** A probe counted 54 Ascensions in 40 waves. Late haste, Resolve and the Bellsong fade were added so late waves press the gate.
+- **Outcomes were all or nothing.** Every boss took all twelve hearts, as on the roads, and two Siege Rams at six apiece did the same, so a watch was either flawless or over. Bosses before the last now take 4, 5 and 6, and a ram takes 4.
+- **Siege waves always met Veiled champions**, because formations repeat every twelve waves and four champions took turns every four. The order now slips a place every fourth wave.
+
+`Tools/tune.py long` then searched seventeen numbers with its built-in seeded search (Optuna was not installed): 60 trials at two seeds, 40 more from the best after the toll change, then hand trials on the Abbey and the Deep Choir at four seeds once an independent review had changed how Elders and Resolve work. Watches are chaotic at this sample size (the same bot can go from two wins in three to none when a land's health drops 8%), so the last step was rounding to plain numbers and confirming, not chasing the third decimal.
+
+### Result
+
+`Tools/lab.sh --long --runs 4`, 192 watches, score 0.29.
+
+| | Thornvale | Cinder Abbey | Deep Choir |
+|---|---:|---:|---:|
+| Fresh wins: Bell, Bow, Staff, Economy | 75%, 0%, 0%, 0% | 50%, 0%, 0%, 50% | 75%, 25%, 50%, 0% |
+| Geared wins: Bell, Bow, Staff, Economy | 100%, 100%, 100%, 100% | 50%, 25%, 100%, 0% | 100%, 50%, 100%, 25% |
+| Rush, Splash, Spam, Beginner wins | 0% | 0% | 0% |
+| Median wave reached, fresh: Rush, Splash, Beginner | 28, 19, 12 | 29, 23, 28 | 26, 20, 26 |
+| Minutes of combat at 1×, fresh and geared wins | 23.8, 21.1 | 18.8, 20.1 | 25.7, 24.0 |
+| First finished path, wave | 19 | 12 to 19 | 21 to 22 |
+| First Elder, wave | 22 to 23 | 20 to 22 | 24 to 25 |
+| Share of combat with a finished tower | 61 to 62% | 66 to 81% | 55% |
+
+Against the brief's table:
+
+| Target | Result |
+|---|---|
+| 40 to 50 waves, a boss on 10 and every 10 | 40 waves, bosses on 10, 20, 30, 40 |
+| 15 to 25 minutes | 18.8 to 25.7 minutes of combat at 1×, less at 2× and 3× |
+| First upgrade on wave 2 to 3 | Wave 1: the bots buy a first rank as soon as the opening gold allows. Not changed, since the opening is shared with the roads |
+| First specialisation on wave 6 to 10 | Wave 2 to 3 for these bots, which build tall. The path commit is cheap by design on the roads; the Long Watch did not move it |
+| First maximum rank on wave 20 to 25 | Wave 19 to 22 for a first finished path, 20 to 25 for a first Elder |
+| At least 30% of play at maximum rank | 55 to 81% of combat with a finished path |
+| Speeds 1×, 2×, 3× | Added |
+| Endless after victory | The endless vigil already exists and is unchanged |
+
+What the table does not show:
+
+- **Cinder Abbey is the hardest watch.** Geared Economy never held it and Bow held it once in four. Its foes already carry 72% of Thornvale's health. Lowering it further made fresh results swing between bots without a clear gain, so it stays, and it is the first thing to recheck with human play.
+- **Fresh wins come mostly from the bell.** On the day it opens, the Bell bot holds most watches and the others few. Its skill restores hearts and stuns, which a long game rewards. That is one bot's habits as much as the weapon, and it is not a measured human win rate.
+- **A finished path arrives early on the Abbey** (wave 12 in fresh wins) because the one fresh bot that wins there is Economy, which saves.
+- These are bots. They do not reposition, sell or adapt to the champion a preview names.
+
+### What the lab says about the roads
+
+`Tools/lab.sh --runs 3 --kits fresh,geared` plays the same bots on the nine roads and three delves, and `--paths` audits upgrade paths. Both are reports, not gates; the gates for the roads remain the tables below. Nothing on the roads was changed in response, because every change there has to go back through those tables.
+
+- **Roads are generous to a bot that ascends.** Over 288 watches a kit, every rounded bot won every road fresh and geared, Rush 94 and 97%, Beginner 75 and 86%, Spam 8%. The scripted builds below never ascend, which is why their tables are tighter. Spam falls on wave 5, to the first Shades.
+- **Four paths trail.** Each path led a mixed defence and was rushed to rank 3 over 936 watches:
+
+| Tower | Path | Wins | Hearts left | Kills per 100 gold |
+|---|---|---:|---:|---:|
+| Archer | Marksman, Volley | 97%, 67% | 11.6, 7.5 | 22.4, 19.9 |
+| Ember | Pyre, Siege | 96%, 90% | 11.5, 10.8 | 12.2, 13.3 |
+| Frost | Rime, Glacier | 93%, 96% | 11.2, 11.5 | 17.4, 11.3 |
+| Storm | Tempest, Conduit | 95%, 92% | 11.3, 11.0 | 13.5, 11.7 |
+| Dawn | Judgement, Beacon | 100%, 78% | 12.0, 9.4 | 13.4, 4.9 |
+| Thorn | Blight, Briar | 73%, 90% | 8.3, 10.0 | 4.0, 4.9 |
+| Ballista | Piercer, Winch | 98%, 100% | 11.7, 12.0 | 18.6, 20.6 |
+| Belfry | Carillon, Knell | 53%, 67% | 5.8, 7.9 | 8.6, 9.5 |
+
+  Volley trails Marksman by 31 points, and both Belfry paths and Thorn's Blight sit well under the rest when asked to lead. Beacon, Carillon and Tithe-style paths are support, so a low kill count is expected of them; the win rates are the signal. These are the first candidates for a road pass.
+
 ## High ground removed • 17 December 2026
 
 With the rises gone, the placement AI builds in new spots. Beacon became flawless on every Heroic road, which breaks the dominance guard. Tithe now pays 40 between waves instead of 45; Beacon drops a life on one Heroic road again (flawless 9 → 8) and every other table is unchanged. Trials that cut Dawn damage to 30 or 31, Inspire to 13% or 14%, Tithe to 35, or Revelation's range bonus did not clear the guard.

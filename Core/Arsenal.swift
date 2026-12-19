@@ -12,10 +12,11 @@ enum Tower: String, Codable, CaseIterable {
   case thorn, ballista, belfry
   var index: Int { Self.allCases.firstIndex(of: self)! }
   var name: String { ["Archer", "Ember", "Frost", "Storm", "Dawn", "Thorn", "Ballista", "Belfry"][index] }
-  var cost: Int { [45, 65, 55, 75, 70, 55, 75, 60][index] }
-  var range: Double { [290, 250, 205, 265, 320, 245, 370, 195][index] }
-  var delay: Double { [0.55, 1.6, 1.25, 1.3, 1.75, 0.85, 1.8, 2.5][index] }
-  var damage: Double { [12, 26, 7, 19, 32, 6, 36, 12][index] }
+  // Costs and combat numbers live in Tuning, so a balance search can vary them.
+  var cost: Int { Tuning.live.towers[index].cost }
+  var range: Double { Tuning.live.towers[index].range }
+  var delay: Double { Tuning.live.towers[index].delay }
+  var damage: Double { Tuning.live.towers[index].damage }
   /// Seconds a shot spends in the air. The field animates it over the same time, so blows land on contact.
   func flight(_ from: Point, _ to: Point) -> Double {
     switch self {
@@ -27,8 +28,8 @@ enum Tower: String, Codable, CaseIterable {
     }
   }
   /// Percentages apply to each direct target of the basic attack.
-  var hitChance: Int { [96, 100, 100, 100, 98, 100, 92, 100][index] }
-  var critChance: Int { [8, 8, 5, 7, 10, 6, 12, 4][index] }
+  var hitChance: Int { Tuning.live.towers[index].hit }
+  var critChance: Int { Tuning.live.towers[index].crit }
   /// Frost and the Belfry pulse around themselves and never aim.
   var aims: Bool { self != .rime && self != .belfry }
   /// Road it unlocks on, for towers that start locked.
@@ -57,7 +58,19 @@ enum Tower: String, Codable, CaseIterable {
      ["Judgement", "Beacon"], ["Blight", "Briar"], ["Piercer", "Winch"], ["Carillon", "Knell"]][index]
   }
   /// Two paths of three ranks. Only one path may go beyond rank 1.
-  var upgrades: [[Upgrade]] {
+  var upgrades: [[Upgrade]] { Self.priced[index] }
+  /// Every tower's upgrades at the costs in force.
+  nonisolated(unsafe) static var priced = price()
+  static func price() -> [[[Upgrade]]] {
+    allCases.map { t in
+      let costs = Tuning.live.towers[t.index].upgrades
+      return t.sheet.enumerated().map { path, ranks in
+        ranks.enumerated().map { rank, u in Upgrade(name: u.name, perk: u.perk, cost: costs[path][rank]) }
+      }
+    }
+  }
+  /// Names, perks and the costs the game ships with.
+  var sheet: [[Upgrade]] {
     switch self {
     case .archer:
       return [
@@ -169,7 +182,9 @@ enum Tower: String, Codable, CaseIterable {
 
 enum Aim: Int, Codable, CaseIterable {
   case first, last, strong, close
-  var name: String { ["First", "Last", "Strong", "Close"][rawValue] }
+  /// The foe with the least health left: finish the wounded before they reach a Mender.
+  case weak
+  var name: String { ["First", "Last", "Strong", "Close", "Weak"][rawValue] }
 }
 
 enum AttackResult: Equatable {
@@ -205,6 +220,9 @@ struct Fort: Codable {
   /// Foes this tower has felled. Kills promote it. Optional so older saves decode.
   var slain: Int?
   var kills: Int { slain ?? 0 }
+  /// Raised by the Elder rite in a Long Watch. Optional so older saves decode.
+  var elder: Bool?
+  var isElder: Bool { elder == true }
   /// Kills for Veteran, Elite and Legend.
   static let promotions = [20, 60, 150]
   static let titles = ["Recruit", "Veteran", "Elite", "Legend"]

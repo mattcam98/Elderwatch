@@ -17,6 +17,7 @@
 		0C027411099A28DF42A977B9 /* mark-unlock.png in Resources */ = {isa = PBXBuildFile; fileRef = BBDFB25864A5B7026C8D551C /* mark-unlock.png */; };
 		0E80A91F7E2B77077C44AA6B /* mark-rune-halo.png in Resources */ = {isa = PBXBuildFile; fileRef = B5AC355F348C1140EDD0AEC6 /* mark-rune-halo.png */; };
 		10C6B469F94B91E3460B7322 /* Loot.swift in Sources */ = {isa = PBXBuildFile; fileRef = B34CAA9898C343478A36718D /* Loot.swift */; };
+		2BA259726D78B85C47FE00F6 /* Tuning.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3DD16EE18A4B5C67FA85B12 /* Tuning.swift */; };
 		63F48E7A73591931FEB3AA9A /* Gear.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2526D86394630FA0CED3EC3 /* Gear.swift */; };
 		1248ABF72324D4E3969A2153 /* mark-socket.png in Resources */ = {isa = PBXBuildFile; fileRef = 05C6D36E6337C9EE33EA913B /* mark-socket.png */; };
 		1292C7EB3D4A4D35A376D7B4 /* mark-right.png in Resources */ = {isa = PBXBuildFile; fileRef = F143472298F361FD5129FBD4 /* mark-right.png */; };
@@ -292,6 +293,7 @@
 		B13B5B1C1D289200FB41AC17 /* glass_001.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = glass_001.wav; sourceTree = "<group>"; };
 		B209C5CBF9C20B380543933F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B34CAA9898C343478A36718D /* Loot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Loot.swift; sourceTree = "<group>"; };
+		F3DD16EE18A4B5C67FA85B12 /* Tuning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tuning.swift; sourceTree = "<group>"; };
 		E2526D86394630FA0CED3EC3 /* Gear.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Gear.swift; sourceTree = "<group>"; };
 		B517CE983E14F4BA9A123804 /* ranks-belfry.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "ranks-belfry.png"; sourceTree = "<group>"; };
 		B5AC355F348C1140EDD0AEC6 /* mark-rune-halo.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "mark-rune-halo.png"; sourceTree = "<group>"; };
@@ -449,6 +451,7 @@
 				22E458E2E9A826B254DBA969 /* Arsenal.swift */,
 				D85FB1C045638EF62DD8AC07 /* Battle.swift */,
 				B34CAA9898C343478A36718D /* Loot.swift */,
+				F3DD16EE18A4B5C67FA85B12 /* Tuning.swift */,
 				E2526D86394630FA0CED3EC3 /* Gear.swift */,
 				734F616F23F3E5F91F8AA4D9 /* Map.swift */,
 				DA7FD7F8F96AC65E3879875E /* Profile.swift */,
@@ -864,6 +867,7 @@
 				E4C28960105D7F049D79FCAA /* Field.swift in Sources */,
 				E4FA1ED3EC8B46BF429EE2F7 /* Game.swift in Sources */,
 				10C6B469F94B91E3460B7322 /* Loot.swift in Sources */,
+				2BA259726D78B85C47FE00F6 /* Tuning.swift in Sources */,
 				63F48E7A73591931FEB3AA9A /* Gear.swift in Sources */,
 				8AA6BC1B1BBB5D985EE02994 /* Map.swift in Sources */,
 				EFDC49A87A8884794E6CEC4E /* Painter.swift in Sources */,

@@ -11,6 +11,10 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
   var pick: Tower?
   var ghost: Point?
   var armed: (Int, Int)?
+  /// The path number `armed` carries while the Elder rite is being read, after the two upgrade paths.
+  static let rite = 2
+  /// The speed button steps from 1× up to this, then back to 1×.
+  static let topSpeed = 3
   var page: Page?
   var destination = Mission()
   var speed = 1
@@ -211,6 +215,54 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
         stress = true
         speed = 2
       }
+      if let flag = ProcessInfo.processInfo.arguments.firstIndex(of: "-long") {
+        // A disposable save deep in Thornvale's Long Watch: a ranked defence with one Elder, gold for
+        // another rite and the next wave ready. A number after the flag picks the wave, 20 otherwise,
+        // and a second picks the land, which then has a single Archer. A test that names its own save
+        // keeps it, so the watch can be reopened.
+        let numbers = ProcessInfo.processInfo.arguments.dropFirst(flag + 1).prefix(2).prefix { Int($0) != nil }.compactMap { Int($0) }
+        if ProcessInfo.processInfo.environment["WATCH_TEST_SAVE"] == nil {
+          file = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        }
+        let land = numbers.count > 1 ? min(Land.allCases.count - 1, max(0, numbers[1])) : 0
+        run.profile.clears = Set(0..<9)
+        run.profile.renown = 300
+        run.depart(land, march: true)
+        run.battle.gold = 100_000
+        // Kind, spot, the finished path, ranks on it and on the other path.
+        let posts: [(Tower, Point, Int, Int, Int)] = [
+          (.archer, Point(376, 544), 0, 3, 1), (.kiln, Point(520, 1000), 0, 3, 1),
+          (.rime, Point(700, 665), 1, 3, 1), (.storm, Point(900, 1000), 0, 3, 1),
+          (.sun, Point(640, 560), 0, 3, 1), (.thorn, Point(190, 1000), 0, 3, 0),
+          (.ballista, Point(250, 480), 0, 3, 1), (.belfry, Point(496, 904), 1, 3, 1),
+          (.archer, Point(616, 1000), 1, 3, 1), (.kiln, Point(800, 450), 1, 2, 0),
+        ]
+        for (kind, spot, path, deep, side) in posts where land == 0 {
+          guard run.battle.build(kind, at: spot, profile: run.profile) else { continue }
+          let i = run.battle.forts.count - 1
+          for _ in 0..<deep { run.battle.upgrade(i, path) }
+          for _ in 0..<side { run.battle.upgrade(i, 1 - path) }
+        }
+        // Another land gets one ranked Archer on the first open ground, so its wave can start.
+        if land != 0 {
+          search: for y in stride(from: 400.0, through: 1100, by: 100) {
+            for x in stride(from: 150.0, through: 950, by: 100)
+            where run.battle.build(.archer, at: Point(x, y), profile: run.profile) {
+              for _ in 0..<3 { run.battle.upgrade(0, 0) }
+              break search
+            }
+          }
+        }
+        let next = numbers.first ?? 20
+        run.battle.wave = min(run.battle.mission.waves, max(1, next)) - 1
+        run.battle.kills = run.battle.wave * 18
+        // The first Archer has fought the whole watch and already stands as Elder.
+        if !run.battle.forts.isEmpty {
+          run.battle.forts[0].slain = 64
+          run.battle.ordain(0)
+        }
+        run.battle.gold = 1500
+      }
       if ProcessInfo.processInfo.arguments.contains("-delve") {
         // A disposable late-game save: all roads cleared, rank 5, one delve done.
         file = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -401,17 +453,20 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
     feedback()
     refresh()
   }
-  func travel(_ id: Int, vigil: Bool = false, heroic: Bool = false, trial: Bool = false, confirm: Bool = true) {
+  func travel(
+    _ id: Int, vigil: Bool = false, heroic: Bool = false, trial: Bool = false, march: Bool = false, confirm: Bool = true
+  ) {
     guard run.profile.open(id) else { return }
     if confirm && run.battle.wave > 0 && !run.battle.finished {
       destination = Mission(id: id, vigil: vigil)
       if heroic { destination.heroic = true }
       if trial { destination.trial = true }
+      if march { destination.march = true }
       show(.abandon)
       return
     }
     paidUntil = 0
-    run.depart(id, vigil: vigil, heroic: heroic, trial: trial)
+    run.depart(id, vigil: vigil, heroic: heroic, trial: trial, march: march)
     selected = nil
     armed = nil
     pick = nil
@@ -541,6 +596,32 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
     changed()
     field.upgraded(i, path: path)
   }
+  /// The Elder rite follows the upgrades: the first tap explains it or says what it waits for, a
+  /// second tap pays for it.
+  func ordain(_ i: Int) {
+    if armed?.0 != i || armed?.1 != Self.rite {
+      if !isAnnouncement { note = "" }
+      armed = (i, Self.rite)
+      feedback()
+      refresh()
+      return
+    }
+    // Quiet states (too early, a path unfinished, another Elder) only explain themselves.
+    let rite = run.battle.rite(i)
+    if case .poor(let cost) = rite {
+      tell("Need \(cost - run.battle.gold) more gold for the Elder rite")
+      return
+    }
+    armed = nil
+    guard case .ready = rite, run.battle.ordain(i) else {
+      refresh()
+      return
+    }
+    if !isAnnouncement { note = "" }
+    feedback("legendary", haptic: true)
+    changed()
+    field.ordained(i)
+  }
   func sell(_ i: Int) {
     run.battle.sell(i, run.profile)
     selected = nil
@@ -598,7 +679,8 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
   }
   func showIncome(_ amount: Int) {
     paid = amount
-    paidUntil = ticks + Int(3 / Battle.step)
+    // Three seconds of battle, and at least a second and a half on the clock at 3×.
+    paidUntil = ticks + Int(max(3, 1.5 * Double(speed)) / Battle.step)
   }
   func step() {
     let before = run.battle.phase
@@ -623,7 +705,8 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
       }
     #endif
     discover(events)
-    if profile.sound, ticks - lastSound >= 6,
+    // Ticks pass faster at 3×; the gap grows with them so shots sound no more often than at 2×.
+    if profile.sound, ticks - lastSound >= max(6, 3 * speed),
       events.contains(where: {
         if case .shot = $0 { return true }
         return false
@@ -661,7 +744,8 @@ enum Page { case atlas, guild, forge, runes, journal, options, report, camp, hel
           refresh()
         }
       }
-      if ticks % 300 == 0 { save() }
+      // About every ten seconds of real time, whatever the speed.
+      if ticks % (300 * max(1, speed)) == 0 { save() }
     }
     if events.contains(where: {
       if case .breach = $0 { return true }
@@ -703,11 +787,20 @@ extension Game {
       default: break
       }
       if case .arrival(let kind) = event, !run.battle.mission.sandbox, run.profile.discover("foe." + kind.rawValue) {
-        announce("New foe • " + kind.hint, for: 3.5)
+        announce("New foe • " + run.battle.mission.hint(kind, wave: run.battle.wave), for: 3.5)
         if kind != .boss { feedback("rare") }
       }
+      // A champion enters the codex the first time one marches, like any foe. Only waves that field
+      // champions are searched; the wave preview already carries the hint.
+      if case .arrival = event, !run.battle.mission.elites(run.battle.wave).isEmpty {
+        for unit in run.battle.units {
+          guard let trait = unit.trait, run.profile.discover("elite." + trait.rawValue) else { continue }
+          announce("New champion • " + trait.name, for: 3)
+          feedback("rare")
+        }
+      }
       guard case .reaction(let r, _) = event else { continue }
-      if run.profile.sound, ticks - lastReact >= 10 {
+      if run.profile.sound, ticks - lastReact >= max(10, 5 * speed) {
         lastReact = ticks
         Task { await audio.play("react") }
       }

@@ -20,9 +20,19 @@ extension UIColor {
   static let fxBlight = UIColor(fx: 0.66, 0.5, 0.86)
   static let fxSteel = UIColor(fx: 0.86, 0.88, 0.9)
   static let fxBronze = UIColor(fx: 0.92, 0.66, 0.36)
+  static let fxMoss = UIColor(fx: 0.58, 0.9, 0.32)
+  static let fxIron = UIColor(fx: 0.3, 0.33, 0.4)
 }
 extension Tower {
   var tint: UIColor { [UIColor.fxGold, .fxEmber, .fxFrost, .fxArc, .fxSun, .fxBriar, .fxSteel, .fxBronze][index] }
+}
+extension Trait {
+  /// One hue per elite: its ring on the field and its mark in the wave preview.
+  var tint: UIColor { [UIColor.fxMoss, .fxFrost, .fxArc, .fxSteel][index] }
+  /// The deeper colour of the ground an elite stands on, strong enough to show on grass and road.
+  var pool: UIColor {
+    [UIColor(fx: 0.2, 0.55, 0.1), UIColor(fx: 0.3, 0.66, 0.95), UIColor(fx: 0.46, 0.26, 0.86), .fxIron][index]
+  }
 }
 private let pathColours = [UIColor.fxGold, UIColor.fxFrost]
 
@@ -61,7 +71,8 @@ final class Field: SKScene {
     var ice: SKSpriteNode?
     var iceTier = 0
   }
-  /// Advances with the scene, at the simulation's speed, so feet keep pace at 2×.
+  /// Advances with the scene, at the simulation's speed, so feet keep pace at 2×. At 3× it stays
+  /// at twice the pace: a faster cycle would skip frames of the walk rather than read as speed.
   private var gait = 0.0
   private var actors = [Int: Actor]()
   private var liveIDs = Set<Int>()
@@ -237,6 +248,14 @@ final class Field: SKScene {
     drawPortals(b.mission.land, still: game.reducedMotion)
     drawForts()
     sync()
+    // A Long Watch and the training yard can crown an Elder, and a Long Watch fields champions:
+    // their lights are made here rather than in the frame the first one appears.
+    if b.mission.long || b.mission.sandbox {
+      for shape in ["mote", "rune", "beam", "pillar", "shard"] { _ = glow(shape, .fxPaper) }
+    }
+    if b.mission.long {
+      for shape in ["mote", "ring", "frost", "shard"] { _ = glow(shape, .white) }
+    }
     // Decode and pack the foe atlas off the main thread before the first wave needs it.
     if !Self.warmed {
       Self.warmed = true
@@ -537,14 +556,82 @@ final class Field: SKScene {
         halo.run(.repeatForever(.sequence([.scale(to: 1.12, duration: 0.9), .scale(to: 0.95, duration: 0.9)])))
       }
     }
+    if f.isElder { crown(base, above: f.stars > 0 ? 232 : 192) }
     return base
+  }
+
+  /// An Elder is crowned in pale light, apart from the Legend's gold: it stands in a bright pool
+  /// with a wide seal turning slowly on the ground, a shaft of light rises behind it and a fan of
+  /// five crystals hangs over its roof.
+  private func crown(_ base: SKNode, above y: CGFloat) {
+    let still = game?.reducedMotion != false
+    let pool = SKSpriteNode(texture: glow("mote", .fxPaper))
+    pool.size = CGSize(width: 250, height: 116)
+    pool.blendMode = .add
+    pool.alpha = 0.6
+    pool.zPosition = -0.13
+    base.addChild(pool)
+    // The seal turns inside a flattened parent, so it stays an ellipse on the ground as it spins.
+    let ground = SKNode()
+    ground.yScale = 0.46
+    ground.zPosition = -0.12
+    base.addChild(ground)
+    let seal = SKSpriteNode(texture: glow("rune", .fxPaper))
+    seal.size = CGSize(width: 210, height: 210)
+    seal.blendMode = .add
+    ground.addChild(seal)
+    // A soft shaft with the pillar's drifting sparks inside it, both behind the tower.
+    let shaft = SKSpriteNode(texture: glow("beam", .fxPaper))
+    shaft.size = CGSize(width: 330, height: 58)
+    shaft.zRotation = .pi / 2
+    shaft.position.y = 171
+    shaft.blendMode = .add
+    shaft.alpha = 0.4
+    shaft.zPosition = -0.06
+    base.addChild(shaft)
+    let column = SKSpriteNode(texture: glow("pillar", .fxPaper))
+    column.size = CGSize(width: 110, height: 330)
+    column.anchorPoint = CGPoint(x: 0.5, y: 0)
+    column.position.y = 6
+    column.blendMode = .add
+    column.alpha = 0.8
+    column.zPosition = -0.05
+    base.addChild(column)
+    let jewels = SKNode()
+    jewels.position.y = y
+    jewels.zPosition = 0.35
+    base.addChild(jewels)
+    let shine = SKSpriteNode(texture: glow("mote", .fxPaper))
+    shine.size = CGSize(width: 150, height: 96)
+    shine.position.y = 6
+    shine.blendMode = .add
+    shine.alpha = 0.6
+    shine.zPosition = -0.01
+    jewels.addChild(shine)
+    for k in -2...2 {
+      let jewel = SKSpriteNode(texture: glow("shard", .fxPaper))
+      let rank = CGFloat(abs(k))
+      jewel.size = CGSize(width: 27 - rank * 4, height: 46 - rank * 8)
+      jewel.position = CGPoint(x: CGFloat(k) * (25 - rank * 2), y: 8 - rank * rank * 4)
+      jewel.zRotation = CGFloat(-k) * 0.27
+      jewels.addChild(jewel)
+    }
+    guard !still else { return }
+    seal.run(.repeatForever(.rotate(byAngle: .pi * 2, duration: 28)))
+    let lift = SKAction.moveBy(x: 0, y: 5, duration: 1.9)
+    lift.timingMode = .easeInEaseOut
+    jewels.run(.repeatForever(.sequence([lift, lift.reversed()])))
+    let wax = SKAction.fadeAlpha(to: 0.5, duration: 2.2), wane = SKAction.fadeAlpha(to: 0.28, duration: 2.2)
+    wax.timingMode = .easeInEaseOut
+    wane.timingMode = .easeInEaseOut
+    shaft.run(.repeatForever(.sequence([wax, wane])))
   }
 
   func drawForts() {
     guard let game else { return }
     let b = game.run.battle
     focus.removeAllChildren()
-    let keys = b.forts.map { "\($0.kind.rawValue)\($0.ranks)\($0.at.x),\($0.at.y)★\($0.stars)" }
+    let keys = b.forts.map { "\($0.kind.rawValue)\($0.ranks)\($0.at.x),\($0.at.y)★\($0.stars)\($0.isElder ? "♛" : "")" }
     if towers.map(\.name) != keys.map(Optional.some) {
       let previous = towers
       towers = b.forts.indices.map { index in
@@ -682,7 +769,8 @@ final class Field: SKScene {
       art.size = CGSize(width: width, height: width * frames[0].size().height / frames[0].size().width)
       art.anchorPoint = CGPoint(x: 0.5, y: 0.12)
     }
-    if u.kind.veiled { art.alpha = 0.55 }
+    if u.veiled { art.alpha = 0.55 }
+    if let trait = u.trait { mark(root, trait, width: art.size.width, height: art.size.height, aloft: u.kind.flies) }
     if u.kind == .warden {
       let shield = SKSpriteNode(texture: glow("ring", UIColor(red: 1, green: 0.75, blue: 0.35, alpha: 1)))
       shield.size = CGSize(width: 108, height: 108)
@@ -738,6 +826,47 @@ final class Field: SKScene {
     actors[u.id] = actor
     addChild(root)
     return actor
+  }
+
+  /// An elite stands in a pool of its own colour inside a ring, and carries a gem of that colour
+  /// over a health bar framed in it, so it reads in a crowd and under any status tint: moss that
+  /// breathes for Trollblood, a spiked ring of frost for Rimebound, violet for Veiled and a dark
+  /// pool in a steel ring for Ironbound. White textures tinted per foe, so every elite on the
+  /// field shares the same few batches.
+  private func mark(_ root: SKNode, _ trait: Trait, width: CGFloat, height: CGFloat, aloft: Bool) {
+    // A flier carries its ring around itself; a walker stands in one, flattened on the ground.
+    let size = aloft ? CGSize(width: 112, height: 112) : CGSize(width: width * 1.7, height: width * 0.76)
+    let pool = SKSpriteNode(texture: glow("mote", .white))
+    pool.size = CGSize(width: size.width * 1.3, height: size.height * 1.3)
+    pool.color = trait.pool
+    pool.colorBlendFactor = 1
+    pool.alpha = 0.85
+    pool.zPosition = -0.12
+    root.addChild(pool)
+    let ring = SKSpriteNode(texture: glow(trait == .rime ? "frost" : "ring", .white))
+    ring.size = size
+    ring.color = trait.tint
+    ring.colorBlendFactor = 1
+    ring.zPosition = -0.11
+    root.addChild(ring)
+    let frame = SKSpriteNode(color: trait.tint, size: CGSize(width: min(84, width * 0.7) + 5, height: 14))
+    frame.position.y = height + 4
+    frame.zPosition = 7.9
+    root.addChild(frame)
+    let gem = SKSpriteNode(texture: glow("shard", .white))
+    gem.size = CGSize(width: 24, height: 38)
+    gem.color = trait.tint
+    gem.colorBlendFactor = 1
+    gem.position.y = height + 31
+    // Above the band the health fills share (8 for bars, 9 for fills), so those still draw as one batch.
+    gem.zPosition = 10.1
+    root.addChild(gem)
+    guard trait == .troll, game?.reducedMotion == false else { return }
+    let swell = SKAction.group([.fadeAlpha(to: 0.95, duration: 1.3), .scale(to: 1.12, duration: 1.3)])
+    let ebb = SKAction.group([.fadeAlpha(to: 0.45, duration: 1.3), .scale(to: 0.94, duration: 1.3)])
+    swell.timingMode = .easeInEaseOut
+    ebb.timingMode = .easeInEaseOut
+    pool.run(.repeatForever(.sequence([swell, ebb])))
   }
 
   /// Walk cycles from Tools/art.py: a strip of square frames per foe. The Warden's strip holds
@@ -848,11 +977,13 @@ final class Field: SKScene {
           u.stun > 0 ? .fxSun : u.burn > 0 ? .fxEmber : u.shock > 0 ? .fxArc
           : u.chill > 0 ? .fxFrost : u.sear > 0 ? UIColor(red: 1, green: 0.9, blue: 0.5, alpha: 1)
           : u.blight > 0 ? .fxBlight : u.snare > 0 ? .fxBriar
+          // Trollblood is mossy and Ironbound dark as plate whenever no status colours them.
+          : u.trait == .troll ? .fxMoss : u.trait == .iron ? .fxIron
           : b.mission.delve ? .fxArc : b.mission.land == .abbey ? .fxEmber : .fxDusk
         if body.color != tint { body.color = tint }
         let status = u.stun > 0 || u.burn > 0 || u.shock > 0 || u.chill > 0 || u.sear > 0 || u.blight > 0
           || u.snare > 0
-        body.colorBlendFactor = status ? 0.45 : boss ? 0.46 : 0
+        body.colorBlendFactor = status ? 0.45 : boss ? 0.46 : u.trait == .troll ? 0.42 : u.trait == .iron ? 0.72 : 0
         // A broken boss flashes white-gold; a raging one burns red.
         if u.kind == .boss && u.reeling > 0 {
           body.color = .white
@@ -863,7 +994,8 @@ final class Field: SKScene {
         }
       }
       var changed = false
-      let tier = u.chill > 0 && u.kind != .wisp ? min(3, max(1, u.frostRank ?? 0)) : 0
+      // Rimebound wears the heaviest ice for good: it is the cold, so no chill can take hold.
+      let tier = u.kind == .wisp ? 0 : u.trait == .rime ? 3 : u.chill > 0 ? min(3, max(1, u.frostRank ?? 0)) : 0
       if tier != actor.iceTier {
         chill(&actor, tier)
         changed = true
@@ -1001,6 +1133,28 @@ final class Field: SKScene {
     }
   }
 
+  /// The Elder rite: light climbs the tower, the seal opens under it and the crown is named.
+  func ordained(_ index: Int) {
+    guard let game, towers.indices.contains(index), game.run.battle.forts.indices.contains(index) else { return }
+    let f = game.run.battle.forts[index]
+    let point = f.at.sk
+    popup("\(f.kind.name) • Elder", point, .fxPaper)
+    flash(point, .fxPaper, 150, 0.7, texture: "rune")
+    guard !game.reducedMotion else { return }
+    flash(point, .white, 100, 0.35, delay: 0.12)
+    let column = SKSpriteNode(texture: glow("pillar", .fxPaper))
+    column.size = CGSize(width: 150, height: 620)
+    column.anchorPoint = CGPoint(x: 0.5, y: 0)
+    column.position = point
+    column.blendMode = .add
+    column.zPosition = 9
+    column.yScale = 0.1
+    addChild(column)
+    column.run(.sequence([.scaleY(to: 1, duration: 0.16), .wait(forDuration: 0.25), .fadeOut(withDuration: 0.6), .removeFromParent()]))
+    embers(CGPoint(x: point.x, y: point.y + 150), .fxPaper, count: 9, spread: 120, texture: "shard")
+    towers[index].run(.sequence([.scale(to: 1.13, duration: 0.12), .scale(to: 1, duration: 0.22)]), withKey: "upgrade")
+  }
+
   @discardableResult private func recoil(_ index: Int) -> Fort? {
     guard let game, game.run.battle.forts.indices.contains(index) else { return nil }
     let f = game.run.battle.forts[index]
@@ -1115,7 +1269,9 @@ final class Field: SKScene {
         var z = to.sk
         z.y += 30
         let distance = hypot(z.x - a.x, z.y - a.y)
-        let flight = t.flight(from, to)
+        // The battle counts a shot's flight in its own time, so at 2× and 3× the missile flies
+        // that much faster and still arrives with its damage.
+        let flight = t.flight(from, to) / Double(max(1, game?.speed ?? 1))
         if lite {
           if t == .kiln { landing = 0 }
           else { flash(z, colour, heavy ? 48 : 30, 0.22, texture: t == .sun ? "rune" : "ring") }
@@ -1772,7 +1928,7 @@ final class Field: SKScene {
       }
       game.step()
     }
-    gait += frame * Double(game.speed)
+    gait += frame * Double(min(2, game.speed))
     sync(interpolation: elapsed / Battle.step)
   }
 }

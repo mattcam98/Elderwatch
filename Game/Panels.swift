@@ -37,7 +37,7 @@ struct Panels: View {
     case .runes: return "Runes"
     case .journal: return "Quests"
     case .report:
-      return b.mission.vigil ? "Vigil ended" : b.phase == .won ? "Road secured" : "The gate fell"
+      return b.mission.vigil ? "Vigil ended" : b.phase != .won ? "The gate fell" : b.mission.long ? "Long Watch held" : "Road secured"
     case .camp: return "While away"
     case .help: return "Field guide"
     case .abandon: return "Leave this watch?"
@@ -80,7 +80,7 @@ struct Panels: View {
   private var startTab: Int {
     guard page == .atlas else { return 0 }
     let m = b.mission
-    return m.vigil ? 3 : m.delve ? 2 : m.hard ? 1 : 0
+    return m.vigil || m.long ? 3 : m.delve ? 2 : m.hard ? 1 : 0
   }
   private var segment: Binding<Int> {
     Binding(get: { tab ?? startTab }, set: { tab = $0; game.feedback() })
@@ -139,10 +139,16 @@ struct Panels: View {
         main("Return to the road") { game.show(nil) }
       case .abandon:
         detail("Leaving resets your towers and gold. You keep your guild progress.")
+        // A Long Watch is only settled at the gate, so walking away from one earns nothing.
+        if b.mission.long && !b.finished {
+          Text("Waves held so far won’t count. A Long Watch pays and records your best only when it ends at the gate.")
+            .font(.prose).foregroundStyle(Color.emberRed).fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("forfeit")
+        }
         main("Leave this run") {
           game.travel(
             game.destination.id, vigil: game.destination.vigil, heroic: game.destination.hard,
-            trial: game.destination.sandbox, confirm: false)
+            trial: game.destination.sandbox, march: game.destination.long, confirm: false)
         }
         secondary("Keep defending") { game.show(nil) }
       }
@@ -351,8 +357,53 @@ struct Panels: View {
         .accessibilityIdentifier("heroic-\(i)")
   }
 
+  /// One Long Watch per land, open once its Pilgrimage is cleared.
+  var marches: some View {
+    Group {
+      let first = Mission(id: 0, march: true)
+      let rule = Tuning.live.march
+      GroupLabel(
+        title: first.name, value: "\(Land.allCases.filter { p.held($0) }.count) / \(Land.allCases.count) held",
+        note: "\(first.waves) waves on one road. A boss every \(rule.bossEvery) waves, and only the last ends the watch. Champions from wave \(rule.eliteWave), the Elder rite from wave \(rule.elderWave).")
+      ForEach(Land.allCases, id: \.self) { land in
+        let mission = Mission(id: land.index, march: true)
+        let open = p.long(land)
+        let held = p.held(land)
+        let best = p.marches?[land] ?? 0
+        let current = b.mission.long && b.mission.land == land && !b.finished
+        let road = Mission(id: land.index)
+        // An untried watch has no best to show yet.
+        let subtitle = !open ? "Clear \(road.place) • \(road.name)" : best > 0 ? "\(mission.waves) waves • Best \(best)" : "\(mission.waves) waves"
+        Button {
+          if current { game.show(nil) } else { game.travel(land.index, march: true) }
+        } label: {
+          Row(title: land.name, subtitle: subtitle, tint: open ? .paper : .mist, selected: current) {
+            thumbnail(mission, open: open)
+          } trailing: {
+            if current {
+              Pill("Current", .gold)
+            } else if !open {
+              Mark("lock", 18).opacity(0.7)
+            } else if held {
+              Pill("Held", .legend)
+            } else {
+              Mark("right", 16)
+            }
+          }
+        }
+        .disabled(!open)
+        .accessibilityIdentifier("long-\(land.index)")
+        .accessibilityLabel(
+          "\(mission.name), \(land.name). "
+            + (open ? "\(mission.waves) waves" + (best > 0 ? ", best \(best)" : ", not yet held") + (held ? ". Held" : "") : "Locked. " + subtitle)
+            + (current ? ". Current" : ""))
+      }
+    }
+  }
+
   var vigils: some View {
     Group {
+      marches
       GroupLabel(title: "Endless vigil", note: "A boss every 3 waves. Hold the gate as long as you can.")
       if !p.clears.contains(2) {
         empty("Clear the Deep Choir to open endless vigils.")
@@ -1269,6 +1320,24 @@ struct Panels: View {
           .accessibilityLabel(seen ? "\(foe.name). \(foe.hint)" : "Unknown foe")
         }
       }
+      let elites = Trait.allCases.filter { p.book.seen.contains("elite." + $0.rawValue) }
+      GroupLabel(
+        title: "Champions met", value: "\(elites.count) / \(Trait.allCases.count)",
+        note: "Champions march from wave \(Tuning.live.march.eliteWave) of a Long Watch, each in a ring of its own colour.")
+      ForEach(Trait.allCases, id: \.self) { trait in
+        let found = elites.contains(trait)
+        // The hint leads with the name, so the rest of it is the row's detail.
+        let rest = trait.hint.components(separatedBy: " • ").dropFirst().joined(separator: " • ")
+        Row(title: found ? trait.name : "Undiscovered",
+          subtitle: found ? rest.prefix(1).uppercased() + rest.dropFirst() : nil,
+          tint: found ? .paper : .mist, compact: !found)
+        {
+          if found { EliteRing(trait: trait, size: 26) } else { Mark("unknown", 26).opacity(0.6) }
+        } trailing: {
+          EmptyView()
+        }
+        .accessibilityElement(children: .combine)
+      }
     }
   }
 
@@ -1280,6 +1349,7 @@ struct Panels: View {
           VStack(alignment: .leading, spacing: 8) {
             Text(land.story).font(.prose).fixedSize(horizontal: false, vertical: true)
             if p.clears.contains(land.index) { detail(Mission(id: land.index).ending) }
+            if p.held(land) { detail(Mission(id: land.index, march: true).ending) }
             if p.clears.contains(land.index + 9) {
               Text(land.delve).font(.rowTitle).foregroundStyle(Color.epic)
               detail(land.depths + " " + Mission(id: land.index + 9).ending)
@@ -1299,21 +1369,27 @@ struct Panels: View {
     if let chain = b.bestChain, chain >= 10 { feats.append("Best chain ×\(chain)") }
     if let n = b.ascensions, n > 0 { feats.append(n == 1 ? "Ascended once" : "Ascended \(n)×") }
     if let best = b.forts.max(by: { $0.kills < $1.kills }), best.stars > 0 {
-      feats.append("\(best.kind.name) \(best.title) " + String(repeating: "★", count: best.stars))
+      feats.append("\(best.isElder ? "Elder " : "")\(best.kind.name) \(best.title) " + String(repeating: "★", count: best.stars))
     }
     return feats.isEmpty ? nil : feats.joined(separator: "  •  ")
   }
 
   var report: some View {
     let won = b.phase == .won
-    let next: Mission? = won && b.mission.id < 8 && !b.mission.hard && !b.mission.vigil ? Mission(id: b.mission.id + 1) : nil
-    let replay = { game.travel(b.mission.id, vigil: b.mission.vigil, heroic: b.mission.hard, trial: b.mission.sandbox) }
+    let next: Mission? = won && b.mission.id < 8 && !b.mission.hard && !b.mission.vigil && !b.mission.long ? Mission(id: b.mission.id + 1) : nil
+    let replay = {
+      game.travel(b.mission.id, vigil: b.mission.vigil, heroic: b.mission.hard, trial: b.mission.sandbox, march: b.mission.long)
+    }
     return Group {
       HStack(spacing: 12) {
         Art(won ? "loot" : "boss").frame(width: 56, height: 58)
         VStack(alignment: .leading, spacing: 2) {
-          Text(b.mission.place + (b.mission.hard ? " • Heroic" : "") + (won && b.lives == 12 ? " • Flawless" : ""))
+          Text(b.mission.place + (b.mission.hard ? " • Heroic" : b.mission.long ? " • Long Watch" : "") + (won && b.lives == 12 ? " • Flawless" : ""))
             .font(.rowTitle).foregroundStyle(Color.gold)
+          // A fallen Long Watch still counts the waves it held, beside the best for this land.
+          if b.mission.long && !won, let held = game.run.reward.components(separatedBy: "\n").first, !held.isEmpty {
+            Text(held).font(.detail).foregroundStyle(Color.paper)
+          }
           Text("\(b.kills) defeated  •  \(b.lives) hearts left").font(.detail).foregroundStyle(Color.mist)
           if let glory = glory {
             Text(glory).font(.detail).foregroundStyle(Color.legend)
@@ -1363,7 +1439,9 @@ struct Panels: View {
       main("Resume") { game.show(nil) }
       HStack(spacing: 8) {
         secondary("How to play") { game.show(.help) }
-        secondary("Restart this road") { game.travel(b.mission.id, vigil: b.mission.vigil, heroic: b.mission.hard, trial: b.mission.sandbox) }
+        secondary("Restart this road") {
+          game.travel(b.mission.id, vigil: b.mission.vigil, heroic: b.mission.hard, trial: b.mission.sandbox, march: b.mission.long)
+        }
       }
       GroupLabel(title: "Settings")
       VStack(spacing: 0) {
@@ -1429,8 +1507,16 @@ struct Panels: View {
   }
 
   var help: some View {
-    Group {
-      Text("Choose a tower, then tap open ground. Start a wave and tap your Warden to cast. Lose all 12 hearts or let a boss through and the gate falls.")
+    let march = Tuning.live.march
+    // What each boss before the last takes at the gate of a Long Watch, read from the rules.
+    let watch = Mission(id: b.mission.land.index, march: true)
+    let early = stride(from: march.bossEvery, to: watch.waves, by: march.bossEvery).map { "\(watch.toll(.boss, wave: $0))" }
+    let tolls = early.count > 1 ? early.dropLast().joined(separator: ", ") + " and " + early[early.count - 1] : early.joined()
+    let breach = "only the last boss ends the watch\(early.isEmpty ? "" : ": the \(early.count == 1 ? "one" : "ones") before it take\(early.count == 1 ? "s" : "") \(tolls) hearts")"
+    // The boss the watch in hand meets next, for the foe list.
+    let nextBoss = min(b.mission.waves, (b.next + march.bossEvery - 1) / march.bossEvery * march.bossEvery)
+    return Group {
+      Text("Choose a tower, then tap open ground. Start a wave and tap your Warden to cast. Lose all 12 hearts or let a boss through and the gate falls.\(b.mission.long ? " On a Long Watch \(breach)." : "")")
         .font(.prose).fixedSize(horizontal: false, vertical: true)
       detail("Each wave comes in two packs. Spend the gold that arrives between them. Tap a tower, then tap an upgrade once to preview it and again to buy.")
       GroupLabel(title: "Topics")
@@ -1438,6 +1524,7 @@ struct Panels: View {
         guide("Waves and gold") {
           detail("The first 2 waves pay 40 gold at halfway and 75 before the next wave. Later waves pay 25 and 55. Kills earn extra gold.")
           detail("Auto starts the next wave after 7s. You still build and cast. Menus pause the battle.")
+          detail("The speed button steps through \((1...Game.topSpeed).map { "\($0)×" }.joined(separator: ", ")). Tap it again at \(Game.topSpeed)× to return to 1×.")
           detail("Sell for full price before wave 1 or 75% later. Each road starts with fresh gold.")
         }
         Rule()
@@ -1460,6 +1547,7 @@ struct Panels: View {
         Rule()
         guide("Towers and upgrades") {
           detail("Only Frost can stand on water. Tap a tower to see its range and change its aim.")
+          detail("Aim steps through \(Aim.allCases.map(\.name).joined(separator: ", ")). Weak picks the foe with the least health left, to finish the wounded before a Mender reaches them.")
           detail("You can take rank 1 on both paths. Rank 2 commits you to one path. Rank 3 unlocks its final ability.")
           ForEach(Tower.allCases, id: \.self) { t in
             HStack(alignment: .top, spacing: 10) {
@@ -1492,9 +1580,40 @@ struct Panels: View {
           ForEach(Foe.allCases, id: \.self) { foe in
             HStack(spacing: 10) {
               Art(foe.art).frame(width: 36, height: 40)
-              detail(foe.hint + " • −\(foe.leak) HP")
+              // Tolls come from the battle in hand: a Long Watch charges less for a ram and for
+              // every boss but its last.
+              if b.mission.long, foe == .boss, nextBoss < b.mission.waves {
+                detail(b.mission.hint(foe, wave: nextBoss))
+              } else {
+                detail(foe.hint + " • −\(foe == .boss ? b.mission.toll(foe, wave: nextBoss) : b.toll(foe)) HP")
+              }
             }
           }
+        }
+        Rule()
+        guide("The Long Watch") {
+          detail("Clear a land’s Pilgrimage to open its Long Watch in the Atlas: \(march.waves) waves on one road, a boss every \(march.bossEvery) waves and new foes every ten.")
+          detail("On a Long Watch \(breach). A Siege Ram takes \(watch.toll(.ram, wave: watch.waves)).")
+          detail("Foes march a little faster each wave. After the first boss they also harden: Resolve is the share of every slow, stun and push they shrug off, up to \(Int((march.gritCap * 100).rounded()))%. The foot of the field shows both. The Bellsong fills more slowly as the watch goes on.")
+          detail("A watch that ends at the gate, held or fallen, pays for every wave held, and the Atlas keeps your best for each land. Leave or restart one and the waves held so far don’t count. Holding all \(march.waves) for the first time finds an epic rune or better.")
+        }
+        Rule()
+        guide("Champions") {
+          detail("From wave \(march.eliteWave) of a Long Watch some foes march as champions: \(Int(((march.eliteHealth - 1) * 100).rounded()))% tougher, worth \(march.eliteBounty) more gold and standing in a ring of their own colour under a gem. The wave preview names them before it starts, and the closing waves field two kinds at once.")
+          ForEach(Trait.allCases, id: \.self) { trait in
+            HStack(spacing: 10) {
+              EliteRing(trait: trait, size: 22).frame(width: 36)
+              detail(trait.hint)
+            }
+            .accessibilityElement(children: .combine)
+          }
+        }
+        Rule()
+        guide("The Elder rite") {
+          let costs = Tuning.live.towers.rows.map(\.elder)
+          detail("From wave \(march.elderWave) of a Long Watch, a tower with a finished path can take the Elder rite for \(costs.min() ?? 0) to \(costs.max() ?? 0) gold. Tap the tower, then Elder: once to read it, again to pay.")
+          detail("An Elder gains \(march.elderBoons.replacingOccurrences(of: " • ", with: ", ")), and stands crowned in pale light. Its burns, burning ground and blight grow stronger with it. Only one tower of each type can be Elder, so choose which to crown.")
+          detail("The training yard offers the rite from its first wave.")
         }
         Rule()
         guide("Runes and reactions") {

@@ -302,4 +302,318 @@ final class WatchTests: XCTestCase {
     app.buttons["Atlas"].tap()
     XCTAssertTrue(app.buttons["heroic-0"].waitForExistence(timeout: 4))
   }
+
+  /// A Long Watch at wave 20: the HUD names the mode and the wave's champion, the Elder rite is
+  /// read with one tap and bought with the next, Aim reaches Weak and the speed reaches 3×.
+  @MainActor
+  func testLongWatch() {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchArguments = ["-long"]
+    app.launch()
+    let buttons = app.buttons
+    func shot(_ name: String) {
+      let item = XCTAttachment(screenshot: app.screenshot())
+      item.name = name
+      item.lifetime = .keepAlways
+      add(item)
+    }
+    /// The purse as the HUD reads it out.
+    func gold() -> Int {
+      let purse = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS ' health, '")).firstMatch
+      return Int((purse.label.components(separatedBy: " health, ").last ?? "").filter(\.isNumber)) ?? -1
+    }
+    /// The price in a rite button's label.
+    func price(_ label: String) -> Int {
+      Int((label.components(separatedBy: " gold").first ?? "").filter(\.isNumber)) ?? -1
+    }
+    let label = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "LONG WATCH  •  20 / ")).firstMatch
+    XCTAssertTrue(label.waitForExistence(timeout: 10))
+    // The preview's second row names the one champion marching in the wave.
+    XCTAssertTrue(app.descendants(matching: .any)["omen"].label.hasPrefix("Champion: "))
+    shot("Long Watch ready")
+    // The field guide tells the gate's rules as this watch plays them.
+    buttons["Pause and settings"].tap()
+    XCTAssertTrue(buttons["How to play"].waitForExistence(timeout: 4))
+    buttons["How to play"].tap()
+    let rules = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "On a Long Watch only the last boss ends the watch")).firstMatch
+    XCTAssertTrue(rules.waitForExistence(timeout: 4))
+    shot("Long Watch guide")
+    buttons["Back"].tap()
+    XCTAssertTrue(buttons["Resume"].waitForExistence(timeout: 4))
+    buttons["Resume"].tap()
+    // The first Archer already stands as Elder, so the second can only be told why it may not.
+    XCTAssertTrue(buttons["tower-9"].waitForExistence(timeout: 4))
+    XCTAssertTrue(buttons["tower-0"].label.contains("Archer, ranks 3 and 1, Elder"))
+    XCTAssertTrue(buttons["tower-8"].label.hasPrefix("Archer"))
+    buttons["tower-8"].tap()
+    let rite = buttons["elder-rite"]
+    XCTAssertTrue(rite.waitForExistence(timeout: 4))
+    XCTAssertTrue(rite.label.contains("another Archer is already Elder"))
+    rite.tap()
+    XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "one per tower type")).firstMatch.waitForExistence(timeout: 3))
+    shot("Elder rite held by another")
+    buttons["Close tower"].tap()
+    // A tower still short of a finished path is told so.
+    buttons["tower-9"].tap()
+    XCTAssertTrue(rite.waitForExistence(timeout: 4))
+    XCTAssertTrue(rite.label.contains("needs a finished path"))
+    shot("Elder rite needs a path")
+    buttons["Close tower"].tap()
+    // The Ember tower has a finished path and the watch is past the rite's wave.
+    let ember = buttons["tower-1"]
+    XCTAssertFalse(ember.label.contains("Elder"))
+    ember.tap()
+    XCTAssertTrue(rite.waitForExistence(timeout: 4))
+    XCTAssertTrue(rite.label.hasPrefix("Elder rite, "))
+    XCTAssertTrue(rite.label.contains("gold. +"))
+    let purse = gold()
+    let cost = price(rite.label)
+    XCTAssertGreaterThan(cost, 0)
+    XCTAssertGreaterThanOrEqual(purse, cost)
+    // The first tap reads the rite and spends nothing, the second pays for it.
+    shot("Elder rite ready")
+    rite.tap()
+    XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "one Elder per tower type")).firstMatch.waitForExistence(timeout: 3))
+    XCTAssertFalse(ember.label.contains("Elder"))
+    XCTAssertEqual(gold(), purse)
+    shot("Elder rite armed")
+    rite.tap()
+    let taken = buttons.matching(NSPredicate(format: "identifier == 'elder-rite' AND label CONTAINS 'taken'")).firstMatch
+    XCTAssertTrue(taken.waitForExistence(timeout: 4))
+    XCTAssertTrue(ember.label.hasSuffix(", Elder"))
+    XCTAssertEqual(gold(), purse - cost)
+    shot("Elder rite taken")
+    // Tapping a rite already taken only reads it back.
+    taken.tap()
+    taken.tap()
+    XCTAssertTrue(taken.exists)
+    XCTAssertEqual(gold(), purse - cost)
+    // Aim steps through its five settings and ends on Weak.
+    XCTAssertTrue(buttons["Aim First"].exists)
+    for name in ["Last", "Strong", "Close", "Weak"] {
+      buttons.matching(NSPredicate(format: "label BEGINSWITH 'Aim '")).firstMatch.tap()
+      XCTAssertTrue(buttons["Aim " + name].waitForExistence(timeout: 3))
+    }
+    buttons["Close tower"].tap()
+    // A second rite leaves too little for a third, which says how much is missing and takes nothing.
+    buttons["tower-2"].tap()
+    XCTAssertTrue(rite.waitForExistence(timeout: 4))
+    let second = price(rite.label)
+    XCTAssertGreaterThan(second, 0)
+    rite.tap()
+    rite.tap()
+    XCTAssertTrue(taken.waitForExistence(timeout: 4))
+    XCTAssertEqual(gold(), purse - cost - second)
+    buttons["Close tower"].tap()
+    buttons["tower-3"].tap()
+    XCTAssertTrue(rite.waitForExistence(timeout: 4))
+    XCTAssertTrue(rite.label.contains("more needed"))
+    shot("Elder rite poor")
+    rite.tap()
+    rite.tap()
+    XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "more gold for the Elder rite")).firstMatch.waitForExistence(timeout: 3))
+    XCTAssertTrue(rite.label.contains("more needed"))
+    XCTAssertEqual(gold(), purse - cost - second)
+    buttons["Close tower"].tap()
+    buttons["Speed 1 times"].tap()
+    buttons["Speed 2 times"].tap()
+    XCTAssertTrue(buttons["Speed 3 times"].waitForExistence(timeout: 3))
+    buttons["Start wave 20"].tap()
+    let left = buttons.matching(NSPredicate(format: "label CONTAINS %@", "foes left")).firstMatch
+    XCTAssertTrue(left.waitForExistence(timeout: 4))
+    // The wave is running when its count of foes moves, with the pressure of the wave on show.
+    let moved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", left.label), object: left)
+    XCTAssertEqual(XCTWaiter().wait(for: [moved], timeout: 30), .completed)
+    XCTAssertTrue(app.descendants(matching: .any)["pressure"].exists)
+    XCTAssertTrue(buttons["Speed 3 times"].exists)
+    shot("Long Watch battle")
+    // Walking away from a watch forfeits it, and the sheet says so before anything is lost.
+    buttons["Pause and settings"].tap()
+    XCTAssertTrue(buttons["Restart this road"].waitForExistence(timeout: 4))
+    buttons["Restart this road"].tap()
+    let forfeit = app.staticTexts["forfeit"]
+    XCTAssertTrue(forfeit.waitForExistence(timeout: 4))
+    XCTAssertTrue(forfeit.label.contains("Waves held so far won’t count"))
+    shot("Long Watch forfeit")
+    buttons["Keep defending"].tap()
+    XCTAssertTrue(label.waitForExistence(timeout: 4))
+  }
+
+  /// The closing waves of a Long Watch field two kinds of champion. Each is recorded in the codex
+  /// when first met, and the wave count in the header keeps its room when gold is paid.
+  @MainActor
+  func testLongWatchElites() {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchArguments = ["-long", "35"]
+    app.launch()
+    let buttons = app.buttons
+    func shot(_ name: String) {
+      let item = XCTAttachment(screenshot: app.screenshot())
+      item.name = name
+      item.lifetime = .keepAlways
+      add(item)
+    }
+    let start = buttons["Start wave 35"]
+    XCTAssertTrue(start.waitForExistence(timeout: 10))
+    let omen = app.descendants(matching: .any)["omen"]
+    XCTAssertTrue(omen.label.hasPrefix("Champions: "))
+    XCTAssertTrue(omen.label.contains(" and "))
+    shot("Long Watch two champions")
+    let wave = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "LONG WATCH  •  35 / ")).firstMatch
+    XCTAssertTrue(wave.exists)
+    let width = wave.frame.width
+    start.tap()
+    XCTAssertTrue(buttons.matching(NSPredicate(format: "label CONTAINS %@", "foes left")).firstMatch.waitForExistence(timeout: 4))
+    // Each kind announces itself the first time it marches. A moment later it is on the road.
+    let first = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "New champion • ")).firstMatch
+    XCTAssertTrue(first.waitForExistence(timeout: 30))
+    let name = first.label
+    sleep(2)
+    shot("Long Watch elites early")
+    let other = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@ AND label != %@", "New champion • ", name)).firstMatch
+    XCTAssertTrue(other.waitForExistence(timeout: 40))
+    sleep(2)
+    shot("Long Watch elites")
+    // Gold paid mid-wave shows beside the wave count without squeezing it.
+    let income = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "\\+[0-9]+ gold")).firstMatch
+    XCTAssertTrue(income.waitForExistence(timeout: 60))
+    shot("Long Watch income")
+    // The count is whole: at its full width, or shortened to "WATCH" where the phone is narrow, and
+    // the gold stands clear of it.
+    // (Gold paid as the wave ends shows beside the next wave's number.)
+    let count = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "LONG WATCH  •  3")).firstMatch
+    XCTAssertTrue(count.exists)
+    XCTAssertTrue(abs(count.frame.width - width) < 3 || count.frame.width < width - 20)
+    XCTAssertLessThanOrEqual(count.frame.maxX, income.frame.minX)
+    buttons["Quests"].tap()
+    XCTAssertTrue(buttons["Codex"].waitForExistence(timeout: 4))
+    buttons["Codex"].tap()
+    // A met champion is listed by name; the rest stay undiscovered.
+    let met = app.descendants(matching: .any).matching(NSPredicate(
+      format: "label BEGINSWITH 'Trollblood' OR label BEGINSWITH 'Rimebound' OR label BEGINSWITH 'Veiled' OR label BEGINSWITH 'Ironbound'"
+    )).firstMatch
+    XCTAssertTrue(met.waitForExistence(timeout: 4))
+    app.swipeUp()
+    app.swipeUp()
+    XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "Champions met")).firstMatch.waitForExistence(timeout: 4))
+    shot("Champions met")
+  }
+
+  /// A Long Watch is saved like any road: closed and reopened, it stands at the same wave with the
+  /// same towers. Before the rite's wave the Elder button says when it opens.
+  @MainActor
+  func testLongWatchSurvivesRelaunch() {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchEnvironment["WATCH_TEST_SAVE"] = UUID().uuidString
+    app.launchArguments = ["-long", "5"]
+    app.launch()
+    let buttons = app.buttons
+    let label = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "LONG WATCH  •  5 / ")).firstMatch
+    XCTAssertTrue(label.waitForExistence(timeout: 10))
+    // The rite is still ten waves off, so no tower is Elder and the button names the wave.
+    XCTAssertFalse(buttons["tower-0"].label.contains("Elder"))
+    buttons["tower-1"].tap()
+    let rite = buttons["elder-rite"]
+    XCTAssertTrue(rite.waitForExistence(timeout: 4))
+    XCTAssertTrue(rite.label.contains("opens at wave "))
+    let early = XCTAttachment(screenshot: app.screenshot())
+    early.name = "Elder rite early"
+    early.lifetime = .keepAlways
+    add(early)
+    // A change of aim saves the watch.
+    buttons["Aim First"].tap()
+    XCTAssertTrue(buttons["Aim Last"].waitForExistence(timeout: 3))
+    buttons["Close tower"].tap()
+    // The save is written off the main thread; give it a moment to land before the app is killed.
+    sleep(1)
+    app.terminate()
+
+    app.launchArguments = []
+    app.launch()
+    XCTAssertTrue(label.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["Thornvale"].exists)
+    XCTAssertTrue(buttons["Start wave 5"].exists)
+    XCTAssertTrue(buttons["tower-9"].exists)
+    buttons["tower-1"].tap()
+    XCTAssertTrue(buttons["Aim Last"].waitForExistence(timeout: 4))
+    XCTAssertTrue(rite.label.contains("opens at wave "))
+    let restored = XCTAttachment(screenshot: app.screenshot())
+    restored.name = "Long Watch restored"
+    restored.lifetime = .keepAlways
+    add(restored)
+  }
+
+  /// On every land the Haste and Resolve chip stands clear of the portals, the gates, the boss
+  /// plate and the bell, here on a boss wave with the boss on the road.
+  @MainActor
+  func testLongWatchPressure() {
+    continueAfterFailure = false
+    for (land, place) in ["Thornvale", "Cinder Abbey", "The Deep Choir"].enumerated() {
+      let app = XCUIApplication()
+      app.launchArguments = ["-long", "30", "\(land)"]
+      app.launch()
+      XCTAssertTrue(app.staticTexts[place].waitForExistence(timeout: 10))
+      let start = app.buttons["Start wave 30"]
+      XCTAssertTrue(start.waitForExistence(timeout: 4))
+      let chip = app.descendants(matching: .any)["pressure"]
+      XCTAssertTrue(chip.exists)
+      XCTAssertTrue(chip.label.contains("faster"))
+      XCTAssertTrue(chip.label.contains("resist"))
+      start.tap()
+      let boss = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "% health")).firstMatch
+      XCTAssertTrue(boss.waitForExistence(timeout: 30))
+      XCTAssertTrue(chip.exists)
+      // The chip and the boss plate share no ground.
+      XCTAssertFalse(chip.frame.intersects(boss.frame))
+      let item = XCTAttachment(screenshot: app.screenshot())
+      item.name = "Pressure " + place
+      item.lifetime = .keepAlways
+      add(item)
+      app.terminate()
+    }
+  }
+
+  /// The Atlas lists a Long Watch for each land whose Pilgrimage is cleared, and travelling to one
+  /// goes through the same confirmation as any other road.
+  @MainActor
+  func testLongWatchAtlas() {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    // Thornvale and Cinder Abbey are cleared; the Deep Choir is being fought for the first time.
+    app.launchArguments = ["-demo"]
+    app.launch()
+    let buttons = app.buttons
+    XCTAssertTrue(buttons["Atlas"].waitForExistence(timeout: 10))
+    buttons["Atlas"].tap()
+    XCTAssertTrue(buttons["Vigil"].waitForExistence(timeout: 4))
+    buttons["Vigil"].tap()
+    let thornvale = buttons["long-0"]
+    XCTAssertTrue(thornvale.waitForExistence(timeout: 4))
+    XCTAssertTrue(thornvale.isEnabled)
+    // An untried watch shows its length and no best.
+    XCTAssertEqual(thornvale.label, "Long Watch, Thornvale. 40 waves, not yet held")
+    XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Best 0")).firstMatch.exists)
+    XCTAssertTrue(buttons["long-1"].isEnabled)
+    let choir = buttons["long-2"]
+    XCTAssertFalse(choir.isEnabled)
+    XCTAssertTrue(choir.label.contains("Locked. Clear The Deep Choir"))
+    let item = XCTAttachment(screenshot: app.screenshot())
+    item.name = "Long Watch rows"
+    item.lifetime = .keepAlways
+    add(item)
+    thornvale.tap()
+    XCTAssertTrue(buttons["Leave this run"].waitForExistence(timeout: 4))
+    buttons["Leave this run"].tap()
+    let label = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "LONG WATCH  •  1 / ")).firstMatch
+    XCTAssertTrue(label.waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["Thornvale"].exists)
+    // Restarting from the pause menu stays in the Long Watch.
+    buttons["Pause and settings"].tap()
+    XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Thornvale • Long Watch")).firstMatch.waitForExistence(timeout: 4))
+    buttons["Restart this road"].tap()
+    XCTAssertTrue(label.waitForExistence(timeout: 5))
+  }
 }

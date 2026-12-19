@@ -24,6 +24,9 @@ struct Unit: Codable {
   var steadyTime: Double?
   /// Where the last push left this foe. The next one can't undo all the ground gained since.
   var heldAt: Double?
+  /// How much harder an Elder's blight rots and an Elder's fire burns. Optional so older battles decode.
+  var venom: Double?
+  var kindle: Double?
   /// The highest Frost rank behind the current chill, so the field can show heavier ice. Optional so older battles decode.
   var frostRank: Int?
   /// The tag of the last tower to strike, so its kill counts towards that tower's promotion.
@@ -32,6 +35,10 @@ struct Unit: Codable {
   var guarding: Int?
   /// Boss wrath phases spent, stagger built towards a break, time left broken and time left surging.
   var wrathSpent: Int?, staggerBuilt: Double?, brokenTime: Double?, surgeTime: Double?
+  /// What makes an elite of the Long Watch different. Optional so older battles decode.
+  var trait: Trait?
+  /// Veiled foes can only be targeted by towers that see them.
+  var veiled: Bool { kind.veiled || trait == .veil }
   var wrath: Int {
     get { wrathSpent ?? 0 }
     set { wrathSpent = newValue }
@@ -83,6 +90,8 @@ struct Hazard: Codable {
   var radius, time, dps: Double
   /// 0 burning ground, 1 blizzard (chills), 2 static field (shocks), 3 thorns (blight).
   var kind = 0
+  /// The Elder's share for the blight a thorn patch lays. Optional so older battles decode.
+  var edge: Double?
 }
 
 /// Blows still in the air. Each lands when its shot arrives, on whatever stands there by then.
@@ -186,24 +195,26 @@ struct Breach: Codable, Equatable {
 struct Battle: Codable {
   var mission = Mission()
   var phase = Phase.ready
-  var gold = 140, lives = 12, wave = 0, kills = 0
+  var gold = Tuning.live.economy.gold, lives = 12, wave = 0, kills = 0
   var forts = [Fort]()
   var units = [Unit]()
   var pending = [Foe]()
   var hazards = [Hazard]()
-  static let restTime = 7.0
+  static var restTime: Double { Tuning.live.economy.rest }
   var spawnIn = 0.0, cooldown = 0.0, rest = Battle.restTime
   // The payout triggers when the first pack leaves the queue. Persisting the queue also
   // persists the boundary, so saving during the break cannot duplicate a payout.
   var betweenPacks: Bool { phase == .fighting && pending.count == mission.secondPack(wave) }
-  var supplies: Int { wave <= 2 ? 40 : 25 }
+  var supplies: Int { wave <= 2 ? Tuning.live.economy.earlySupplies : Tuning.live.economy.supplies }
   func clearGold(_ profile: Profile) -> Int {
-    (wave <= 2 ? 75 : 55) + profile.stat(.fortune)
-      + 40 * forts.filter { $0.kind == .sun && $0.has(1, 3) }.count
+    (wave <= 2 ? Tuning.live.economy.earlyClear : Tuning.live.economy.clear) + profile.stat(.fortune)
+      + Tuning.live.economy.tithe * forts.filter { $0.kind == .sun && $0.has(1, 3) }.count
   }
   var serial = 0
   /// Gate health restored by Halo of Mercy this watch.
   var mercy = 0
+  /// The last wave of a Long Watch on which the plain bell mended the gate. Absent everywhere else.
+  var mended: Int?
   /// Shared across Archers, including newly built towers. Absent in older battles.
   var galeCooldown: Double?
   var breach: Breach?
@@ -237,6 +248,8 @@ struct Battle: Codable {
   var forged: Int?
   /// The tower whose attack is resolving, so its kills count towards its stars. Always nil between steps.
   var hand: Int?
+  /// How much harder that tower hits if it is an Elder. Always nil between steps.
+  var edge: Double?
 
   /// Holds a blow until its shot arrives.
   private mutating func fly(
@@ -244,12 +257,13 @@ struct Battle: Codable {
   ) {
     if flights == nil { flights = Flights() }
     // The blow still belongs to the tower that loosed it when it lands.
-    let who = hand
+    let who = hand, keen = edge
     flights?.list.append(.init(time: time, foe: foe, blow: blow) { b, p, events in
-      let prior = b.hand
+      let prior = (b.hand, b.edge)
       b.hand = who
+      b.edge = keen
       land(&b, p, &events)
-      b.hand = prior
+      (b.hand, b.edge) = prior
     })
   }
   /// Holds a blow for one foe. It lands only if that foe still stands when the shot arrives.
@@ -289,9 +303,13 @@ struct Battle: Codable {
     }
   }
   var preview: String {
-    incoming == .boss
+    let wave = incoming == .boss
       ? (next == mission.waves ? mission.lord : mission.land.boss) + " • " + mission.land.power
       : mission.formation(next).hint
+    // A Long Watch names the elite marching in the wave, so the answer can be built before it starts.
+    let elites = mission.elites(next)
+    if elites.count > 1 { return wave + "\nChampions: " + elites.map(\.name).joined(separator: " and ") }
+    return elites.first.map { wave + "\nChampion: " + $0.hint } ?? wave
   }
   var gloom: Bool { mission.delve && mission.land == .vale }
 
@@ -319,8 +337,9 @@ struct Battle: Codable {
   // MARK: Placement and upgrades
 
   /// Range for a tower of this kind standing here, before support auras.
-  func reach(_ kind: Tower, at p: Point, ranks: [Int] = [0, 0], _ profile: Profile) -> Double {
+  func reach(_ kind: Tower, at p: Point, ranks: [Int] = [0, 0], elder: Bool = false, _ profile: Profile) -> Double {
     var r = kind.range
+    if elder { r *= Tuning.live.march.elderReach }
     if kind == .archer && ranks[0] >= 2 { r *= 1.3 }
     if kind == .rime && ranks[1] >= 1 { r *= 1.3 }
     if kind == .rime && profile.rune(.rime) == .glacial { r *= 1.15 }
@@ -335,7 +354,7 @@ struct Battle: Codable {
   }
   func reach(_ i: Int, _ profile: Profile) -> Double {
     let f = forts[i]
-    return reach(f.kind, at: f.at, ranks: f.ranks, profile) * (aura(i).sight ? 1.1 : 1)
+    return reach(f.kind, at: f.at, ranks: f.ranks, elder: f.isElder, profile) * (aura(i).sight ? 1.1 : 1)
   }
 
   /// Support from nearby Dawn Beacons, Stormcallers and Vespers belfries.
@@ -383,7 +402,43 @@ struct Battle: Codable {
     gold += refund(forts.remove(at: i), p)
   }
   func refund(_ f: Fort, _ p: Profile) -> Int {
-    wave == 0 || p.wears(.ossuary) ? f.spent : f.spent * 3 / 4
+    wave == 0 || p.wears(.ossuary) ? f.spent : Int(Double(f.spent) * Tuning.live.economy.refund)
+  }
+
+  // MARK: The Elder rite
+
+  /// Why a tower can or can't take the Elder rite right now.
+  enum Rite: Equatable {
+    /// Not this watch: the rite belongs to the Long Watch and the training yard.
+    case closed
+    case taken, needsPath
+    /// Opens at this wave.
+    case early(Int)
+    /// Another tower of this kind already stands as Elder.
+    case rival
+    case poor(Int), ready(Int)
+  }
+  /// Late in a Long Watch, one tower of each kind may be raised to Elder once a path is finished.
+  /// An Elder hits harder, reaches farther and works faster. Choosing which tower to crown, and
+  /// saving for it while the waves grow, is the long game.
+  func rite(_ i: Int) -> Rite {
+    guard mission.long || mission.sandbox, forts.indices.contains(i) else { return .closed }
+    let f = forts[i]
+    if f.isElder { return .taken }
+    if forts.contains(where: { $0.kind == f.kind && $0.isElder }) { return .rival }
+    if f.ranks.max() != 3 { return .needsPath }
+    let opens = Tuning.live.march.elderWave
+    if !mission.sandbox && next < opens { return .early(opens) }
+    let cost = Tuning.live.towers[f.kind.index].elder
+    return gold >= cost ? .ready(cost) : .poor(cost)
+  }
+  @discardableResult
+  mutating func ordain(_ i: Int) -> Bool {
+    guard !finished, case .ready(let cost) = rite(i) else { return false }
+    gold -= cost
+    forts[i].elder = true
+    forts[i].spent += cost
+    return true
   }
   @discardableResult
   mutating func upgrade(_ i: Int, _ path: Int) -> Bool {
@@ -412,6 +467,7 @@ struct Battle: Codable {
   ) {
     let boss = units[i].kind == .boss
     if boss && mission.land == .vault { return }
+    if units[i].trait == .rime { return }
     if units[i].react <= 0 {
       if units[i].burn > 0 { return react(.thermal, i, p, &events) }
       if units[i].shock > 0 { react(.superconduct, i, p, &events) }
@@ -427,12 +483,21 @@ struct Battle: Codable {
       if units[i].kind == .boss { units[i].stagger += 3 + time * 5 }
       return
     }
-    units[i].stun = max(units[i].stun, time)
+    units[i].stun = max(units[i].stun, time * (1 - grit))
   }
+  /// Hearts a foe of this wave takes at the gate.
+  func toll(_ kind: Foe) -> Int { mission.toll(kind, wave: wave) }
+  /// How far the foes of a Long Watch have hardened against slows, stuns and pushback: nothing
+  /// until the first boss falls, then a little more each wave. Control still works late in the
+  /// watch, but it can no longer hold a road on its own.
+  var grit: Double { mission.grit(at: wave) }
+  /// How much faster the foes of a Long Watch march this wave.
+  var quickening: Double { mission.haste(at: wave) }
   /// Fills the Bellsong. It does not fill while the Eclipse it brings is still burning.
   private mutating func sing(_ amount: Double) {
     guard !ascendant else { return }
-    song = min(Self.songMax, bellsong + amount)
+    let fade = mission.long ? 1 / (1 + Tuning.live.march.songFade * Double(max(0, wave - 1))) : 1
+    song = min(Self.songMax, bellsong + amount * fade)
   }
   /// Ashfall foes can't burn. Fire meeting chill or shock reacts instead of burning.
   private mutating func ignite(
@@ -443,6 +508,8 @@ struct Battle: Codable {
       if units[i].chill > 0 { return react(.thermal, i, p, &events) }
       if units[i].shock > 0 { return react(.overload, i, p, &events) }
     }
+    // An Elder's fire burns hotter for as long as this burn is kept alight, and no longer.
+    units[i].kindle = units[i].burn > 0 ? edge.map { max(units[i].kindle ?? 1, $0) } ?? units[i].kindle : edge
     units[i].burn = max(units[i].burn, time)
     units[i].burnDPS = max(units[i].burnDPS, dps * (p.pieces(.pyre) >= 2 ? 1.25 : 1))
   }
@@ -459,11 +526,15 @@ struct Battle: Codable {
     units[i].sear = max(units[i].sear, time)
   }
   /// Blight stacks up to a cap, refreshes on each hit and stops healing.
-  private mutating func blight(_ i: Int, _ add: Int, cap: Int, _ p: Profile) {
+  private mutating func blight(_ i: Int, _ add: Int, cap: Int, _ p: Profile, by share: Double? = nil) {
     guard units[i].hp > 0 else { return }
     units[i].stacks = max(units[i].stacks, min(cap, units[i].stacks + add))
     units[i].blight = max(units[i].blight, p.rune(.thorn) == .nettle ? 6 : 4)
+    // The rot runs at the strength of whoever blighted last: an Elder's, a thorn patch's Elder, or plain.
+    units[i].venom = share ?? edge
   }
+  /// The Elder's share of the blow being resolved, for fire, rot and burning ground it leaves behind.
+  private var might: Double { edge ?? 1 }
   private mutating func snare(_ i: Int, _ time: Double, _ factor: Double) {
     units[i].snareFactor = units[i].snare > 0 ? min(units[i].snareFactor, factor) : factor
     units[i].snare = max(units[i].snare, time)
@@ -475,6 +546,7 @@ struct Battle: Codable {
     // A boss holds its ground, but every blow meant to move it rattles it towards a break.
     if units[i].kind == .boss && amount > 0 { units[i].stagger += 2 + amount / 10 }
     guard !units[i].kind.heavy, amount > 0, force || units[i].steady <= 0 else { return }
+    let amount = amount * (1 - grit)
     let gained = units[i].heldAt.map { max(0, units[i].distance - $0) * 0.6 } ?? amount
     units[i].distance = max(0, units[i].distance - min(amount, gained))
     units[i].heldAt = units[i].distance
@@ -561,6 +633,15 @@ struct Battle: Codable {
     }
     if source == .archer && mission.hard && mission.land == .vale { d *= 0.6 }
     if source == .archer && !pierce && !p.wears(.brand) { d *= foe.armour }
+    // Elites of the Long Watch. Plate turns arrows, bolts, barbs and bells; fire thaws the Rimebound.
+    if let trait = units[i].trait {
+      if trait == .iron && !pierce, let source, [.archer, .ballista, .thorn, .belfry].contains(source) {
+        d *= Tuning.live.march.plate
+      }
+      if trait == .rime && source == .kiln { d *= Tuning.live.march.thaw }
+    }
+    // An Elder's blows land harder.
+    if source != nil, let edge { d *= edge }
     if foe == .shade && source != .archer && source != .sun { d *= 0.65 }
     if foe == .boss && mission.land == .vale && units[i].hp > units[i].maxHP / 2 && source != .sun {
       d *= 0.85
@@ -620,7 +701,12 @@ struct Battle: Codable {
     cooldown = wait
     let power = (1 + focus / 100) * (vestments >= 3 ? 1.3 : 1)
     let first = !p.wears(arm.form)
-    if arm == .bell && first { lives = min(12, lives + 2) }
+    // The plain bell mends the gate. Over forty waves that would be seventy casts, so on a Long
+    // Watch it mends once a wave.
+    if arm == .bell && first && !(mission.long && mended == wave) {
+      lives = min(12, lives + 2)
+      if mission.long { mended = wave }
+    }
     if p.wears(.shard) { gold += 15 }
     let targets = units.indices.sorted { remaining(units[$0]) < remaining(units[$1]) }
     var struck = Set<Int>()
@@ -642,7 +728,7 @@ struct Battle: Codable {
         if units[i].chill > 0 || !first { applyDamage(i, 90 * power, &events) }
         if first { stun(i, 3) }
         chill(i, 6, p, &events)
-        if p.wears(.undertow), !units[i].kind.heavy { units[i].distance = max(0, units[i].distance - 90) }
+        if p.wears(.undertow), !units[i].kind.heavy { units[i].distance = max(0, units[i].distance - 90 * (1 - grit)) }
       }
     }
     if p.wears(.bounty) {
@@ -738,7 +824,8 @@ struct Battle: Codable {
         sing(Double(Carnage.marks.firstIndex(of: count)! + 1) * 4)
       }
       sing((u.kind == .boss ? 18 : u.kind == .ram ? 6 : u.kind == .golem || u.kind == .warden ? 1.6 : 1) * (legend ? 2 : 1))
-      gold += mission.tier == 2 ? max(1, u.kind.bounty - 1) : u.kind.bounty
+      let bounty = u.kind.bounty + (u.trait == nil ? 0 : Tuning.live.march.eliteBounty)
+      gold += mission.tier == 2 && !mission.long ? max(1, bounty - 1) : bounty
       if tithes.contains(where: { forts[$0].at.distance(at) <= reach($0, p) }) { gold += 1 }
       if phoenix && u.burn > 0 { flames.append(at) }
       if withering && u.blight > 0 { bursts.append(at) }
@@ -793,7 +880,12 @@ struct Battle: Codable {
   /// Picks a target for a tower using its aim, among foes it can see within reach.
   /// Road per second, slowed by chill and snares.
   private func pace(_ u: Unit) -> Double {
-    u.kind.speed * (mission.tier == 1 ? 1.2 : 1) * (u.chill > 0 ? u.slow : 1) * (u.snare > 0 ? u.snareFactor : 1)
+    // A hardened foe keeps part of its pace through chill and snares. Written so that no grit
+    // leaves the slow exactly as it was: every other road must march to the same bit as before.
+    let grit = grit
+    return u.kind.speed * (mission.tier == 1 && !mission.long ? Tuning.live.roads.haste : 1) * quickening
+      * (mission.long ? Tuning.live.march.stride[mission.land.index] : 1)
+      * (u.chill > 0 ? u.slow + (1 - u.slow) * grit : 1) * (u.snare > 0 ? u.snareFactor + (1 - u.snareFactor) * grit : 1)
   }
   /// Where a foe will be once a lobbed shot lands, so shells and spells fall on it, not behind it.
   private func lead(_ i: Int, _ time: Double) -> Point {
@@ -810,6 +902,7 @@ struct Battle: Codable {
     case .last: return pool.max { remaining(units[$0]) < remaining(units[$1]) }
     case .strong: return pool.max { units[$0].hp < units[$1].hp }
     case .close: return pool.min { positions[$0].distance(f.at) < positions[$1].distance(f.at) }
+    case .weak: return pool.min { units[$0].hp + units[$0].shield < units[$1].hp + units[$1].shield }
     }
   }
   /// The foe with the most others within a radius of it.
@@ -848,15 +941,18 @@ struct Battle: Codable {
       // Groups of three alternate between lanes. A tight pack keeps to one lane.
       let group = mission.formation(wave) == .packs ? k / 6 : k / 3
       let lane = group % layout.paths.count
-      var u = Unit(id: serial, kind: kind, maxHP: hp, hp: hp, lane: lane)
-      u.shield = hp * kind.shield
+      let trait = mission.trait(wave, arrival: k, kind)
+      let full = hp * (trait == nil ? 1 : Tuning.live.march.eliteHealth)
+      var u = Unit(id: serial, kind: kind, maxHP: full, hp: full, lane: lane)
+      u.shield = full * kind.shield
       u.tick = 1.5
+      u.trait = trait
       units.append(u)
       events.append(.arrival(kind))
       if pending.count == mission.secondPack(wave) {
         gold += supplies
         events.append(.supplies(supplies))
-        spawnIn += 4
+        spawnIn += Tuning.live.economy.packGap
       } else {
         spawnIn += mission.gap(wave, after: k)
       }
@@ -870,15 +966,23 @@ struct Battle: Codable {
       if cinders && units[i].chill <= 0 && units[i].blight <= 0 && units[i].kind != .boss {
         units[i].hp = min(units[i].maxHP, units[i].hp + units[i].maxHP * 0.02 * dt)
       }
+      // Trollblood knits itself back together unless blight or fire holds the wound open.
+      if units[i].trait == .troll && units[i].blight <= 0 && units[i].burn <= 0 {
+        units[i].hp = min(units[i].maxHP, units[i].hp + units[i].maxHP * Tuning.live.march.regrowth * dt)
+      }
       if units[i].burn > 0 {
-        applyDamage(i, units[i].burnDPS * dt, &events, delivery: .ongoing)
+        applyDamage(i, units[i].burnDPS * (units[i].kindle ?? 1) * dt, &events, delivery: .ongoing)
         units[i].burn -= dt
+        if units[i].burn <= 0 { units[i].kindle = nil }
         if units[i].hp <= 0 { continue }
       }
       if units[i].blight > 0 {
-        applyDamage(i, Double(units[i].stacks) * rot * dt, &events, delivery: .ongoing)
+        applyDamage(i, Double(units[i].stacks) * rot * (units[i].venom ?? 1) * dt, &events, delivery: .ongoing)
         units[i].blight -= dt
-        if units[i].blight <= 0 { units[i].stacks = 0 }
+        if units[i].blight <= 0 {
+          units[i].stacks = 0
+          units[i].venom = nil
+        }
         if units[i].hp <= 0 { continue }
       }
       if units[i].kind == .mender {
@@ -923,10 +1027,10 @@ struct Battle: Codable {
       }
     }
     for u in units where u.hp > 0 && remaining(u) <= 0 {
-      if !mission.sandbox { lives = max(0, lives - u.kind.leak) }
+      if !mission.sandbox { lives = max(0, lives - toll(u.kind)) }
       if u.kind.leak >= breach?.foe.leak ?? 0 {
         let spotted = forts.indices.contains { forts[$0].kind == .sun || (forts[$0].kind == .archer && forts[$0].has(0, 2)) || aura($0).sight }
-        breach = Breach(foe: u.kind, health: u.hp / u.maxHP, unseen: u.kind.veiled && u.sear <= 0 && !spotted)
+        breach = Breach(foe: u.kind, health: u.hp / u.maxHP, unseen: u.veiled && u.sear <= 0 && !spotted)
       }
       events.append(.breach(position(u)))
     }
@@ -953,7 +1057,7 @@ struct Battle: Codable {
         applyDamage(i, hazards[h].dps * dt, &events, delivery: .ongoing)
         if hazards[h].kind == 1 { chill(i, 0.4, profile, &events, power: 0.45) }
         if hazards[h].kind == 2 { units[i].shock = max(units[i].shock, 1) }
-        if hazards[h].kind == 3 { blight(i, 1, cap: 3, profile) }
+        if hazards[h].kind == 3 { blight(i, 1, cap: 3, profile, by: hazards[h].edge) }
       }
     }
     hazards.removeAll { $0.time <= 0 }
@@ -975,12 +1079,14 @@ struct Battle: Codable {
     let hunt = profile.pieces(.huntsman) >= 3
     // Under the Eclipse, every clock runs twice as fast and every hit is critical.
     let surge = ascendant ? 2.0 : 1
+    let rite = Tuning.live.march
     for f in forts.indices {
       forts[f].timer -= dt
-      forts[f].ability -= dt * surge
+      forts[f].ability -= dt * surge * (forts[f].isElder ? rite.elderHaste : 1)
       forts[f].charge -= dt * surge
       let fort = forts[f]
       hand = fort.tag
+      edge = fort.isElder ? rite.elderMight : nil
       // Skip terrain, aura and targeting work while all three attacks are cooling down.
       let abilityReady = fort.ability <= 0 && (fort.has(0, 3) || fort.has(1, 3))
       let rune = profile.rune(fort.kind)
@@ -989,18 +1095,18 @@ struct Battle: Codable {
       guard !units.isEmpty, fort.timer <= 0 || abilityReady || charged else { continue }
       let s = aura(f)
       let marks = hunt && (fort.kind == .archer || fort.kind == .ballista) ? 5 : 0
-      let support = (haste: s.haste * haste * surge, sight: s.sight,
+      let support = (haste: s.haste * haste * surge * (fort.isElder ? rite.elderHaste : 1), sight: s.sight,
         crit: s.crit + precision + marks + fort.veteranCrit + (ascendant ? 100 : 0))
       // The Elder Bell answers foes at the gate, wherever the Belfry stands.
       if charged && rune == .elderbell { legendary(.elderbell, f, [], [], positions, profile, &events) }
-      let radius = reach(fort.kind, at: fort.at, ranks: fort.ranks, profile) * (support.sight ? 1.1 : 1)
+      let radius = reach(fort.kind, at: fort.at, ranks: fort.ranks, elder: fort.isElder, profile) * (support.sight ? 1.1 : 1)
       let groundOnly = fort.kind == .kiln || fort.kind == .rime
       let near = units.indices.filter {
         units[$0].hp > 0 && !(groundOnly && units[$0].kind.flies) && positions[$0].distance(fort.at) <= radius
       }
       if near.isEmpty { continue }
       let sees = fort.kind == .sun || (fort.kind == .archer && fort.has(0, 2)) || support.sight
-      let visible = sees ? near : near.filter { !units[$0].kind.veiled || units[$0].sear > 0 }
+      let visible = sees ? near : near.filter { !units[$0].veiled || units[$0].sear > 0 }
       if abilityReady { ability(f, near, visible, positions, radius, profile, &events) }
       if let rune, charged, rune != .elderbell {
         legendary(rune, f, near, visible, positions, profile, &events)
@@ -1031,7 +1137,7 @@ struct Battle: Codable {
             if p.wears(.brand) { b.ignite(i, 2, 6, p, &events) }
             guard rune == .ricochet else { return }
             let from = b.position(b.units[i])
-            let spots = b.units.map { u in volley.contains(u.id) || u.hp <= 0 || (!sees && u.kind.veiled && u.sear <= 0) ? nil : b.position(u) }
+            let spots = b.units.map { u in volley.contains(u.id) || u.hp <= 0 || (!sees && u.veiled && u.sear <= 0) ? nil : b.position(u) }
             guard
               let bounce = spots.indices.filter({ spots[$0] != nil })
                 .min(by: { spots[$0]!.distance(from) < spots[$1]!.distance(from) }),
@@ -1075,7 +1181,7 @@ struct Battle: Codable {
               if p.wears(.lantern) { b.chill(i, 1.5, p, &events) }
             }
             if fort.has(0, 3) {
-              b.hazards.append(Hazard(at: at, radius: size * 0.8, time: 3, dps: 24))
+              b.hazards.append(Hazard(at: at, radius: size * 0.8, time: 3, dps: 24 * b.might))
             }
           }
         }
@@ -1145,7 +1251,7 @@ struct Battle: Codable {
           if profile.wears(.censer) { stun(i, 0.4) }
         }
         if rune == .field && hazards.count < 24 {
-          hazards.append(Hazard(at: positions[primary], radius: 70, time: 2, dps: 20, kind: 2))
+          hazards.append(Hazard(at: positions[primary], radius: 70, time: 2, dps: 20 * might, kind: 2))
         }
         if forge {
           // The sky bolt leaps to every shocked foe nearby.
@@ -1207,7 +1313,7 @@ struct Battle: Codable {
           }
         }
         if fort.has(1, 2) && forts[f].shots % 3 == 0 && hazards.count < 24 {
-          hazards.append(Hazard(at: positions[primary], radius: 70, time: 3, dps: 8, kind: 3))
+          hazards.append(Hazard(at: positions[primary], radius: 70, time: 3, dps: 8 * might, kind: 3, edge: edge))
         }
       case .ballista:
         guard let primary = target(fort, visible, positions) else { continue }
@@ -1241,6 +1347,7 @@ struct Battle: Codable {
       }
     }
     hand = nil
+    edge = nil
     wrath(profile, &events)
     for i in units.indices where units[i].shield <= 0 && units[i].kind.shield > 0 && !units[i].broke {
       units[i].broke = true
@@ -1290,8 +1397,9 @@ struct Battle: Codable {
         let at = position(units[i])
         events.append(.wrath(at, phase))
         // Heroic bosses call a larger guard. On the first road, the teaching road, no guard comes.
-        let guardian: Foe = mission.stage >= 1 ? .warden : .golem
-        let escorts: [Foe] = mission.stage == 0 ? [] : phase == 1
+        let stage = mission.stage(at: wave)
+        let guardian: Foe = stage >= 1 ? .warden : .golem
+        let escorts: [Foe] = stage == 0 ? [] : phase == 1
           ? (mission.hard ? [.wolf, .goblin, .wolf] : [.wolf, .wolf])
           : (mission.hard ? [guardian, .wolf, .wolf, .goblin] : [guardian, .wolf, .wolf])
         for (n, kind) in escorts.enumerated() {
@@ -1331,7 +1439,7 @@ struct Battle: Codable {
       let result = rollAttack(fort, crit)
       // The bolt strikes each foe on its line as it passes.
       fly(Tower.ballista.flight(fort.at, positions[i]), to: units[i].id, blow: base * power * result.multiplier) { b, i, p, events in
-        b.hurt(i, base * power, .ballista, p, &events, result: result, delivery: .arrow)
+        b.hurt(i, base * power, .ballista, p, &events, pierce: fort.has(0, 1), result: result, delivery: .arrow)
         guard result != .miss else { return }
         if pin && n == 0 && fort.has(0, 2) { b.stun(i, 0.8) }
         b.knock(i, max(push, chain))
@@ -1354,13 +1462,13 @@ struct Battle: Codable {
       events.append(.line(fort.at, end, .gale))
       for i in hits {
         hurt(i, 50, .archer, p, &events, pierce: true)
-        if !units[i].kind.heavy { units[i].distance = max(0, units[i].distance - 40) }
+        if !units[i].kind.heavy { units[i].distance = max(0, units[i].distance - 40 * (1 - grit)) }
       }
     case .crown:
       guard let centre = densest(near, positions, 130) else { return }
       forts[f].charge = 9
       events.append(.strike(positions[centre], 130, .blizzard))
-      hazards.append(Hazard(at: positions[centre], radius: 130, time: 4, dps: 12, kind: 1))
+      hazards.append(Hazard(at: positions[centre], radius: 130, time: 4, dps: 12 * might, kind: 1))
     case .dawnbreaker:
       guard let strongest = visible.max(by: { units[$0].hp < units[$1].hp }) else { return }
       forts[f].charge = 11
@@ -1439,7 +1547,7 @@ struct Battle: Codable {
       events.append(.strike(fort.at, radius, .freeze))
       for i in near {
         if units[i].kind.heavy {
-          if mission.land != .vault { units[i].stun = max(units[i].stun, 0.5) }
+          if mission.land != .vault { units[i].stun = max(units[i].stun, 0.5 * (1 - grit)) }
         } else {
           stun(i, 1.5)
         }

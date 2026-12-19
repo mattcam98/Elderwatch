@@ -9,6 +9,7 @@ How Elderwatch keeps a player moving from the first road to the last level. Prog
 | Moment | Seconds | Reactions announced on the field, shields breaking, legendary rune abilities firing, Halo hearts restored |
 | Wave | 30–60 s | Upgrade paths, a rank 3 ability, the Warden's skill timed for the boss, a loot drop glinting on the road, swapping gear or a rune between waves |
 | Watch | 5–12 min | The haul: renown fills the bar, a level may land, gear and runes reveal with their rarity's light and sound |
+| Long Watch | 20–25 min at 1× | Forty waves on one land: a first finished path, the Elder rite, four bosses and a record |
 | Session | 20–40 min | The next level unlock, a contract, the next road, a first Heroic clear for its epic rune, the third piece of a set |
 | Campaign | Days | 15 levels, 8 towers, 24 runes, six gear slots filled with ever-higher item levels, four sets, 12 contracts, 4 reactions and 10 foes in the codex, vigil records |
 
@@ -46,6 +47,66 @@ Health grows by 10% per wave plus 1.3% times the square of the wave index (0.8% 
 A defeat names its costliest breach: an unseen Shade points at detection, Wisps over an Ember and Frost defence point at the sky, a foe at high health points at coverage, otherwise the foe's hint. Rank 2 previews say which path they cap at rank 1.
 
 The training yard, open after Thornvale, is an endless vigil with every foe, 50,000 gold, no lost hearts and no rewards, for comparing finished paths without replaying a run.
+
+## The Long Watch
+
+The roads are short lessons. The Long Watch is the long game they lead to: forty waves on one land, with the whole arc of a tower inside one sitting. Each land's watch opens when its Pilgrimage is cleared, in the Atlas beside the vigils. Nothing in it changes the roads, delves, Heroic roads or vigils.
+
+| Waves | What marches | What the player gains |
+|---|---|---|
+| 1–10 | The first road's foes: goblins, wolves, golems, Shades. Waves grow from 12 foes to 22 | Towers, first upgrades, a first finished path |
+| 11–20 | Wardens and Wisps join. Champions from wave 16 | The Elder rite opens on wave 15 |
+| 21–30 | Menders and Siege Rams join | Elders of other tower types |
+| 31–40 | Everything, with two kinds of champion a wave | The last boss |
+
+- **Bosses** march on waves 10, 20, 30 and 40, each tougher than the wave curve alone (×1, ×1.8, ×2.6, ×3.7). Only the last ends the watch at the gate. The first three take 4, 5 and 6 hearts, and a Siege Ram takes 4 instead of the roads' 6, so a watch can be won bloodied.
+- **Health** grows by 28% a wave, plus 0.25% times the square and 0.08% times the cube of the wave index, on a base of 0.83 of the first road's. The Abbey's foes carry 72% of that and the Deep Choir's 70%, because two gates and long lanes are harder to cover. The Deep Choir's waves are three quarters the size and its foes walk 30% faster, so its watch fits the same sitting.
+- **Haste and Resolve.** Foes walk 2.5% faster each wave, so the last wave moves at nearly twice the first. After the first boss they also harden: Resolve is the share of every slow, stun and push they shrug off, 0.6% more each wave. The field shows both. The silence of Ascension is not reduced.
+- **The Bellsong** fills more slowly as the watch goes on, by 1 / (1 + 0.14 × wave). Without the fade the growing waves called Ascension more than once a wave.
+- **Loot** rises with the watch: each ten waves raise the band by one, and bosses from wave 30 drop epic or better.
+
+### Champions
+
+From wave 16 one foe in six marches as a champion: 95% more health, 3 more gold, a ring of its colour on the field. A wave fields one kind, named in the preview before it starts; the last ten waves field two. The kinds take turns, and the order slips one place every fourth wave so the same formation meets a different champion each time it comes round. Bosses, rams and golemlings are never champions.
+
+| Champion | Rule | Answer |
+|---|---|---|
+| Trollblood | Regrows 3% of its health a second | Blight or fire: a burning or blighted Trollblood does not regrow |
+| Rimebound | Can't be chilled. Fire deals 30% more | Ember. Frost defences need a second plan |
+| Veiled | Hidden like a Shade. A Shade marches Ironbound instead | Dawn, Hawkeye Archers, a Revelation beacon |
+| Ironbound | Arrows, bolts, barbs and bells deal half unless they pierce | Bodkin, piercing bolts, fire, frost, lightning and light |
+
+Each asks for an answer the roster already has. They are traits on existing foes, as regrowth, camo and fortification ride on any bloon, so they needed no new models.
+
+### The Elder rite
+
+A finished path is reached by wave 20 at the latest. The Elder rite is what gold is for after that. From wave 15 (and at any time in the training yard), a tower with a rank 3 path can take the rite, one tower of each type:
+
+| Tower | Cost | An Elder gains |
+|---|---:|---|
+| Frost, Belfry | 600 | 55% more damage, including the burns, burning ground and blight its blows leave; 10% more reach; a 25% faster clock for shots and abilities |
+| Archer, Thorn | 650 | The same |
+| Ember, Storm, Dawn, Ballista | 700 | The same |
+
+The cost is refunded with the tower when it is sold. An Elder keeps its veteran rank and stars; the rite is not a rank. One Elder of each type means the choice is which tower, not whether.
+
+### The Weak aim
+
+A fifth aim, Weak, picks the foe with the least health and shield left in reach. It finishes wounded foes before a Mender restores them and stops a Trollblood regrowing.
+
+### Rewards
+
+| Outcome | Renown | Ore | Rune |
+|---|---:|---:|---|
+| First watch held on a land | 45 | 24 | Epic or better |
+| Held again | 18 | 12 | Rare or better |
+| Fallen | Half the waves held, up to 15 | A quarter, up to 8 | Rare or better from 20 waves |
+
+The Atlas keeps the best on each land. A watch that is left or restarted before it ends pays nothing and sets no record, and the app says so before leaving.
+
+### How it was tuned
+
+Every number above is a default in [Core/Tuning.swift](../Core/Tuning.swift). They were searched with `Tools/tune.py` against the lab's Long Watch score and confirmed over four seeds a bot on every land. [The Long Watch sweep](Balance.md#the-long-watch--19-december-2026) has the tables.
 
 ## Towers and the roster
 

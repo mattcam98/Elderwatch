@@ -107,6 +107,19 @@ struct Mark: View {
   }
 }
 
+/// An elite foe's ring, in the colour it wears on the field.
+struct EliteRing: View {
+  let trait: Trait
+  var size: CGFloat = 22
+  var body: some View {
+    let colour = Color(trait.tint)
+    Circle().fill(colour.opacity(0.2))
+      .overlay(Circle().strokeBorder(colour, lineWidth: max(2, size / 9)))
+      .frame(width: size, height: size)
+      .accessibilityHidden(true)
+  }
+}
+
 extension Drop {
   // Old saves store a system symbol, sometimes shared by several items. Resolve by the unique name.
   var mark: String {

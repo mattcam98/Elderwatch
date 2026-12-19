@@ -103,3 +103,71 @@ Bigger moments on top of the existing systems: a player-called ultimate, kill ch
 ### Balance after the pass
 
 All targets in Tests/Balance.swift and Tests/RunPacing.swift hold. Fresh wins by build: Archers 9, Embers 1, Frost+Storm 4, Marksmen 9, Siege 9, Beacon 10, Tempest 8 (before: 9, 1, 0, 9, 8, 10, 3). Geared: 11, 1, 7, 12, 10, 11, 12 (before: 11, 1, 3, 11, 10, 11, 7). Heroic: 4, 0, 6, 4, 6, 9, 9 (before: 4, 0, 6, 4, 8, 9, 6). Newcomers geared: Thornwood 5, Rampart 7, Carillon 5. Random builds win road 6 39 times in 60 and road 8 13 times (before: 40 and 13). Bench: 0.099 ms mean step. Scripted builds never ascend, so none of this counts Ascension.
+
+## Long Watch pass (19 December 2026)
+
+Status: IN PROGRESS — stopped at a usage limit part-way through the second review's fixes. "Stopped here" below says exactly what is left.
+
+The brief for this pass, rewritten against the code, is in [Brief](Brief.md), with a results column. This section is the working log and the place to resume from.
+
+### How to resume
+
+- `Tools/check.sh` runs every rule and balance suite, including [Tests/March.swift](../Tests/March.swift). It must pass with the existing tables unchanged: nothing in this pass may alter the nine roads, the delves, the Heroic roads or the vigils.
+- `Tools/same.sh` proves that: 108 scripted battles on the last commit's rules and on the working copy must end identically. Once this pass is committed it compares against that commit, so run it before committing a later change, not after.
+- `Tools/lab.sh --long --runs 4` reports the Long Watch; `--tuning file.json` lays a tuning file over the defaults; `--score` prints one line for an optimiser; `--paths` audits upgrade paths.
+- `python3 Tools/tune.py long --trials 40 --seeds 3 --start file.json --explore 0.1` searches the Long Watch numbers and writes the best set to `Tools/tuning-long.json`. A set is only adopted by copying it into the defaults of `Tuning.March` in [Core/Tuning.swift](../Core/Tuning.swift) after it holds up over four seeds.
+- App build: `xcodebuild -project Elderwatch.xcodeproj -scheme Elderwatch -configuration Debug -destination 'platform=iOS Simulator,name=iPhone 17' build`. The launch argument `-long` (optionally `-long 35`) opens a disposable Long Watch.
+
+### Work list
+
+- [x] Audit against the brief; baseline `Tools/check.sh` green before any change.
+- [x] `Core/Tuning.swift`: costs, combat numbers, foes, economy, road curves and the Long Watch as data, with JSON overrides and validation.
+- [x] The lab: eight bots for the brief's play styles; wins, pacing, spikes, path audit, vigil depth, score lines.
+- [x] `Tools/tune.py`: Optuna when installed, a built-in seeded search otherwise.
+- [x] Core rules: the Long Watch, champions, the Elder rite, haste and Resolve, the Bellsong fade, gate tolls, the Weak aim, rewards and records.
+- [x] `Tests/March.swift`, and `Tools/same.sh` for old-versus-new.
+- [x] Tune the Long Watch numbers and copy them into the defaults (score 1.73 to 0.29; tables in [Balance](Balance.md#the-long-watch--19-december-2026)).
+- [x] App: Atlas rows, HUD, Elder rite control, field visuals for Elders and champions, 3×, field guide, `-long`, UI tests.
+- [x] Full `Tools/check.sh` (every existing line unchanged from the baseline) and lab reports.
+- [x] First independent review of the rules and of the app; findings fixed (see below).
+- [x] App fixes from the review rebuilt and every UI test run (11 passed in one run).
+- [ ] Second review of the fixes and of the lab: rules findings fixed, lab and doc findings open (see "Stopped here").
+- [x] README, Progression, Balance, Research and Brief updated. Verification still to be written once the UI tests have run.
+
+### What the reviews found and what changed
+
+Two reviewers read the diffs cold, one for the rules and one for the app.
+
+- **A one-bit change to existing roads.** Resolve was written as `1 - (1 - slow) * (1 - grit)`, which is not `slow` at zero grit when the slow is 0.45 (the Winter's Crown blizzard). One scripted battle in 108 diverged from the last commit. Rewritten as `slow + (1 - slow) * grit`, which is exact; all 108 now match. `Tools/same.sh` keeps the check.
+- **Tuning files that passed validation and crashed or hung a battle**: wave sizes too small for a siege wave, zero haste, a zero Elder clock, negative multipliers. All refused now, by name.
+- **The Elder's might did not reach burns, burning ground or blight**, so the rite was worth ×1.2 to ×1.4 on Thorn and Cinderfield against ×2 elsewhere for the same price. It does now.
+- **Wave numbers written as literals** beside tunable ones (stages, the last ten waves, loot). Derived from the tuning now.
+- **Undertow and Galeheart ignored Resolve.** They are reduced by it now. The silence of Ascension is deliberately not.
+- **App**: the champion row's test asserted the wrong text for the last ten waves; the wave count clipped in the header; the Haste and Resolve chip covered a portal on two lands; leaving a watch forfeits its waves and the app did not say so; a control under 44 points; autosave three times as often at 3×; champions named "Elite" beside the tower rank of the same name; a training yard restart that did nothing before the Deep Choir was cleared (older than this pass, fixed in `Campaign.depart`).
+
+One thing was seen once and not explained: a debug build of the March suite failed its replay check five times running, and a rebuild from the same sources then passed. Twenty-five further runs passed, the check now names the first field that differs if it ever fails again, and no clock, thread, hash order or cache was found in the rules that could cause it.
+
+### Stopped here (usage limit) — do these next, in order
+
+The second review (rules fixes and the lab) came back and its rules findings were fixed in Core, but the work stopped before the rest. State of the tree at the stop:
+
+- Fixed and passing `Tests/March.swift` (debug build): the plain bell mends once a wave on a Long Watch (`Battle.mended`); Elder fire and rot are tracked apart from the burn and end with it (`Unit.kindle`, `Unit.venom`, `Hazard.edge`); Frost's Freeze on heavies obeys Resolve; loot band on a Long Watch is `land + act` instead of `1 + act`; a fallen watch past its second boss rolls for a rune at 50% instead of always; `Tuning.problems` refuses any number beyond a million; save format bumped to 4 (`Campaign.format`, with `Tests/Rules.swift` now reading the constant).
+- **Not rerun after those fixes**: `Tools/check.sh`, `Tools/same.sh`, the app build and the UI tests. Run all four first. The last full runs (before these fixes) were all green: check.sh identical to baseline, same.sh 108 of 108, 11 UI tests passed.
+- **The Long Watch balance tables in [Balance](Balance.md#the-long-watch--19-december-2026), [Brief](Brief.md) and the README are stale and overstated.** They were measured before the bell change and on the same four seeds the numbers were chosen on. On unseen seeds the reviewer measured fresh 17% and geared 75% for rounded bots, with almost every fresh win coming from the bell's heal. Re-measure and rewrite them.
+
+Still to do from the second review:
+
+1. Lab: add `--seed-base` so results can be reported on seeds not used for tuning; exit 2 on unknown flags, bot or kit names and on zero jobs (a misspelt bot currently scores a perfect 0.0000); refuse `--long` with the heroic kit or missions above 2; record hearts lost gross instead of net of heals; average spikes only over runs that reached the wave; compute the wall term per land and per kit; do not count Dawn's Tithe as a finished path; break "lost at" ties by wave.
+2. `Tools/tune.py`: call `Tools/lab.sh` instead of the binary so a Core edit is never missed; guard refinement when every trial was refused.
+3. Re-tune after the bell change (`python3 Tools/tune.py long --trials 40 --seeds 3 --start <current defaults> --explore 0.1`), then confirm on eight unseen seeds and report counts, not percentages of four.
+4. Rewrite the Balance, Brief and README claims from those runs. Known to be wrong today: "No wall: Met" (siege waves 22, 26, 34, 38 take two thirds of the hearts lost on the geared Abbey), "Cinder Abbey is the hardest watch", the 55–81% finished-tower share (Economy's Tithe skews it; about 55–66% without), the bot table (Splash is Ember, Storm, Ballista and Frost; Beginner does cast; Spam upgrades after 16 Archers), the 0.29 score (that is the tuner's six-bot roster; all eight bots score 0.26), the search history, and "fresh Deep Choir fits 25 minutes" (it runs 25 to 28).
+5. Progression.md: the bell's once-a-wave mend, the loot band by land, the rune odds on a fallen watch, and that Freeze obeys Resolve.
+6. App: the field guide should mention the bell's once-a-wave mend on a Long Watch (Game/Panels.swift).
+7. Not adopted from the review, by choice: Withering bursts and Phoenix flames from an Elder's kills stay plain; the silence of Ascension ignores Resolve.
+
+### Left for a later pass
+
+- Human play of the Long Watch. The numbers come from bots; Cinder Abbey is the hardest watch and the first to recheck.
+- Device profiling of 3× and of the champion and Elder visuals (`-stress` still runs at 2× without them).
+- The roads: the lab's path audit shows Volley, both Belfry paths and Thorn's Blight trailing when asked to lead ([table](Balance.md#what-the-lab-says-about-the-roads)).
+- Optuna was not installed, so the tuner's Optuna path has not been run here.

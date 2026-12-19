@@ -62,6 +62,12 @@ struct Profile: Codable {
   var claimed = Set<Quest>()
   var ore = 0, renown = 0, kills = 0, crafts = 0
   var records: [Land: Int] = [:]
+  /// The most waves held in each land's Long Watch. Optional so older saves decode.
+  var marches: [Land: Int]?
+  /// A land's Long Watch opens once its Pilgrimage is cleared.
+  func long(_ land: Land) -> Bool { clears.contains(land.index) }
+  /// Whether a land's Long Watch has been held to the end.
+  func held(_ land: Land) -> Bool { (marches?[land] ?? 0) >= Mission(id: land.index, march: true).waves }
   var trade = Trade.mining
   var music = true
   var diverse = false, auto = false, sound = true, haptics = true, economy = false
@@ -194,7 +200,7 @@ struct Campaign: Codable {
   var reward = ""
   var haul: Haul?
   /// The save format this build writes. A save with a higher number came from a later build.
-  static let format = 3
+  static let format = 4
   var version = Campaign.format
 
   init() {}
@@ -256,6 +262,23 @@ struct Campaign: Codable {
       reward = "\(waves) waves held  •  Best \(best)"
       // Holding ten waves earns a rune roll.
       if waves >= 10, let drop = findRune(roll, pick: pick) { haul.drops.append(drop) }
+    } else if battle.mission.long {
+      // A Long Watch pays for the waves held, win or lose, and keeps the best per land.
+      let land = battle.mission.land
+      let waves = win ? battle.mission.waves : max(0, battle.wave - 1)
+      let first = win && !profile.held(land)
+      let best = max(waves, profile.marches?[land] ?? 0)
+      profile.marches = (profile.marches ?? [:]).merging([land: best]) { $1 }
+      profile.renown += win ? (first ? 45 : 18) : min(15, waves / 2)
+      profile.ore += win ? (first ? 24 : 12) : min(8, waves / 4)
+      reward = win ? (first ? "Long Watch held" : "Long Watch held again") : "\(waves) of \(battle.mission.waves) waves held  •  Best \(best)"
+      if win && flawless { haul.notes.append("Flawless • not one heart lost in \(waves) waves") }
+      if win && Set(battle.forts.map(\.kind)).count >= 3 { profile.diverse = true }
+      // The first full watch on each land finds an epic rune or better, and later ones a rune. A
+      // watch that falls past its second boss rolls for one at a replay's odds.
+      if win || (waves >= 2 * Tuning.live.march.bossEvery && chance < 50), let drop = findRune(roll, pick: pick, floor: first ? .epic : .rare, boost: first) {
+        haul.drops.append(drop)
+      }
     } else if battle.mission.hard {
       let first = win && profile.book.heroics.insert(id).inserted
       reward = win ? "Heroic victory" : "Heroic defeat"
@@ -391,13 +414,16 @@ struct Campaign: Codable {
     }
   }
 
-  mutating func depart(_ id: Int, vigil: Bool = false, heroic: Bool = false, trial: Bool = false) {
-    guard profile.open(id), !vigil || (id < 3 && profile.clears.contains(2)) else { return }
+  mutating func depart(_ id: Int, vigil: Bool = false, heroic: Bool = false, trial: Bool = false, march: Bool = false) {
+    // The training yard is a vigil underneath, but it opens after Thornvale, not after the Deep Choir.
+    guard profile.open(id), !vigil || trial || (id < 3 && profile.clears.contains(2)) else { return }
     guard !heroic || profile.heroic(id) else { return }
     guard !trial || (id < 3 && profile.clears.contains(0)) else { return }
+    guard !march || (id < 3 && !vigil && !heroic && !trial && profile.long(Land.allCases[id])) else { return }
     var mission = Mission(id: id, vigil: vigil || trial)
     if heroic { mission.heroic = true }
     if trial { mission.trial = true }
+    if march { mission.march = true }
     battle = Battle(mission: mission)
     battle.gold += trial ? 50_000 : profile.startGold
     // Each watch draws its own loot, so a replay finds different gear.

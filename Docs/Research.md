@@ -37,6 +37,27 @@ Bloons TD 6 was studied as a benchmark for placement, upgrades and map design, n
 | Support towers and abilities | Position near allies matters | Dawn Beacon hastens and reveals for nearby towers. Stormcaller hastens towers within 220. Arrowstorm, Meteor, Hoarfrost, Solar Flare and Thunderhead fire on their own cooldowns. |
 | Criticisms: grind, information overload, dominant strategies | Players resent repetition and solved metas | No paid currency or tower experience. Upgrades reset each watch. A 7-build × 12-mission sweep requires at least two winning builds per mission and fails if one build is flawless everywhere. |
 
+## Tools and reference projects for the Long Watch pass • 19 December 2026
+
+A list of suggested tools and open projects was weighed against what the code already does. The rule was to adopt nothing that duplicates the rules core, adds a runtime dependency or needs a second engine. The Bloons wikis again refused automated fetches, so the round numbers below come from search excerpts and should be rechecked by hand.
+
+| Suggestion | Verdict | Reason |
+|---|---|---|
+| [Optuna](https://optuna.org) | Adopted as an optional extra | [Tools/tune.py](../Tools/tune.py) uses it when it is installed (the Gaussian-process sampler if torch and scipy are present, TPE otherwise) and falls back to a seeded random search with local refinement. It is a tool on the developer's machine, never part of the game. It was not installed for this pass, so every search here used the fallback. |
+| Mechflow | Reference only | Weeks old with a handful of commits, and it models an abstract economy. The lab plays the real rules, which an abstract model cannot stand in for. |
+| Tiled | Not adopted | Maps are free-placement lanes in Core/Map.swift, baked to art by the Blender pipeline. A tile editor fits neither. |
+| Grist, Skillmap, Visual Skill Tree Editor | Not adopted | The tuning table is a 200-line Swift file with JSON overrides, and upgrade paths are two short lists a tower. A spreadsheet or tree editor would be a second source of truth. |
+| Godot, GDevelop, Godot TD Core Lite, GLoot, Godot Gameplay Systems | Not adopted | A second engine. Godot TD Core Lite's hygiene was worth copying: content files are validated on load, and a check that prints no score counts as a failure. Both are now true of `Tuning.load` and the tuner. |
+| Maestro | Not adopted | XCUITest already drives the app in UITests/WatchTests.swift. |
+| Fireblade ECS, Swift Collections | Not adopted | A step of the battle costs about a tenth of a millisecond with plain arrays. Nothing measured asks for either. |
+| Swift Testing | Not adopted | The suites are plain programs so they also build on Linux with no package manager. |
+| Anuto TD, Open TD, Mindustry | Design reference only (GPL code, none copied) | Ideas taken: a Weakest aim (now the Weak aim), declarative spawn groups (formations already are), health that follows income (the lab's income column makes the same check). An early-call bonus already exists as the early-start gold. |
+| A `wavecheck.py` simulator named in the brief | Not found | It was not on this Mac. The lab replaces it and plays the real rules. |
+| Blender, headless, with the blender-director skill | Not needed this pass | The art pipeline already runs Blender headless (`blender -b --factory-startup -P Tools/Blender/render.py`) on the PC and the Linux server. Blender is not installed on this Mac. The skill is a planning prompt written for a live Blender session, not a headless one. Elites and Elders are drawn from existing textures, so no new models were needed. |
+| gauntlet-loop | Used as a method | A named bar (the pacing table in [Brief](Brief.md) and every existing suite), a builder, and separate critics with fresh context who see only the result. |
+
+Long-mode pacing in the Bloons games, for comparison: Bloons TD 5 runs 50, 65 and 85 rounds by difficulty, pays a round bonus that grows by one each round, and introduces regrowth near round 17, camo near 24, lead near 28, ceramics near 40 and the first boss-class foe near 46; freeplay then raises speed and health together. The Long Watch follows the same shape at phone length: new foes every ten waves, elites from the middle, and haste and health rising together at the end.
+
 ## Engine choice
 
 [SpriteKit](https://developer.apple.com/documentation/spritekit) supplies Metal-backed 2D composition, effects and timing. SwiftUI handles the HUD, scrolling panels, semantic controls and app lifecycle. Native AVFoundation plays the local score and feedback. The art is pre-rendered from a fixed high angle with a faceted fantasy look. The game has no real-time 3D camera, skeletons or dynamic lighting. This is a practical trade for a single portrait screen where every tower must remain tappable.
